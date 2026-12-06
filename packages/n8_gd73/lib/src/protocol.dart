@@ -122,3 +122,13 @@ Uint8List buildAllPackets(Uint8List image) {
 }
 
 bool isMagic(List<int> r) => r.length >= 3 && r[0] == magic0 && r[1] == magic1;
+
+/// Die eigentliche Antwort in einer Lesung: ab dem ersten „h!“. Das GD-73 schickt, während es Flash schreibt,
+/// volle 64-Byte-Pakete aus Nullbytes; liest man mehr als 64 Byte auf einmal, hängt die Bestätigung hinten an diesen
+/// Nullen (gemessen 12/2026). Ohne „h!“ bleibt die Lesung, wie sie ist.
+Uint8List antwortAus(Uint8List r) {
+  for (var i = 0; i + 2 < r.length; i++) {
+    if (r[i] == magic0 && r[i + 1] == magic1) return i == 0 ? r : Uint8List.sublistView(r, i);
+  }
+  return r;
+}

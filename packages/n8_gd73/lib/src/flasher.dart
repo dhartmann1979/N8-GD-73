@@ -31,7 +31,9 @@ class UsbTransport implements Transport {
   Future<void> send(List<int> data) async => _dev.write(epOut, data);
 
   @override
-  Future<Uint8List> receive({int timeoutMs = 1000}) async => _dev.read(epIn, timeoutMs: timeoutMs);
+  // Höchstens ein USB-Paket (64 Byte) je Lesung: Mit 1024 Byte wartet libusb bei vollen Null-Paketen auf weitere
+  // Pakete, und die kurze Bestätigung landet hinten an den Nullen
+  Future<Uint8List> receive({int timeoutMs = 1000}) async => _dev.read(epIn, max: packetSize, timeoutMs: timeoutMs);
 
   @override
   Future<void> close() async => _dev.close();
@@ -83,7 +85,7 @@ class Gd73Flasher {
       await _wait();
       await t.send([Cmd.upgrade]);
       await _wait();
-      final r = await t.receive(timeoutMs: 200);
+      final r = antwortAus(await t.receive(timeoutMs: 200));
       if (isMagic(r) && r[2] == Pkt.charC) return;
     }
     throw FlashException('Funkgerät meldet sich nicht zum Update (kein „C“)');
@@ -114,7 +116,7 @@ class Gd73Flasher {
       await t.send(head);
       final sw = Stopwatch()..start();
       while (sw.elapsed < const Duration(seconds: 3)) {
-        final r = await t.receive(timeoutMs: 20);
+        final r = antwortAus(await t.receive(timeoutMs: 20));
         if (r.isEmpty || allZero(r)) continue;
         if (isMagic(r) && r[2] == Pkt.soh) {
           headOk = true;
@@ -144,7 +146,7 @@ class Gd73Flasher {
       var foreign = 0, zeros = 0, resends = 0;
       Uint8List r;
       while (true) {
-        r = await t.receive(timeoutMs: 60);
+        r = antwortAus(await t.receive(timeoutMs: 60));
         if (isMagic(r) && r.length > 3 && r[3] == Pkt.ack) break;
         if (isMagic(r) && r.length > 3 && r[3] == Pkt.eot) {
           throw FlashException('Funkgerät hat bei Paket $count abgebrochen (EOT)');

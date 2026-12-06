@@ -2,6 +2,24 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.5 – 06.12.2026 – Flasher liest die Bestätigungen richtig (schnell statt 6 s je Paket)
+
+Dritter Test am GD-73 mit 0.3.4: Das Schreiben lief, aber elendig langsam und brach bei Paket 81 nach 30 s ab. Das
+Protokoll zeigt das Muster: Fast jede Bestätigung kam erst unmittelbar nach einer Wiederholung (6 s), und einige
+„Antworten ohne ACK“ begannen mit Nullen.
+
+**Ursache:** Der Flasher hat bis zu 1024 Byte auf einmal gelesen. Das GD-73 schickt, solange die Bestätigung noch
+nicht bereit ist, volle 64-Byte-Pakete aus Nullbytes. Bei einer 1024-Byte-Lesung wartet libusb nach jedem vollen Paket
+auf weitere; die kurze Bestätigung hing dann hinten an den Nullen (und wurde übersehen) oder ging bei einer
+Zeitüberschreitung ganz verloren.
+
+**Behoben:**
+- Jede Lesung holt höchstens ein USB-Paket (64 Byte).
+- Die Antwort wird ab dem ersten `h!` gesucht, auch wenn Nullbytes davor stehen.
+- Daten, die bei einer Zeitüberschreitung schon angekommen sind, werden nicht mehr verworfen.
+- Neuer Test: Null-Pakete und Bestätigung in einer Lesung – das Schreiben läuft ohne Wiederholung durch.
+- [docs/update-protokoll.md](docs/update-protokoll.md) beschreibt die 64-Byte-Regel.
+
 ## 0.3.4 – 06.12.2026 – Flasher wartet, während das GD-73 Flash schreibt
 
 Zweiter Test am GD-73 mit 0.3.3: Pakete 1 bis 4 wurden bestätigt, bei Paket 5 brach das Schreiben mit „Keine

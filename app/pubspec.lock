@@ -315,7 +315,7 @@ packages:
       path: "../packages/n8_gd73"
       relative: true
     source: path
-    version: "0.3.4"
+    version: "0.3.5"
   native_toolchain_c:
     dependency: transitive
     description:

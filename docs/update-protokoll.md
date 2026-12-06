@@ -49,8 +49,14 @@ Antwort auf STX/EOT: `68 21 ?? 06 … cnt_lo cnt_hi` – ACK in Byte 3, Byte 8/9
 Am GD-73 gemessen (Paket 1): `68 21 00 06 84 d8 02 00 01 00 10` – ein normales Paket mit leerer Nutzlast (Länge 2),
 ACK, Zähler 1, Endbyte 0x10.
 
-Während das Funkgerät eine Flash-Seite schreibt (am GD-73 zuerst bei Paket 5, also nach gut 256 Byte), antwortet es
-auf Lesungen mit **Nullbytes**. Das ist kein Fehler: weiter lesen, bis das ACK kommt.
+Solange die Bestätigung noch nicht bereit ist, liefert das GD-73 auf jede Lesung ein volles 64-Byte-Paket aus
+**Nullbytes**. Das ist kein Fehler: weiter lesen, bis das ACK kommt.
+
+**Wichtig: höchstens 64 Byte je Lesung.** Fordert man mehr an (das Herstellerprogramm nimmt 1024), wartet libusb
+unter Linux nach jedem vollen Null-Paket auf weitere. Die kurze Bestätigung landet dann hinten an den Nullen oder
+geht bei einer Zeitüberschreitung ganz verloren – so verlor 0.3.4 fast jede Bestätigung und kam nur über
+Wiederholungen nach 6 s voran. Der N8-Flasher liest deshalb Paket für Paket (64 Byte), sucht die Antwort ab dem
+ersten `h!` und behält auch Daten, die bei einer Zeitüberschreitung schon angekommen sind.
 Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
 
 ## Ablauf

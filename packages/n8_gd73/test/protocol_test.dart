@@ -135,6 +135,22 @@ void main() {
       expect(log.any((l) => l.contains('Antwort ohne ACK')), isFalse);
     });
 
+    test('ACK hinten an Null-Paketen in einer Lesung (GD-73 unter Linux) wird erkannt, ohne zu wiederholen', () async {
+      for (var pk = 1; pk <= 5; pk++) {
+        final r = SimRadio()
+          ..zerosAt = pk
+          ..zeroCount = 3
+          ..zerosGlued = true;
+        final f = Gd73Flasher(r, pause: Duration.zero, resendAfter: const Duration(seconds: 2));
+        await f.enterUpgrade();
+        final sw = Stopwatch()..start();
+        await f.writeImage(Uint8List(53 * 5));
+        expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+        expect(r.received, [1, 2, 3, 4, 5]);
+      }
+      expect(antwortAus(Uint8List.fromList([0, 0, 0x68, 0x21, 0, 6])).toList(), [0x68, 0x21, 0, 6]);
+    });
+
     test('Abbruch nach giveUpAfter', () async {
       final r = SimRadio()
         ..busyAt = 2

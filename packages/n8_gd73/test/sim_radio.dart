@@ -25,6 +25,7 @@ class SimRadio implements Transport {
   DateTime? _busyUntil;
   int zerosAt = -1, zeroCount = 0; // vor dem ACK dieses Pakets so viele 64-Byte-Antworten aus Nullbytes
   int _zeros = 0;
+  bool zerosGlued = false; // wie libusb mit 1024-Byte-Lesung: Null-Pakete und ACK in einer Lesung
   final List<int> received = []; // Zähler in der Reihenfolge des Eingangs
   final List<String> errors = [];
 
@@ -90,6 +91,13 @@ class SimRadio implements Transport {
   @override
   Future<Uint8List> receive({int timeoutMs = 1000}) async {
     if (_busyUntil != null && DateTime.now().isBefore(_busyUntil!)) return Uint8List(0);
+    if (_zeros > 0 && zerosGlued && _out.isNotEmpty) {
+      final b = BytesBuilder()
+        ..add(Uint8List(64 * _zeros))
+        ..add(_out.removeFirst());
+      _zeros = 0;
+      return b.toBytes();
+    }
     if (_zeros > 0) {
       _zeros--;
       return Uint8List(64);

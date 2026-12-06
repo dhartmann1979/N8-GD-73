@@ -134,8 +134,10 @@ class UsbDevice {
 
   /// Liest bis zu [max] Byte; bei Zeitüberschreitung eine leere Liste.
   Uint8List read(int ep, {int max = 1024, int timeoutMs = 1000}) {
+    _done.value = 0;
     final r = _u._bulk(_h, ep, _buf, max, _done, timeoutMs);
-    if (r == libusbErrorTimeout) return Uint8List(0);
+    // Auch bei Zeitüberschreitung kann schon etwas angekommen sein: nicht wegwerfen
+    if (r == libusbErrorTimeout) return Uint8List.fromList(_buf.asTypedList(_done.value));
     if (r != 0) throw UsbException('USB lesen: ${_u.errorName(r)}');
     return Uint8List.fromList(_buf.asTypedList(_done.value));
   }
