@@ -14,6 +14,9 @@
 - Spezifikation: N8-GD-88 v26.12b13 hat jetzt dieselben Regeln (Freenet digital, Grenzstreifen, Umschalten am Gerät
   und im CPS); die GD-73-Firmware übernimmt sie von dort.
 - Doku, Datenschutzerklärung und Screenshot der Relais-Seite angepasst.
+- **Test-Releases automatisch:** Steht in `VERSION` eine neue Version, baut GitHub Actions bei einem Push auf `main`
+  die Pakete für Linux, Windows und macOS und veröffentlicht sie als Vorabversion mit Prüfsummen (`SHA256SUMS`) und
+  diesem Abschnitt als Text – wie beim N8-GD-88.
 
 ## 0.3.0 – 06.12.2026 – Betriebsart AFU/Freifunk, Grundeinstellungen, Band- und Frequenzpläne, RepeaterMap
 

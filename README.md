@@ -76,7 +76,7 @@ Bisher gesichert (Details: [docs/hardware-gd73.md](docs/hardware-gd73.md)):
 
 ## Installieren
 
-Fertige Pakete für Windows, Linux und macOS baut GitHub Actions bei jedem Release (`Releases` rechts).
+Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://github.com/dhartmann1979/N8-GD-73/releases). Jede neue Version in `VERSION` erscheint dort automatisch als Test-Release (Vorabversion).
 
 | System | Was zusätzlich nötig ist |
 |---|---|

@@ -1,19 +1,44 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Die N8schicht
-# Tests für den Dart-Kern und die App, Builds für Linux, Windows und macOS; bei einem Tag v* ein Release.
+# Tests für den Dart-Kern und die App, Builds für Linux, Windows und macOS. Steht in VERSION eine Version, für die es
+# noch kein Tag gibt, veröffentlicht ein Push auf main automatisch ein Test-Release (Vorabversion) mit allen Paketen;
+# die Notizen kommen aus CHANGELOG.md. So wie beim N8-GD-88.
 name: build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    name: Version prüfen
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(tr -d ' \n' < VERSION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$tag" > /dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "$tag existiert schon: kein neues Release" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"; echo "Neues Release $tag" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   core:
     runs-on: ubuntu-latest
     steps:
@@ -94,8 +119,9 @@ jobs:
           path: dist/*.*
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: app
+    name: GitHub-Release
+    needs: [version, app]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.version.outputs.new == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,13 +129,22 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Prüfsummen
+        run: |
+          cp LICENSE dist/LICENSE.txt
+          cd dist && sha256sum * > SHA256SUMS && ls -la
       - name: Release-Text aus dem Changelog
         run: |
-          V="${GITHUB_REF_NAME#v}"
-          awk -v v="$V" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+          V="${{ needs.version.outputs.tag }}"; V="${V#v}"
+          awk -v v="$V" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Siehe CHANGELOG.md" > notes.md
+          printf '\n---\n**Testrelease.** Der Flasher ist am Funkgerät noch nicht getestet. Vor dem Schreiben die Originalfirmware und den Codeplug sichern.\n' >> notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: N8-GD-73 ${{ needs.version.outputs.tag }} (Test)
           body_path: notes.md
           prerelease: true
           files: dist/*
+          fail_on_unmatched_files: true
