@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Die N8schicht
+name: n8_gd73
+description: "N8-GD-73 – Kern in Dart: USB-Update-Protokoll, libusb-Anbindung, Analyse der Herstellerfirmware, Kommandozeile"
+version: 0.2.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  ffi: ^2.1.4
+  archive: ^4.0.7
+  crypto: ^3.0.6
+  http: ^1.4.0
+  args: ^2.7.0
+
+dev_dependencies:
+  test: ^1.26.0
+  lints: ^6.0.0
+
+executables:
+  n8gd73: n8gd73

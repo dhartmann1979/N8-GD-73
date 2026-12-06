@@ -2,3 +2,6 @@ stock/
 __pycache__/
 .pytest_cache/
 *.pyc
+.dart_tool/
+build/
+pubspec_overrides.yaml

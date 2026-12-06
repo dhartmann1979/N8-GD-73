@@ -650,7 +650,7 @@
  {
   "name": "soft_double_compare_packed_dup_03071fb4",
   "dm32": "0x03071fb4",
-  "gd73": "0x305568c",
+  "gd73": "0x30555f8",
   "size": 72,
   "diff": 0.083,
   "subsystem": "math-softfloat",
@@ -1273,7 +1273,7 @@
   "dm32": "0x030ca738",
   "gd73": "0x306d9f4",
   "size": 32,
-  "diff": 0.062,
+  "diff": 0.063,
   "subsystem": "unclassified",
   "confidence_dm32": "STRUCTURAL"
  },
