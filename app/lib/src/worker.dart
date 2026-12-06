@@ -57,7 +57,7 @@ Future<void> _run(_Job j) async {
       await f.enterUpgrade();
       p.send(WLog('Update-Modus bestätigt, schreibe ${img.length} Byte …'));
       var last = -1;
-      await f.writeImage(img, progress: (i, n) {
+      await f.writeImage(img, debug: (m) => p.send(WLog('USB: $m')), progress: (i, n) {
         final pct = i * 100 ~/ n;
         if (pct != last || i == n) {
           last = pct;

@@ -53,14 +53,23 @@ Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
 1. Chip-ID lesen (`0x32`) – dient nur als Verbindungstest.
 2. `0x31` senden, auf `h!C` warten.
 3. SOH mit der Dateigröße.
-4. Abbild in 53-Byte-Stücken, STX … STX, zuletzt EOT. Nach jedem Paket auf ACK warten.
+4. Abbild in 53-Byte-Stücken, STX … STX, zuletzt EOT. Nach jedem Paket auf ACK warten – mit dem Zeitverhalten des
+   Originals:
+   - Lesen mit 60 ms Zeitlimit. Eine Antwort ohne ACK (etwa ein nachlaufendes `h!C` nach dem Dateikopf) wird nur
+     gezählt; das Paket geht dann **nicht** noch einmal raus.
+   - Erst nach 100 leeren Lesungen (~6 s) wird dasselbe Paket wiederholt. Das Funkgerät braucht so lange, wenn es
+     Flash löscht.
+   - Abbruch nach 500 leeren (~30 s) oder 100 fremden Antworten.
+   - Der Zähler steigt nur, wenn das Funkgerät ihn bestätigt.
 5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten.
 
 Das Abbild ist die reine Anwendung ab 0x0301A000 ohne Kopf, wie `GD_73_V1.05A.bin`.
 
 ## Abweichungen zwischen N8-Flasher und Original
 
-- Stimmt der vom Funkgerät bestätigte Zähler nicht, bricht der N8-Flasher ab. Das Original zählt dann einfach nicht
-  weiter und schickt das nächste Stück mit dem alten Zähler.
+- Seit 0.3.2 keine mehr im Ablauf: Der N8-Flasher wartet, wiederholt und zählt wie das Original. Er meldet aber jede
+  Abweichung (fremde Antwort, Wiederholung, falsch bestätigter Zähler) und die Antwort auf Paket 1 im Protokoll.
+- 0.3.1 hat bei jeder fremden Antwort sofort wiederholt und nur 3 s gewartet. Am GD-73 brach das Schreiben dadurch
+  bei Paket 2 ab („Keine Bestätigung für Paket 2“).
 - `n8gd73 packets <datei> -o pakete.bin` baut alle Pakete ohne Gerät, zum Vergleich mit einem USB-Mitschnitt des
   Originals (Wireshark/USBPcap). Die Tests prüfen den Ablauf gegen ein simuliertes Funkgerät (`test/sim_radio.dart`).

@@ -18,6 +18,10 @@ class SimRadio implements Transport {
   bool inUpgrade = false, finished = false, started = false;
   int expect = 1;
   int? corruptCounterAt; // für Fehlertests: bestätigt diesen Zähler falsch
+  bool strayC = false; // nach dem Dateikopf noch ein „h!C“ hinterher (wie ein YMODEM-Empfänger)
+  int busyAt = -1, busyReads = 0; // vor dem ACK dieses Pakets so viele leere Lesungen (Flash löschen)
+  int _busy = 0;
+  final List<int> received = []; // Zähler in der Reihenfolge des Eingangs
   final List<String> errors = [];
 
   SimRadio({this.id = '0X0200F2B2'});
@@ -57,17 +61,31 @@ class SimRadio implements Transport {
     if (opt == Pkt.soh) {
       announced = int.parse(ascii.decode(data));
       _out.add(_reply(Pkt.soh, 0, 0));
+      if (strayC) _out.add(Uint8List.fromList([0x68, 0x21, Pkt.charC]));
       return;
     }
-    if (count != expect) errors.add('Zähler $count statt $expect');
+    received.add(count);
+    if (count != expect && count != expect - 1) errors.add('Zähler $count statt $expect');
     image.add(data);
-    expect++;
+    expect = count + 1;
     if (opt == Pkt.eot) finished = true;
-    _out.add(_reply(0, Pkt.ack, corruptCounterAt == count ? count + 7 : count));
+    if (count == busyAt) {
+      _busy = busyReads;
+      busyAt = -1; // nur einmal
+    }
+    final wrong = corruptCounterAt == count;
+    if (wrong) corruptCounterAt = null; // nur einmal
+    _out.add(_reply(0, Pkt.ack, wrong ? count + 7 : count));
   }
 
   @override
-  Future<Uint8List> receive({int timeoutMs = 1000}) async => _out.isEmpty ? Uint8List(0) : _out.removeFirst();
+  Future<Uint8List> receive({int timeoutMs = 1000}) async {
+    if (_busy > 0) {
+      _busy--;
+      return Uint8List(0);
+    }
+    return _out.isEmpty ? Uint8List(0) : _out.removeFirst();
+  }
 
   @override
   Future<void> close() async {}

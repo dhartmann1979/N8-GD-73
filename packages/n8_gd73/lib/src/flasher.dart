@@ -83,37 +83,84 @@ class Gd73Flasher {
     throw FlashException('Funkgerät meldet sich nicht zum Update (kein „C“)');
   }
 
-  /// Abbild schreiben. Bricht ab, wenn der bestätigte Paketzähler nicht stimmt.
-  Future<void> writeImage(Uint8List image, {Progress? progress, int tries = 5}) async {
+  /// Abbild schreiben, mit demselben Zeitverhalten wie UsbWriteFileHeader/UsbWriteFlash des Herstellers:
+  ///
+  /// - Dateikopf: Antwort kurz abfragen (bis ~500 leere Lesungen), sonst Kopf erneut senden (höchstens 5-mal).
+  /// - Datenpaket: Antwort mit 60 ms Zeitlimit abfragen. Eine Antwort ohne ACK (z. B. ein nachlaufendes „h!C“) wird
+  ///   nur gezählt, das Paket **nicht** erneut gesendet. Nur nach je 100 leeren Lesungen (~6 s, das Funkgerät löscht
+  ///   dann Flash) geht dasselbe Paket noch einmal raus. Nach 500 leeren oder 100 fremden Antworten: Abbruch.
+  /// - Der Paketzähler steigt nur, wenn das Funkgerät ihn bestätigt; die Daten gehen trotzdem weiter (wie das
+  ///   Original). Abweichungen meldet [debug].
+  Future<void> writeImage(Uint8List image, {Progress? progress, void Function(String)? debug}) async {
     if (image.isEmpty) throw FlashException('Abbild ist leer');
     if (image.length > maxImageSize) {
       throw FlashException('Abbild zu groß (${image.length} > $maxImageSize Byte)');
     }
+    String hex(List<int> r) => r.take(12).map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
     final pb = PacketBuilder();
-    final steps = plan(image);
-    for (var n = 0; n < steps.length; n++) {
-      final s = steps[n];
-      final pkt = pb.build(s.opt, s.count, s.data);
-      var ok = false;
-      for (var a = 0; a < tries && !ok; a++) {
-        await t.send(pkt);
-        final r = await t.receive(timeoutMs: 3000);
-        if (!isMagic(r)) continue;
-        if (s.opt == Pkt.soh) {
-          if (r[2] == Pkt.soh) ok = true;
-          if (r[2] == Pkt.cancel) throw FlashException('Funkgerät hat den Dateikopf abgelehnt (CANCEL)');
-        } else if (r.length > 3 && r[3] == Pkt.ack) {
-          final echo = r.length > 9 ? r[8] | (r[9] << 8) : -1;
-          if (echo != s.count) {
-            throw FlashException('Paketzähler stimmt nicht: gesendet ${s.count}, bestätigt $echo');
-          }
-          ok = true;
-        } else if (r.length > 3 && r[3] == Pkt.eot) {
-          throw FlashException('Funkgerät hat abgebrochen (EOT)');
+
+    // Dateikopf
+    final head = pb.build(Pkt.soh, 0, ascii.encode('${image.length}'));
+    var headOk = false;
+    for (var a = 0; a < 5 && !headOk; a++) {
+      await t.send(head);
+      var empty = 0;
+      while (true) {
+        final r = await t.receive(timeoutMs: 5);
+        if (r.isEmpty) {
+          if (++empty >= 500) break;
+          continue;
         }
+        if (isMagic(r) && r[2] == Pkt.soh) {
+          headOk = true;
+        } else if (isMagic(r) && r[2] == Pkt.cancel) {
+          throw FlashException('Funkgerät hat den Dateikopf abgelehnt (CANCEL)');
+        } else {
+          debug?.call('Kopf: unerwartete Antwort ${hex(r)}');
+        }
+        break;
       }
-      if (!ok) throw FlashException('Keine Bestätigung für Paket ${s.count}');
-      progress?.call(n + 1, steps.length);
+    }
+    if (!headOk) throw FlashException('Funkgerät bestätigt den Dateikopf nicht');
+
+    // Daten
+    var total = image.length;
+    if (total % chunkSize != 0) total += chunkSize - total % chunkSize;
+    final packets = total ~/ chunkSize;
+    var count = 1;
+    for (var n = 0; n < packets; n++) {
+      final off = n * chunkSize;
+      final end = off + chunkSize > image.length ? image.length : off + chunkSize;
+      final opt = n == packets - 1 ? Pkt.eot : Pkt.stx;
+      final pkt = pb.build(opt, count, Uint8List.sublistView(image, off, end));
+      await t.send(pkt);
+      var tries = 0;
+      Uint8List r;
+      while (true) {
+        r = await t.receive(timeoutMs: 60);
+        if (r.isEmpty) {
+          if (++tries >= 500) throw FlashException('Keine Bestätigung für Paket $count (Zeitüberschreitung)');
+          if (tries % 100 == 0) {
+            debug?.call('Paket $count: keine Antwort seit ${tries * 60 ~/ 1000} s, sende erneut');
+            await t.send(pkt);
+          }
+          continue;
+        }
+        if (isMagic(r) && r.length > 3 && r[3] == Pkt.ack) break;
+        if (isMagic(r) && r.length > 3 && r[3] == Pkt.eot) {
+          throw FlashException('Funkgerät hat bei Paket $count abgebrochen (EOT)');
+        }
+        debug?.call('Paket $count: Antwort ohne ACK ${hex(r)}');
+        if (++tries >= 100) throw FlashException('Keine Bestätigung für Paket $count');
+      }
+      final echo = r.length > 9 ? r[8] | (r[9] << 8) : -1;
+      if (n == 0) debug?.call('Paket 1 bestätigt: ${hex(r)}');
+      if (echo == count) {
+        count++;
+      } else {
+        debug?.call('Paket $count: Funkgerät bestätigt Zähler $echo');
+      }
+      progress?.call(n + 2, packets + 1);
     }
   }
 

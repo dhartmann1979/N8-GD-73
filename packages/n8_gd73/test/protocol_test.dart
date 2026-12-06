@@ -70,11 +70,52 @@ void main() {
       expect(last, plan(img).length);
     });
 
-    test('falscher Paketzähler bricht ab', () async {
+    test('falsch bestätigter Zähler: weiter wie das Original, aber gemeldet', () async {
       final r = SimRadio()..corruptCounterAt = 5;
       final f = Gd73Flasher(r, pause: Duration.zero);
       await f.enterUpgrade();
-      expect(() => f.writeImage(Uint8List(1000)), throwsA(isA<FlashException>()));
+      final log = <String>[];
+      await f.writeImage(Uint8List(1000), debug: log.add);
+      expect(log.any((l) => l.contains('bestätigt Zähler 12')), isTrue);
+      expect(r.received.where((c) => c == 5).length, 2); // Zähler 5 nicht erhöht, nächstes Stück mit 5
+    });
+
+    test('nachlaufendes „h!C“ nach dem Kopf löst keine doppelten Pakete aus', () async {
+      final r = SimRadio()..strayC = true;
+      final f = Gd73Flasher(r, pause: Duration.zero);
+      await f.enterUpgrade();
+      final img = Uint8List.fromList(List.generate(500, (i) => i & 0xFF));
+      final log = <String>[];
+      await f.writeImage(img, debug: log.add);
+      expect(r.errors, isEmpty);
+      expect(r.received, List.generate(10, (i) => i + 1)); // jedes Paket genau einmal
+      expect(r.image.toBytes(), img);
+      expect(log.first, contains('Antwort ohne ACK 68 21 43'));
+      expect(log.length, 2); // dazu „Paket 1 bestätigt“
+    });
+
+    test('Funkgerät löscht Flash (lange Pause): warten, nicht vorzeitig wiederholen', () async {
+      final r = SimRadio()
+        ..busyAt = 2
+        ..busyReads = 90; // 5,4 s ohne Antwort
+      final f = Gd73Flasher(r, pause: Duration.zero);
+      await f.enterUpgrade();
+      final img = Uint8List(300);
+      await f.writeImage(img);
+      expect(r.errors, isEmpty);
+      expect(r.received, [1, 2, 3, 4, 5, 6]);
+    });
+
+    test('nach 100 leeren Lesungen dasselbe Paket noch einmal', () async {
+      final r = SimRadio()
+        ..busyAt = 1
+        ..busyReads = 150;
+      final f = Gd73Flasher(r, pause: Duration.zero);
+      await f.enterUpgrade();
+      final log = <String>[];
+      await f.writeImage(Uint8List(53), debug: log.add);
+      expect(r.received, [1, 1]);
+      expect(log.first, contains('sende erneut'));
     });
 
     test('zu großes Abbild wird abgelehnt', () async {

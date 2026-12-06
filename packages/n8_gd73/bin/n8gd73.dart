@@ -56,7 +56,7 @@ Future<void> main(List<String> argv) async {
         await _withRadio(a['libusb'] as String?, (f) async {
           stdout.writeln('Chip-ID: ${await f.readId()}');
           await f.enterUpgrade();
-          await f.writeImage(img, progress: (i, n) => stdout.write('\r${(i * 100 ~/ n).toString().padLeft(3)} % ($i/$n)'));
+          await f.writeImage(img, debug: (m) => stderr.writeln('\n$m'), progress: (i, n) => stdout.write('\r${(i * 100 ~/ n).toString().padLeft(3)} % ($i/$n)'));
           stdout.writeln('\nFertig.');
           if (c['start'] == true) await f.runApp();
         });

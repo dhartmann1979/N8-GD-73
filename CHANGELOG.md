@@ -2,6 +2,30 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.2 – 06.12.2026 – Flasher: Zeitverhalten wie das Herstellerprogramm
+
+Erster Test am GD-73: Chip-ID lesen und Update-Modus klappen (Chip-ID `0X34009550`), der Dateikopf wird bestätigt,
+dann brach das Schreiben bei Paket 2 mit „Keine Bestätigung für Paket 2“ ab.
+
+**Ursache:** Der Flasher wartete nach jedem Paket nur 3 s und schickte das Paket bei jeder Antwort ohne ACK sofort noch
+einmal. Das Herstellerprogramm macht das anders: Es fragt mit 60 ms Zeitlimit ab, überliest fremde Antworten (etwa ein
+nachlaufendes „h!C“ nach dem Dateikopf) ohne zu wiederholen und schickt ein Paket erst nach ~6 s Stille erneut – so
+lange braucht das Funkgerät, wenn es Flash löscht. Doppelte Pakete und zu kurze Wartezeit haben das Funkgerät aus dem
+Takt gebracht.
+
+**Behoben:**
+- Dateikopf und Datenpakete laufen jetzt mit genau dem Zeitverhalten des Originals (Details:
+  [docs/update-protokoll.md](docs/update-protokoll.md)): fremde Antworten nur zählen, Wiederholung nach 100 leeren
+  Lesungen, Abbruch nach ~30 s Stille.
+- Der Paketzähler steigt wie beim Original nur, wenn das Funkgerät ihn bestätigt.
+- **Protokoll:** Die App schreibt jede Abweichung mit den empfangenen Bytes ins Protokoll (*System › Protokoll*, Zeilen
+  mit „USB:“), dazu die Antwort auf Paket 1. Die Kommandozeile gibt sie auf stderr aus.
+- Tests mit dem simulierten Funkgerät: nachlaufendes „h!C“ (kein Paket doppelt), 5,4 s Pause beim Löschen (kein
+  vorzeitiges Wiederholen), Wiederholung nach 6 s, falsch bestätigter Zähler.
+
+**Nach einem Abbruch:** Funkgerät ausschalten, mit gedrückter PTT neu in den Update-Modus starten und das Schreiben
+neu beginnen. Der Bootloader bleibt erhalten.
+
 ## 0.3.1 – 06.12.2026 – RepeaterMap nach Locator
 
 - **Relais im Umkreis direkt von repeatermap.de**, ohne Zugangsschlüssel: *CPS › Relais & RepeaterMap* lädt mit dem

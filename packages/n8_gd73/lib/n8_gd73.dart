@@ -12,4 +12,4 @@ export 'src/protocol.dart';
 export 'src/settings.dart';
 export 'src/stock.dart';
 
-const String n8Gd73Version = '0.3.1';
+const String n8Gd73Version = '0.3.2';
