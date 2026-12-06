@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Die N8schicht
+# Tests für den Dart-Kern und die App, Builds für Linux, Windows und macOS; bei einem Tag v* ein Release.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - name: Originalfirmware für den Analyse-Test laden
+        working-directory: packages/n8_gd73
+        run: |
+          dart pub get
+          dart run bin/n8gd73.dart fetch -o ../../stock || echo "Download nicht möglich – Test wird übersprungen"
+      - working-directory: packages/n8_gd73
+        run: |
+          dart analyze --fatal-infos
+          dart test
+
+  app:
+    needs: core
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Linux-Abhängigkeiten
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libusb-1.0-0
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Linux bauen
+        if: runner.os == 'Linux'
+        run: |
+          flutter build linux --release
+          mkdir -p ../dist/N8-GD-73-linux-x64
+          cp -r build/linux/x64/release/bundle/. ../dist/N8-GD-73-linux-x64/
+          cp -r ../packaging/linux ../dist/N8-GD-73-linux-x64/udev
+          chmod 755 ../dist/N8-GD-73-linux-x64/n8-gd73 ../dist/N8-GD-73-linux-x64/udev/install-udev.sh
+          tar -C ../dist -czf ../dist/N8-GD-73-linux-x64.tar.gz N8-GD-73-linux-x64
+
+      - name: Windows bauen (mit libusb-1.0.dll)
+        if: runner.os == 'Windows'
+        run: |
+          flutter build windows --release
+          curl -fsSL -o libusb.7z https://github.com/libusb/libusb/releases/download/v1.0.27/libusb-1.0.27.7z
+          7z x -olibusb libusb.7z >/dev/null
+          B=build/windows/x64/runner/Release
+          cp libusb/VS2022/MS64/dll/libusb-1.0.dll "$B/"
+          mkdir -p ../dist
+          7z a ../dist/N8-GD-73-windows-x64.zip "./$B/*" >/dev/null
+
+      - name: macOS bauen (mit libusb aus Homebrew)
+        if: runner.os == 'macOS'
+        run: |
+          brew install libusb
+          flutter build macos --release
+          APP="build/macos/Build/Products/Release/N8-GD-73.app"
+          mkdir -p "$APP/Contents/Frameworks"
+          cp "$(brew --prefix libusb)/lib/libusb-1.0.0.dylib" "$APP/Contents/Frameworks/"
+          chmod 644 "$APP/Contents/Frameworks/libusb-1.0.0.dylib"
+          codesign --force --sign - "$APP/Contents/Frameworks/libusb-1.0.0.dylib"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p ../dist
+          ditto -c -k --keepParent "$APP" ../dist/N8-GD-73-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: N8-GD-73-${{ runner.os }}
+          path: dist/*.*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release-Text aus dem Changelog
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Siehe CHANGELOG.md" > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: notes.md
+          prerelease: true
+          files: dist/*

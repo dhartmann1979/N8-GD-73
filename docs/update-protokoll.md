@@ -4,7 +4,7 @@
 
 Quelle: `UsbUpgrade.exe` aus `Usb_Upgrade_v1.00.exe` (Radioddity-Paket v1.05). Das Programm ist .NET mit
 LibUsbDotNet und liegt samt PDB bei; die Abläufe stehen in `MainForm` (`UsbReadChipID`, `UsbStepIntoChipMode`,
-`UsbWriteFileHeader`, `UsbWriteFlash`, `UsbProcessSendDate`, `PcCheckSum`). Umsetzung: `tools/gd73_flash.py`.
+`UsbWriteFileHeader`, `UsbWriteFlash`, `UsbProcessSendDate`, `PcCheckSum`). Umsetzung in Dart: `packages/n8_gd73/lib/src/protocol.dart` (Pakete, Prüfsumme), `flasher.dart` (Ablauf), `libusb.dart` (USB über dart:ffi).
 
 **Am Gerät noch nicht getestet.**
 
@@ -58,9 +58,9 @@ Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
 
 Das Abbild ist die reine Anwendung ab 0x0301A000 ohne Kopf, wie `GD_73_V1.05A.bin`.
 
-## Abweichungen von N8-Flasher und Original
+## Abweichungen zwischen N8-Flasher und Original
 
-- Stimmt der vom Funkgerät bestätigte Zähler nicht, bricht `gd73_flash.py` ab. Das Original zählt dann einfach nicht
+- Stimmt der vom Funkgerät bestätigte Zähler nicht, bricht der N8-Flasher ab. Das Original zählt dann einfach nicht
   weiter und schickt das nächste Stück mit dem alten Zähler.
-- `gd73_flash.py write … --dry-run --dump pakete.bin` baut alle Pakete ohne Gerät, zum Vergleich mit einem
-  USB-Mitschnitt des Originals (Wireshark/USBPcap).
+- `n8gd73 packets <datei> -o pakete.bin` baut alle Pakete ohne Gerät, zum Vergleich mit einem USB-Mitschnitt des
+  Originals (Wireshark/USBPcap). Die Tests prüfen den Ablauf gegen ein simuliertes Funkgerät (`test/sim_radio.dart`).

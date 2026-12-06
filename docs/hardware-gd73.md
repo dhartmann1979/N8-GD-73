@@ -32,11 +32,11 @@ Startcode des HR_C7000-SDK). Daraus folgt noch keine Adresse. Gesichert ist sie 
 - RAM-Zeiger liegen in 0x00010000 … 0x0005EB4C, Zeiger ins Modem-SRAM (0x1800xxxx) gibt es 396 – dieselbe
   Speicheraufteilung wie beim DM-32UV (`platform/hrc7000/common.ld` in RadioFoundry).
 
-Nachrechnen: `tools/gd73_analyze.py stock/GD_73_V1.05A.bin`.
+Nachrechnen: `dart run bin/n8gd73.dart analyze ../../stock/GD_73_V1.05A.bin` in `packages/n8_gd73`, oder in der App unter *Firmware › Firmware-Analyse*.
 
 ## Gemeinsamer Code mit dem DM-32UV
 
-`tools/gd73_analyze.py --dm32re …` sucht die 2.776 Funktionen (≥ 20 Byte) der analysierten DM-32UV-Firmware
+`n8gd73 analyze … --dm32re <pfad>` sucht die 2.776 Funktionen (≥ 20 Byte) der analysierten DM-32UV-Firmware
 ([awkaplan/dm32uv-re](https://github.com/awkaplan/dm32uv-re), Build DM32.00.01.048) im GD-73-Abbild:
 **168 Treffer, davon 85 byte-gleich** → `data/gd73_function_map.json`.
 

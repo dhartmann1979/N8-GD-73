@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Die N8schicht
+
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:n8_gd73/n8_gd73.dart';
+
+import '../src/state.dart';
+import 'theme.dart';
+
+String hex32(int v) => '0x${v.toRadixString(16).toUpperCase().padLeft(8, '0')}';
+
+/// Seitenrahmen: Titel, Blöcke über die ganze Breite, symmetrisch in zwei Spalten wenn Platz ist
+class N8Page extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  const N8Page({super.key, required this.title, required this.children});
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          for (final c in children) Padding(padding: const EdgeInsets.only(bottom: 16), child: c),
+        ],
+      );
+}
+
+/// Zwei gleich hohe Blöcke nebeneinander (untereinander bei schmalem Fenster)
+class N8Pair extends StatelessWidget {
+  final Widget a, b;
+  const N8Pair(this.a, this.b, {super.key});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) => c.maxWidth < 900
+            ? Column(children: [a, const SizedBox(height: 16), b])
+            : IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: a),
+                  const SizedBox(width: 16),
+                  Expanded(child: b),
+                ]),
+              ),
+      );
+}
+
+class KV extends StatelessWidget {
+  final String k, v;
+  final Color? color;
+  const KV(this.k, this.v, {super.key, this.color});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 170, child: Text(k, style: const TextStyle(color: n8Dim))),
+          Expanded(child: SelectableText(v, style: TextStyle(color: color))),
+        ]),
+      );
+}
+
+const updateSteps = [
+  'Funkgerät ausschalten und das USB-Kabel abziehen.',
+  'PTT gedrückt halten und das Funkgerät einschalten. Die rote LED leuchtet.',
+  'Tasten loslassen und das Funkgerät mit einem USB-Kabel (USB-A auf Micro-USB) an den Rechner anschließen.',
+];
+
+Widget updateModeBlock() => N8Block(
+      title: 'Update-Modus',
+      icon: Icons.power_settings_new,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < updateSteps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CircleAvatar(radius: 11, backgroundColor: n8Blue, child: Text('${i + 1}', style: const TextStyle(fontSize: 12, color: Colors.black))),
+              const SizedBox(width: 10),
+              Expanded(child: Text(updateSteps[i])),
+            ]),
+          ),
+        const SizedBox(height: 6),
+        if (Platform.isWindows)
+          const N8Note('Windows braucht für das Funkgerät einmalig den WinUSB-Treiber. Im Update-Modus mit Zadig '
+              '(zadig.akeo.ie) für „USB-Gerät 1206:0227“ WinUSB installieren.'),
+        if (Platform.isLinux)
+          const N8Note('Linux: Damit der Flasher ohne root auf das Funkgerät zugreifen darf, die udev-Regel aus '
+              'docs/linux-udev.md einmal einrichten.'),
+      ]),
+    );
+
+class HomePage extends StatelessWidget {
+  final AppState s;
+  final void Function(String) go;
+  const HomePage({super.key, required this.s, required this.go});
+  @override
+  Widget build(BuildContext context) => N8Page(title: 'Übersicht', children: [
+        const N8Note(
+            'Phase 1: Dieser Flasher schreibt Firmware-Dateien für das GD-73 über USB. Eine N8-Firmware gibt es noch '
+            'nicht. Zum Testen die Originalfirmware v1.05 von Radioddity laden und neu schreiben. Das Protokoll stammt '
+            'aus dem Herstellerprogramm und ist am Funkgerät noch ungetestet.',
+            color: n8Warn,
+            icon: Icons.science_outlined),
+        N8Pair(
+          N8Block(
+            title: 'Funkgerät',
+            icon: Icons.usb,
+            actions: [TextButton(onPressed: () => go('connect'), child: const Text('Verbindung'))],
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              KV('Modell', 'Radioddity GD-73 (HR_C7000)'),
+              KV('Chip-ID', s.chipId ?? 'noch nicht gelesen', color: s.chipId == null ? n8Dim : n8Good),
+              KV('USB im Update-Modus', '1206:0227'),
+            ]),
+          ),
+          N8Block(
+            title: 'Firmware',
+            icon: Icons.memory,
+            actions: [TextButton(onPressed: () => go('flash'), child: const Text('Flashen'))],
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              KV('Gewählt', s.firmware?.name ?? 'keine'),
+              KV('Größe', s.firmware == null ? '–' : '${s.firmware!.bytes.length} Byte'),
+              KV('Originalfirmware', s.stock == null ? 'nicht geladen' : 'v1.05, geprüft',
+                  color: s.stock == null ? n8Dim : n8Good),
+            ]),
+          ),
+        ),
+        updateModeBlock(),
+      ]);
+}
+
+class ConnectPage extends StatelessWidget {
+  final AppState s;
+  const ConnectPage({super.key, required this.s});
+  @override
+  Widget build(BuildContext context) => N8Page(title: 'Verbindung', children: [
+        N8Pair(
+          updateModeBlock(),
+          N8Block(
+            title: 'Verbindung prüfen',
+            icon: Icons.search,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Liest die Chip-ID des Funkgeräts. Dabei wird nichts geschrieben.'),
+              const SizedBox(height: 12),
+              KV('Chip-ID', s.chipId ?? '–', color: s.chipId == null ? n8Dim : n8Good),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.usb),
+                  label: const Text('Chip-ID lesen'),
+                  onPressed: s.busy ? null : s.readId,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]);
+}
+
+class FlashPage extends StatelessWidget {
+  final AppState s;
+  const FlashPage({super.key, required this.s});
+
+  Future<void> _pick(BuildContext context) async {
+    final r = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Firmware-Datei wählen', type: FileType.custom, allowedExtensions: ['bin']);
+    final path = r?.files.single.path;
+    if (path != null) s.loadFile(path);
+  }
+
+  Future<void> _flash(BuildContext context, {required bool start}) async {
+    final f = s.firmware!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Firmware schreiben?'),
+        content: Text('${f.name} (${f.bytes.length} Byte) wird ins GD-73 geschrieben. '
+            'Die Originalfirmware und der Codeplug sollten vorher gesichert sein. '
+            'Lass das USB-Kabel stecken, bis hier „Fertig“ steht.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Schreiben')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final done = await s.flash(start: start);
+      if (context.mounted) toast(context, done ? 'Firmware geschrieben' : s.status, error: !done);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = s.firmware;
+    return N8Page(title: 'Firmware flashen', children: [
+      N8Pair(
+        N8Block(
+          title: 'Datei',
+          icon: Icons.insert_drive_file_outlined,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              FilledButton.icon(
+                icon: const Icon(Icons.cloud_download_outlined),
+                label: Text(s.stock == null ? 'Originalfirmware v1.05 laden' : 'Originalfirmware v1.05'),
+                onPressed: s.busy ? null : (s.stock == null ? s.fetchStock : s.useStock),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.folder_open),
+                label: const Text('Datei wählen …'),
+                onPressed: s.busy ? null : () => _pick(context),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            KV('Name', f?.name ?? '–'),
+            KV('Größe', f == null ? '–' : '${f.bytes.length} Byte (max. $maxImageSize)'),
+            KV('SHA-256', f?.sha256Hex ?? '–'),
+            KV('Herkunft', f == null ? '–' : f.isStock ? 'Originalfirmware v1.05, Prüfsumme stimmt' : 'eigene Datei',
+                color: f?.isStock == true ? n8Good : null),
+            if (f != null && !f.startsLikeOriginal)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: N8Note('Die Datei beginnt nicht wie die Originalfirmware. Nur schreiben, wenn sie sicher fürs '
+                    'GD-73 gebaut ist.', color: n8Warn, icon: Icons.warning_amber),
+              ),
+          ]),
+        ),
+        N8Block(
+          title: 'Schreiben',
+          icon: Icons.system_update_alt,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Das Update schreibt nur den Anwendungsbereich ab 0x0301A000. Der Bootloader bleibt '
+                'unberührt, der Update-Modus ist also auch nach einem Abbruch wieder erreichbar.'),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: s.busy ? s.progress : 0, minHeight: 8, borderRadius: BorderRadius.circular(4)),
+            const SizedBox(height: 8),
+            Text(s.status, style: const TextStyle(color: n8Dim)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              FilledButton.icon(
+                icon: const Icon(Icons.flash_on),
+                label: const Text('Firmware schreiben'),
+                onPressed: s.busy || f == null ? null : () => _flash(context, start: false),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+      updateModeBlock(),
+    ]);
+  }
+}
+
+class AnalysePage extends StatelessWidget {
+  final AppState s;
+  const AnalysePage({super.key, required this.s});
+  @override
+  Widget build(BuildContext context) {
+    final f = s.firmware;
+    final b = f?.base;
+    return N8Page(title: 'Firmware-Analyse', children: [
+      N8Block(
+        title: 'Ladeadresse und Aufbau',
+        icon: Icons.analytics_outlined,
+        child: f == null
+            ? const Text('Erst unter „Firmware flashen“ eine Datei wählen oder die Originalfirmware laden.')
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                KV('Datei', f.name),
+                KV('Ladeadresse', hex32(b!.base), color: b.base == appBase ? n8Good : n8Warn),
+                KV('Flash-Zeiger im Abbild', '${b.pointersInside} von ${b.pointersTotal} '
+                    '(${(b.share * 100).toStringAsFixed(1)} %)'),
+                KV('Gefundene Menütexte', b.anchors.isEmpty ? 'keine' : b.anchors.join(', ')),
+                KV('Endadresse', hex32(b.base + f.bytes.length)),
+                KV('Platz bis Flash-Ende', '${flashEnd - b.base - f.bytes.length} Byte'),
+              ]),
+      ),
+      const N8Note('Die Funktionskarte gegen die DM-32UV-Analyse erzeugt die Kommandozeile: '
+          'n8gd73 analyze <datei> --dm32re <pfad>. Das Ergebnis liegt im Repository unter data/gd73_function_map.json.'),
+    ]);
+  }
+}
+
+class LogPage extends StatelessWidget {
+  final AppState s;
+  const LogPage({super.key, required this.s});
+  @override
+  Widget build(BuildContext context) => N8Page(title: 'Protokoll', children: [
+        N8Block(
+          title: '${s.log.length} Einträge',
+          icon: Icons.receipt_long_outlined,
+          child: s.log.isEmpty
+              ? const Text('Noch keine Einträge.', style: TextStyle(color: n8Dim))
+              : SelectableText.rich(TextSpan(children: [
+                  for (final l in s.log.reversed)
+                    TextSpan(
+                      text: '${l.time.toIso8601String().substring(11, 19)}  ${l.text}\n',
+                      style: TextStyle(fontFamily: 'monospace', color: l.error ? n8Bad : null),
+                    ),
+                ])),
+        ),
+      ]);
+}
+
+class AboutPage extends StatelessWidget {
+  final String version;
+  const AboutPage({super.key, required this.version});
+  @override
+  Widget build(BuildContext context) => N8Page(title: 'Über & Impressum', children: [
+        N8Pair(
+          N8Block(
+            title: 'N8-GD-73',
+            icon: Icons.info_outline,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Image.asset('assets/n8_logo.png', height: 56, alignment: Alignment.centerLeft),
+              const SizedBox(height: 12),
+              KV('Version', version),
+              KV('Kern', 'n8_gd73 $n8Gd73Version'),
+              const KV('Lizenz', 'MIT'),
+              const KV('Quellcode', 'github.com/dhartmann1979/N8-GD-73'),
+              const SizedBox(height: 8),
+              const Text('Kein Produkt von Radioddity. Nutzung auf eigenes Risiko.', style: TextStyle(color: n8Dim)),
+            ]),
+          ),
+          const N8Block(
+            title: 'Impressum',
+            icon: Icons.gavel_outlined,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Angaben gemäß § 5 DDG'),
+              SizedBox(height: 8),
+              Text('Dennis Prohl\nDie N8schicht', style: TextStyle(fontWeight: FontWeight.w600)),
+              SizedBox(height: 8),
+              Text('Kontakt: info(at)auf-der-nachtschicht.de'),
+              SizedBox(height: 8),
+              Text('Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV: Dennis Prohl'),
+            ]),
+          ),
+        ),
+        const N8Block(
+          title: 'Datenschutz',
+          icon: Icons.privacy_tip_outlined,
+          child: Text(
+              'Der Flasher arbeitet lokal und sendet keine Daten. Nur „Originalfirmware laden“ ruft das Firmware-Paket '
+              'bei Radioddity ab (radioddity.s3.amazonaws.com); dabei sieht der Anbieter deine IP-Adresse. Die Datei wird '
+              'im App-Datenordner zwischengespeichert. Keine Telemetrie, keine Konten, keine Cookies. '
+              'Verantwortlich: Dennis Prohl, info(at)auf-der-nachtschicht.de'),
+        ),
+      ]);
+}

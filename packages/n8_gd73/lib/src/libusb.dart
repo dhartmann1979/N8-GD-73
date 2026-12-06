@@ -58,9 +58,11 @@ class LibUsb {
     final names = path != null
         ? [path]
         : Platform.isWindows
-            ? ['libusb-1.0.dll']
+            ? ['${File(Platform.resolvedExecutable).parent.path}\\libusb-1.0.dll', 'libusb-1.0.dll']
             : Platform.isMacOS
                 ? [
+                    // in der App gebündelt (Contents/Frameworks), sonst Homebrew
+                    '${File(Platform.resolvedExecutable).parent.parent.path}/Frameworks/libusb-1.0.0.dylib',
                     'libusb-1.0.0.dylib',
                     '/opt/homebrew/lib/libusb-1.0.0.dylib',
                     '/usr/local/lib/libusb-1.0.0.dylib',
