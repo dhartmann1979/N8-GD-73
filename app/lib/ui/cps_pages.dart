@@ -95,13 +95,13 @@ class BetriebsartPage extends StatelessWidget {
             'gelten trotzdem deren Grenzen (500 mW, 12,5 kHz), weil die Amateurfunk-Zulassung diese Frequenzen nicht abdeckt.',
             Icons.cell_tower),
         _card(context, Betriebsart.freifunk,
-            'Senden nur auf PMR446 (16 Kanäle, FM und DMR446, höchstens 500 mW) und Freenet (6 Kanäle, FM und DMR, '
-            'höchstens 1 W). Empfangen geht weiter überall. Jede Aussendung endet nach spätestens 180 s.',
+            'Senden nur auf den 16 PMR446-Kanälen (FM und DMR446, höchstens 500 mW). Empfangen geht weiter überall. '
+            'Jede Aussendung endet nach spätestens 180 s.',
             Icons.wifi_tethering),
       ),
       N8Pair(
         N8Block(
-          title: 'Gerät und Ort',
+          title: 'Gerät',
           icon: Icons.settings_input_antenna,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             DropdownButtonFormField<String>(
@@ -115,22 +115,14 @@ class BetriebsartPage extends StatelessWidget {
                 if (v == 'gd73e') g.betriebsart = Betriebsart.freifunk;
               }),
             ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: g.grenzgebiet,
-              onChanged: (v) => s.aendern((g) => g.grenzgebiet = v),
-              title: const Text('Grenzstreifen Belgien / Polen'),
-              subtitle: const Text('Innerhalb von 10 km zur Grenze darf Freenet nur mit 0,5 W senden.'),
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 12),
             const N8Note('Auf dem Funkgerät wird die Betriebsart im Menü umgeschaltet (Menü › Betriebsart) und in '
                 'der Statuszeile als AFU oder FREI angezeigt – sobald die N8-Firmware für das GD-73 fertig ist. '
                 'Bis dahin legt das CPS die Einstellung fest und prüft alle Kanäle danach.'),
           ]),
         ),
         N8Block(
-          title: 'Regeln der anmeldefreien Bänder',
+          title: 'Regeln für PMR446',
           icon: Icons.gavel_outlined,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final b in freeBands)
@@ -143,14 +135,14 @@ class BetriebsartPage extends StatelessWidget {
                     child: Text(
                         '${b.name}: ${b.channelsHz.length} Kanäle, ${formatMHz(b.loHz, digits: 4)}–${formatMHz(b.hiHz, digits: 4)} MHz, '
                         '${b.modes.map((m) => m == Modulation.fm ? 'FM' : 'DMR').join(' und ')}, höchstens '
-                        '${formatMw(b.limitMw(border: g.grenzgebiet))}. ${b.source}.'
+                        '${formatMw(b.maxMw)}, 12,5 kHz. ${b.source}.'
                         '${d.covers(b) ? '' : ' Nicht im Sendebereich des ${d.name}.'}',
                         style: TextStyle(color: d.covers(b) ? null : n8Dim)),
                   ),
                 ]),
               ),
             const Text('Nur Handfunkgeräte, keine Relais oder Gateways, kein Dauersenden. '
-                'Nutzung auf eigene Verantwortung: Ein umgebautes Amateurfunkgerät ist kein zugelassenes PMR446-/Freenet-Gerät.',
+                'Nutzung auf eigene Verantwortung: Ein umgebautes Amateurfunkgerät ist kein zugelassenes PMR446-Gerät.',
                 style: TextStyle(color: n8Dim)),
           ]),
         ),

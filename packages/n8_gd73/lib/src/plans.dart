@@ -37,13 +37,12 @@ class Bandplan {
       {'format': 'n8-bandplan', 'name': name, 'quelle': quelle, 'segmente': [for (final s in segmente) s.toJson()]};
 }
 
-/// IARU Region 1 (Nutzung in DL) für 2 m und 70 cm, dazu PMR446 und Freenet.
-const Bandplan bandplanN8 = Bandplan('n8-dl', 'N8 · IARU Region 1 (DL) + anmeldefrei', 'IARU R1, BNetzA Vfg. 53/2020 und 45/2025', [
+/// IARU Region 1 (Nutzung in DL) für 2 m und 70 cm, dazu PMR446.
+const Bandplan bandplanN8 = Bandplan('n8-dl', 'N8 · IARU Region 1 (DL) + PMR446', 'IARU R1, BNetzA Vfg. 53/2020', [
   BandSegment('2 m', 144000000, 144400000, 'CW, SSB, Baken, EME: nicht für FM', 'CW/SSB', tx: false),
   BandSegment('2 m', 144794000, 144806000, 'APRS 144,800 MHz', 'FM-Daten'),
   BandSegment('2 m', 145206000, 145594000, 'Simplex, 12,5-kHz-Raster; Anruf 145,500; DV-Anruf 145,375', 'FM/DV'),
   BandSegment('2 m', 145594000, 145793500, 'Relais-Ausgaben 145,600–145,7875 (Ablage −600 kHz)', 'FM/DV'),
-  BandSegment('Freenet', 149018750, 149118750, '6 Kanäle zu 12,5 kHz, analog oder digital, 1 W ERP (Grenzstreifen BE/PL 0,5 W)', 'FM/DMR'),
   BandSegment('70 cm', 430000000, 431975000, 'Relais-Eingaben, Digital, Links', 'alle', tx: false),
   BandSegment('70 cm', 432000000, 432500000, 'CW, SSB, Baken: nicht für FM', 'CW/SSB', tx: false),
   BandSegment('70 cm', 433000000, 433375000, 'Relais-Eingaben und Simplex international', 'FM'),
@@ -126,7 +125,7 @@ class Kanal {
   TxDecision pruefen(Grundeinstellungen g) => nurHoeren
       ? const TxDecision(false, 0, 0, null, 'nur hören')
       : checkTx(
-          art: g.betriebsart, device: g.profile, hz: txHz, mode: mode, wantMw: leistungMw, border: g.grenzgebiet);
+          art: g.betriebsart, device: g.profile, hz: txHz, mode: mode, wantMw: leistungMw);
 
   bool empfangbar(DeviceProfile d) => d.id == 'gd73e' ? d.canTx(rxHz) : (rxHz >= 400000000 && rxHz <= 480000000);
 }
@@ -164,10 +163,6 @@ List<Frequenzplan> builtinFrequenzplaene() => [
         for (var i = 0; i < 16; i++)
           Kanal('DMR446 ${i + 1}', pmr446.channelsHz[i], pmr446.channelsHz[i],
               mode: Modulation.dmr, sprechgruppe: 16777215, quelle: 'pmr446-dmr'),
-      ]),
-      Frequenzplan('freenet', 'Freenet (6 Kanäle)', 'anmeldefrei, 1 W, analog oder digital – nur VHF-Geräte (nicht GD-73)', [
-        for (var i = 0; i < 6; i++)
-          Kanal('Freenet ${i + 1}', freenet.channelsHz[i], freenet.channelsHz[i], leistungMw: 1000, quelle: 'freenet'),
       ]),
       Frequenzplan('70cm-simplex', '70 cm FM-Simplex', '433,400–433,5875 MHz im 12,5-kHz-Raster, Anruf 433,500',
           _raster('70cm', 433400000, 433587500, 12500, '70cm-simplex', call: 433500000)),

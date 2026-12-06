@@ -17,7 +17,6 @@ const List<int> settingsMagic = [0x4E, 0x38, 0x53, 0x31]; // „N8S1“
 class Grundeinstellungen {
   Betriebsart betriebsart;
   String device; // DeviceProfile.id
-  bool grenzgebiet; // 10 km zu Belgien/Polen: Freenet nur 0,5 W
   String rufzeichen;
   int dmrId;
   String geraetename;
@@ -35,7 +34,6 @@ class Grundeinstellungen {
   Grundeinstellungen({
     this.betriebsart = Betriebsart.amateurfunk,
     this.device = 'gd73a',
-    this.grenzgebiet = false,
     this.rufzeichen = '',
     this.dmrId = 0,
     this.geraetename = 'N8-GD-73',
@@ -61,7 +59,6 @@ class Grundeinstellungen {
   Map<String, Object> toJson() => {
         'betriebsart': betriebsart.name,
         'geraet': device,
-        'grenzgebiet': grenzgebiet,
         'rufzeichen': rufzeichen,
         'dmrId': dmrId,
         'geraetename': geraetename,
@@ -86,7 +83,6 @@ class Grundeinstellungen {
     return Grundeinstellungen(
       betriebsart: Betriebsart.values.firstWhere((b) => b.name == j['betriebsart'], orElse: () => d.betriebsart),
       device: v('geraet', d.device),
-      grenzgebiet: v('grenzgebiet', d.grenzgebiet),
       rufzeichen: v('rufzeichen', d.rufzeichen),
       dmrId: v('dmrId', d.dmrId),
       geraetename: v('geraetename', d.geraetename),
@@ -140,10 +136,7 @@ class Grundeinstellungen {
       h.add('Amateurfunk ohne Rufzeichen: DMR-Rufe und Kennung brauchen Rufzeichen und DMR-ID.');
     }
     if (totSekunden == 0 || totSekunden > 180) {
-      h.add('Auf PMR446 und Freenet begrenzt die Firmware jede Aussendung trotzdem auf 180 s.');
-    }
-    if (!profile.covers(freenet)) {
-      h.add('Freenet (149 MHz) liegt außerhalb des Sendebereichs des ${profile.name}.');
+      h.add('Auf PMR446 begrenzt die Firmware jede Aussendung trotzdem auf 180 s.');
     }
     return h;
   }
@@ -156,8 +149,7 @@ class Grundeinstellungen {
     final bd = ByteData.sublistView(b);
     b.setAll(0, settingsMagic);
     b[4] = settingsVersion;
-    b[5] = (betriebsart == Betriebsart.freifunk ? 1 : 0) |
-        (grenzgebiet ? 2 : 0) |
+    b[5] = (betriebsart == Betriebsart.freifunk ? 1 : 0) | // Bit 1 reserviert (0)
         (tastenton ? 4 : 0) |
         (autoSperre ? 8 : 0) |
         (akkuSparen ? 16 : 0);
@@ -190,7 +182,6 @@ class Grundeinstellungen {
     final dev = b[6] < deviceProfiles.length ? deviceProfiles[b[6]].id : 'gd73a';
     return Grundeinstellungen(
       betriebsart: b[5] & 1 != 0 ? Betriebsart.freifunk : Betriebsart.amateurfunk,
-      grenzgebiet: b[5] & 2 != 0,
       tastenton: b[5] & 4 != 0,
       autoSperre: b[5] & 8 != 0,
       akkuSparen: b[5] & 16 != 0,

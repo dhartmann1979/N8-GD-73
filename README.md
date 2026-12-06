@@ -33,18 +33,17 @@
 
 | Bereich | Was |
 |---|---|
-| **Betriebsart AFU / Freifunk** | Umschalten mit einem Klick, Anzeige `AFU`/`FREI` in der Kopfzeile. Freifunk: Senden nur auf PMR446 (16 Kanäle, FM und DMR446, höchstens 500 mW) und Freenet (6 Kanäle, FM und DMR, höchstens 1 W, im Grenzstreifen zu BE/PL 0,5 W). Jeder Kanal wird danach geprüft. Regeln: [docs/spec/betriebsart.md](docs/spec/betriebsart.md) |
+| **Betriebsart AFU / Freifunk** | Umschalten mit einem Klick, Anzeige `AFU`/`FREI` in der Kopfzeile. Freifunk: Senden nur auf den 16 PMR446-Kanälen (FM und DMR446, höchstens 500 mW). Jeder Kanal wird danach geprüft. Regeln: [docs/spec/betriebsart.md](docs/spec/betriebsart.md) |
 | **Grundeinstellungen** | Rufzeichen, DMR-ID, Startzeilen, Leistung, Squelch, VOX, Sendezeit, Beleuchtung, DMR-Vorgaben. Als Datei sichern und laden, als Profil speichern, Voreinstellungen (N8-Standard, Amateurfunk DL, Freifunk PMR446, GD-73E), Export als 128-Byte-Block für die Firmware ([docs/spec/einstellungsblock.md](docs/spec/einstellungsblock.md)) |
 | **Kanäle** | Liste mit Sendeprüfung je Kanal (frei, Leistung begrenzt, gesperrt, nur hören), Leistung je Kanal, Export als Frequenzplan |
-| **Band- & Frequenzpläne** | IARU-Region-1-Bandplan mit PMR446 und Freenet, mitgelieferte Frequenzpläne (PMR446 FM, DMR446, Freenet, 70-cm-Simplex, DMR-Simplex, Relais-Raster), Import eigener Pläne als JSON/CSV/CHIRP ([Beispiele](docs/import)) |
+| **Band- & Frequenzpläne** | IARU-Region-1-Bandplan mit PMR446, mitgelieferte Frequenzpläne (PMR446 FM, DMR446, 70-cm-Simplex, DMR-Simplex, Relais-Raster), Import eigener Pläne als JSON/CSV/CHIRP ([Beispiele](docs/import)) |
 | **Relais & RepeaterMap** | FM- und DMR-Relais im Umkreis deines Locators direkt von repeatermap.de (ohne Zugangsschlüssel), dazu RadioID.net und Dateien (CHIRP-CSV, gespeicherte Suchseite); Filter nach Locator und Umkreis, Übernahme als Kanäle |
 | **Datenbank** | alles in einer verschlüsselten SQLite-Datenbank (SQLite3MultipleCiphers, ChaCha20-Poly1305); Salz über einen Schritt-für-Schritt-Assistenten beim ersten Start, Passwort optional |
 | **Firmware** | Flasher (USB, Isolate), Originalfirmware laden und prüfen, Analyse |
 
 > [!NOTE]
-> Das GD-73 ist ein reines UHF-Gerät (GD-73A 406,1–470 MHz, GD-73E nur PMR446). Freenet bei 149 MHz kann es nicht
-> senden; die Regeln sind trotzdem eingebaut, damit CPS und Firmware für alle N8-Geräte gleich entscheiden. Am
-> Funkgerät selbst gibt es das Menü erst mit der N8-Firmware – bis dahin legt das CPS die Einstellungen fest.
+> Das GD-73 ist ein reines UHF-Gerät (GD-73A 406,1–470 MHz, GD-73E nur PMR446). Anmeldefrei sendet es deshalb nur auf
+> PMR446. Am Funkgerät selbst gibt es das Menü erst mit der N8-Firmware – bis dahin legt das CPS die Einstellungen fest.
 
 ## Alles in Dart
 

@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 void main() {
   group('Grundeinstellungen', () {
     Grundeinstellungen beispiel() => Grundeinstellungen(
-        betriebsart: Betriebsart.freifunk, grenzgebiet: true, rufzeichen: 'DL1ABC', dmrId: 2621234,
+        betriebsart: Betriebsart.freifunk, rufzeichen: 'DL1ABC', dmrId: 2621234,
         startzeile2: 'Minden', leistungMw: 500, squelch: 5, voxStufe: 2, totSekunden: 120, sprache: 'en',
         farbcode: 7, zeitschlitz: 2, tastenton: false);
 
@@ -27,7 +27,7 @@ void main() {
       expect(b.length, 128);
       expect(ascii.decode(b.sublist(0, 4)), 'N8S1');
       expect(b[5] & 1, 1); // Freifunk
-      expect(b[5] & 2, 2); // Grenzgebiet
+      expect(b[5] & 2, 0); // reserviert
       expect(b[5] & 4, 0); // Tastenton aus
       expect(Grundeinstellungen.fromBlock(b).toJson(), beispiel().toJson());
     });
@@ -45,9 +45,11 @@ void main() {
       expect(e.length, 4);
       expect(() => g.toBlock(), throwsFormatException);
     });
-    test('GD-73E im AFU-Modus ist ein Fehler, Freenet-Hinweis für GD-73', () {
+    test('GD-73E im AFU-Modus ist ein Fehler, kein Freenet mehr', () {
       expect(Grundeinstellungen(device: 'gd73e').pruefen(), isNotEmpty);
-      expect(Grundeinstellungen().hinweise().any((h) => h.contains('Freenet')), isTrue);
+      expect(Grundeinstellungen().hinweise().any((h) => h.contains('Freenet')), isFalse);
+      expect(builtinFrequenzplaene().any((p) => p.id == 'freenet'), isFalse);
+      expect(bandplanN8.segmente.any((s) => s.band == 'Freenet'), isFalse);
     });
     test('alle Voreinstellungen sind gültig', () {
       for (final v in voreinstellungen) {

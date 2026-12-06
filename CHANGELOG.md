@@ -2,6 +2,21 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.3 – 06.12.2026 – Freenet entfernt
+
+Das GD-73 ist ein UHF-Gerät; Freenet (149 MHz) kann es nicht senden. Deshalb ist Freenet für dieses Gerät komplett
+entfernt:
+
+- **Regeln:** Freifunk heißt jetzt nur noch PMR446 (16 Kanäle, FM und DMR446, höchstens 500 mW). 149 MHz ist kein
+  anmeldefreies Band mehr, auch nicht für ein anderes Geräteprofil.
+- **Grenzstreifen Belgien/Polen** entfällt (betraf nur Freenet): kein Schalter mehr unter *Betriebsart*, kein Feld in
+  den Grundeinstellungen. Bit 1 im Einstellungsblock ist jetzt reserviert (0). Ältere Sicherungen mit „grenzgebiet“
+  lassen sich weiter laden, der Wert wird ignoriert.
+- **Pläne:** kein Freenet-Abschnitt im Bandplan, kein Frequenzplan „Freenet“.
+- **Oberfläche:** Texte auf *Betriebsart AFU / Freifunk* und in den Grundeinstellungen nennen nur noch PMR446.
+- Spezifikation ([docs/spec/betriebsart.md](docs/spec/betriebsart.md)), Einstellungsblock, README, Hardware-Notizen
+  und Screenshots angepasst. Das N8-GD-88 behält Freenet und Grenzstreifen.
+
 ## 0.3.2 – 06.12.2026 – Flasher: Zeitverhalten wie das Herstellerprogramm
 
 Erster Test am GD-73: Chip-ID lesen und Update-Modus klappen (Chip-ID `0X34009550`), der Dateikopf wird bestätigt,

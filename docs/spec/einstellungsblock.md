@@ -10,7 +10,7 @@ Alle Zahlen Little Endian, Texte ASCII, mit 0 aufgefüllt.
 |---|---|---|---|
 | 0 | 4 | Kennung | `N8S1` |
 | 4 | 1 | Version | 1 |
-| 5 | 1 | flags | Bit 0 Freifunk · Bit 1 Grenzstreifen BE/PL · Bit 2 Tastenton · Bit 3 Tastensperre automatisch · Bit 4 Akku sparen |
+| 5 | 1 | flags | Bit 0 Freifunk · Bit 1 reserviert (0) · Bit 2 Tastenton · Bit 3 Tastensperre automatisch · Bit 4 Akku sparen |
 | 6 | 1 | Gerät | 0 GD-73A, 1 GD-73E |
 | 7 | 1 | Sprache | 0 Deutsch, 1 Englisch |
 | 8 | 4 | DMR-ID | 0 … 16 777 215 |
