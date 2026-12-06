@@ -1,0 +1,1514 @@
+[
+ {
+  "name": "strlen_unaligned_path",
+  "dm32": "0x030010e4",
+  "gd73": "0x30539e0",
+  "size": 28,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "FUN_03001ca8",
+  "dm32": "0x03001ca8",
+  "gd73": "0x3036818",
+  "size": 26,
+  "diff": 0.077,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_03002210",
+  "dm32": "0x03002210",
+  "gd73": "0x3062060",
+  "size": 38,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "ucos3_highrdy_commit_variant2",
+  "dm32": "0x03002216",
+  "gd73": "0x3062066",
+  "size": 42,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "ucos3_int_highrdy_commit_variant2",
+  "dm32": "0x0300223e",
+  "gd73": "0x306208e",
+  "size": 30,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_03002368",
+  "dm32": "0x03002368",
+  "gd73": "0x30621f0",
+  "size": 118,
+  "diff": 0.169,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "libc_memcpy_bytes",
+  "dm32": "0x03004274",
+  "gd73": "0x307c9bc",
+  "size": 22,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "busy_wait_count_delay",
+  "dm32": "0x03004300",
+  "gd73": "0x307c5f0",
+  "size": 198,
+  "diff": 0.051,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "cpu_sr_restore_irq_inlined_fragment",
+  "dm32": "0x0300c000",
+  "gd73": "0x301a000",
+  "size": 120,
+  "diff": 0.033,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "rtc_reg11_clear_bit1",
+  "dm32": "0x0301c46c",
+  "gd73": "0x3021f24",
+  "size": 20,
+  "diff": 0.2,
+  "subsystem": "rtos",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "isalnum_impl",
+  "dm32": "0x0306b73c",
+  "gd73": "0x3034788",
+  "size": 46,
+  "diff": 0.217,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "isxdigit_impl",
+  "dm32": "0x0306b7ac",
+  "gd73": "0x30347f4",
+  "size": 46,
+  "diff": 0.217,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "timer_ch0_configure_periodic",
+  "dm32": "0x0306cef4",
+  "gd73": "0x30366f0",
+  "size": 26,
+  "diff": 0.0,
+  "subsystem": "rtos",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_0306cfc8",
+  "dm32": "0x0306cfc8",
+  "gd73": "0x3036818",
+  "size": 26,
+  "diff": 0.077,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "mutex_guarded_call_wrapper",
+  "dm32": "0x0306e344",
+  "gd73": "0x3051f3c",
+  "size": 46,
+  "diff": 0.13,
+  "subsystem": "rtos",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_to_int",
+  "dm32": "0x0306e374",
+  "gd73": "0x3051f6c",
+  "size": 54,
+  "diff": 0.148,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softfloat32_addsub_core",
+  "dm32": "0x0306e3b0",
+  "gd73": "0x3051fa8",
+  "size": 318,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softfloat32_add",
+  "dm32": "0x0306e4f0",
+  "gd73": "0x30520e8",
+  "size": 50,
+  "diff": 0.12,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softfloat32_sub",
+  "dm32": "0x0306e524",
+  "gd73": "0x305211c",
+  "size": 58,
+  "diff": 0.103,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softfloat32_mul",
+  "dm32": "0x0306e564",
+  "gd73": "0x305215c",
+  "size": 272,
+  "diff": 0.044,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "decimal_string_pair_to_fixed",
+  "dm32": "0x0306e678",
+  "gd73": "0x3052270",
+  "size": 232,
+  "diff": 0.043,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "softfloat32_compare_gt",
+  "dm32": "0x0306e764",
+  "gd73": "0x305235c",
+  "size": 62,
+  "diff": 0.161,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softfloat32_compare",
+  "dm32": "0x0306e7a4",
+  "gd73": "0x305235c",
+  "size": 64,
+  "diff": 0.094,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "atoi_clamped",
+  "dm32": "0x0306e838",
+  "gd73": "0x305239c",
+  "size": 96,
+  "diff": 0.021,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "float32_unpack_then_softdouble_pack_round_wrapper",
+  "dm32": "0x0306e898",
+  "gd73": "0x30523fc",
+  "size": 44,
+  "diff": 0.091,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "float32_pack_const_two",
+  "dm32": "0x0306e8c4",
+  "gd73": "0x3052428",
+  "size": 30,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_addsub_core",
+  "dm32": "0x0306e940",
+  "gd73": "0x30524a4",
+  "size": 844,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_add",
+  "dm32": "0x0306ec8c",
+  "gd73": "0x30527f0",
+  "size": 60,
+  "diff": 0.1,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_sub",
+  "dm32": "0x0306ecc8",
+  "gd73": "0x305282c",
+  "size": 68,
+  "diff": 0.088,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_multiply",
+  "dm32": "0x0306ed10",
+  "gd73": "0x3052874",
+  "size": 668,
+  "diff": 0.033,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_divide",
+  "dm32": "0x0306efb8",
+  "gd73": "0x3052b1c",
+  "size": 366,
+  "diff": 0.022,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "add_64",
+  "dm32": "0x0306f0fc",
+  "gd73": "0x3052c60",
+  "size": 108,
+  "diff": 0.037,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_compare_packed_dup_0306f1b0",
+  "dm32": "0x0306f1b0",
+  "gd73": "0x3052d14",
+  "size": 72,
+  "diff": 0.139,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softdouble_compare_le",
+  "dm32": "0x0306f1f8",
+  "gd73": "0x3052d14",
+  "size": 74,
+  "diff": 0.081,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softdouble_compare_ne",
+  "dm32": "0x0306f244",
+  "gd73": "0x3052d14",
+  "size": 74,
+  "diff": 0.081,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_compare_packed",
+  "dm32": "0x0306f290",
+  "gd73": "0x3052d14",
+  "size": 72,
+  "diff": 0.139,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softdouble_compare_gt",
+  "dm32": "0x0306f2d8",
+  "gd73": "0x3052d14",
+  "size": 72,
+  "diff": 0.139,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_from_int",
+  "dm32": "0x0306f320",
+  "gd73": "0x3052d60",
+  "size": 62,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softdouble_to_int32",
+  "dm32": "0x0306f3a4",
+  "gd73": "0x3052de4",
+  "size": 132,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softdouble_pack_round_wrapper",
+  "dm32": "0x0306f428",
+  "gd73": "0x3052e68",
+  "size": 40,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "softdouble_extract_exponent_mantissa",
+  "dm32": "0x0306f450",
+  "gd73": "0x3052e90",
+  "size": 66,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_pack_constant_two",
+  "dm32": "0x0306f494",
+  "gd73": "0x3052ed4",
+  "size": 44,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "umul32_to_64",
+  "dm32": "0x0306f5a4",
+  "gd73": "0x3052fe4",
+  "size": 108,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "float32_pack_round",
+  "dm32": "0x0306f610",
+  "gd73": "0x3053050",
+  "size": 220,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "float32_unpack",
+  "dm32": "0x0306f6ec",
+  "gd73": "0x305312c",
+  "size": 162,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "softfloat_compare_core",
+  "dm32": "0x0306f790",
+  "gd73": "0x30531d0",
+  "size": 140,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "float32_pack_round_from_4args",
+  "dm32": "0x0306f81c",
+  "gd73": "0x305325c",
+  "size": 22,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_pack_and_round",
+  "dm32": "0x0306f834",
+  "gd73": "0x3053274",
+  "size": 744,
+  "diff": 0.008,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_unpack",
+  "dm32": "0x0306fb30",
+  "gd73": "0x3053570",
+  "size": 198,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "soft_double_compare",
+  "dm32": "0x0306fc04",
+  "gd73": "0x3053644",
+  "size": 162,
+  "diff": 0.0,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "shift_right_64",
+  "dm32": "0x0306fca8",
+  "gd73": "0x30536e8",
+  "size": 40,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "shift_left_64",
+  "dm32": "0x0306fcd0",
+  "gd73": "0x3053710",
+  "size": 40,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "lcg_rand_next",
+  "dm32": "0x0306fea4",
+  "gd73": "0x305374c",
+  "size": 20,
+  "diff": 0.0,
+  "subsystem": "alpu-anticlone",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "strtol_signed",
+  "dm32": "0x0307014c",
+  "gd73": "0x3054428",
+  "size": 288,
+  "diff": 0.028,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "buffer_compare_memcmp_style",
+  "dm32": "0x03070270",
+  "gd73": "0x3053774",
+  "size": 264,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "memcpy_ck803s",
+  "dm32": "0x030703bc",
+  "gd73": "0x30538c0",
+  "size": 126,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "memset_ck803s",
+  "dm32": "0x0307043c",
+  "gd73": "0x3053940",
+  "size": 158,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "strcpy_ck803s",
+  "dm32": "0x0307050c",
+  "gd73": "0x3054658",
+  "size": 34,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "strlen_ck803s",
+  "dm32": "0x030705d8",
+  "gd73": "0x30539e0",
+  "size": 28,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "strncmp_ck803s",
+  "dm32": "0x03070618",
+  "gd73": "0x3053a20",
+  "size": 36,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "strbuf_append_bounded",
+  "dm32": "0x03070684",
+  "gd73": "0x3053a44",
+  "size": 62,
+  "diff": 0.032,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "snprintf_numeric_to_buffer",
+  "dm32": "0x030706c4",
+  "gd73": "0x3053a84",
+  "size": 92,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "vfprintf_core",
+  "dm32": "0x03070724",
+  "gd73": "0x3053ae4",
+  "size": 150,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "strtol_buffered",
+  "dm32": "0x03071070",
+  "gd73": "0x305454c",
+  "size": 244,
+  "diff": 0.066,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "double_to_decimal_string",
+  "dm32": "0x03071184",
+  "gd73": "0x30547c8",
+  "size": 1046,
+  "diff": 0.071,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "three_way_compare",
+  "dm32": "0x030715c4",
+  "gd73": "0x3054c08",
+  "size": 32,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "coord_pair_matches_stored",
+  "dm32": "0x030715e4",
+  "gd73": "0x3054c28",
+  "size": 48,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "int64_to_decimal_string",
+  "dm32": "0x03071618",
+  "gd73": "0x3054c5c",
+  "size": 192,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "uint_to_hex_string",
+  "dm32": "0x030716d8",
+  "gd73": "0x3054d1c",
+  "size": 132,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "memmove",
+  "dm32": "0x0307175c",
+  "gd73": "0x3054da0",
+  "size": 184,
+  "diff": 0.0,
+  "subsystem": "runtime-lib",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "fixed_16_16_divide",
+  "dm32": "0x03071814",
+  "gd73": "0x3054e58",
+  "size": 980,
+  "diff": 0.002,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "udivdi3_64by32",
+  "dm32": "0x03071bf0",
+  "gd73": "0x3055234",
+  "size": 960,
+  "diff": 0.002,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "soft_double_compare_packed_dup_03071fb4",
+  "dm32": "0x03071fb4",
+  "gd73": "0x305568c",
+  "size": 72,
+  "diff": 0.083,
+  "subsystem": "math-softfloat",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "ucos3_sched_locked_op16",
+  "dm32": "0x030bff68",
+  "gd73": "0x3061df8",
+  "size": 32,
+  "diff": 0.188,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "count_trailing_zeros_u32",
+  "dm32": "0x030c013c",
+  "gd73": "0x3061fa8",
+  "size": 26,
+  "diff": 0.154,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "u32_count_trailing_zeros",
+  "dm32": "0x030c0190",
+  "gd73": "0x3061fa8",
+  "size": 26,
+  "diff": 0.154,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "FUN_030c01ac",
+  "dm32": "0x030c01ac",
+  "gd73": "0x3062034",
+  "size": 38,
+  "diff": 0.105,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030c01d8",
+  "dm32": "0x030c01d8",
+  "gd73": "0x3062060",
+  "size": 38,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "ucos3_highrdy_commit",
+  "dm32": "0x030c01de",
+  "gd73": "0x3062066",
+  "size": 42,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "ucos3_int_highrdy_commit",
+  "dm32": "0x030c0206",
+  "gd73": "0x306208e",
+  "size": 30,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c0368",
+  "dm32": "0x030c0368",
+  "gd73": "0x30621f0",
+  "size": 110,
+  "diff": 0.109,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030c078c",
+  "dm32": "0x030c078c",
+  "gd73": "0x30627c4",
+  "size": 26,
+  "diff": 0.231,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "decisecond_round_up_dispatch",
+  "dm32": "0x030c5da8",
+  "gd73": "0x301ca54",
+  "size": 30,
+  "diff": 0.133,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "identifier_matched_dispatch_mode0",
+  "dm32": "0x030c5eb4",
+  "gd73": "0x301ca90",
+  "size": 20,
+  "diff": 0.2,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c68c4",
+  "dm32": "0x030c68c4",
+  "gd73": "0x30695bc",
+  "size": 56,
+  "diff": 0.071,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "channel_buffer_prepare_or_passthrough",
+  "dm32": "0x030c68fc",
+  "gd73": "0x30695f4",
+  "size": 132,
+  "diff": 0.061,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "codec_level_id_store_and_scale",
+  "dm32": "0x030c6980",
+  "gd73": "0x3069698",
+  "size": 46,
+  "diff": 0.087,
+  "subsystem": "audio",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "dmr_state_init_with_lcg_fill",
+  "dm32": "0x030c69b0",
+  "gd73": "0x30696dc",
+  "size": 116,
+  "diff": 0.086,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "tone_squelch_detection_frame_dispatch",
+  "dm32": "0x030c6a24",
+  "gd73": "0x3069750",
+  "size": 308,
+  "diff": 0.058,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "channel_record_commit_step_with_fixedpoint_scale",
+  "dm32": "0x030c6b5c",
+  "gd73": "0x3069888",
+  "size": 132,
+  "diff": 0.03,
+  "subsystem": "codeplug",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "channel_tx_rx_offset_set",
+  "dm32": "0x030c6be0",
+  "gd73": "0x3069920",
+  "size": 48,
+  "diff": 0.083,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "channel_signaling_param_struct_defaults_init",
+  "dm32": "0x030c6c10",
+  "gd73": "0x30699f4",
+  "size": 486,
+  "diff": 0.062,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "tone_squelch_candidate_select_and_lock",
+  "dm32": "0x030c6f4c",
+  "gd73": "0x3069d1c",
+  "size": 258,
+  "diff": 0.0,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c7050",
+  "dm32": "0x030c7050",
+  "gd73": "0x3069e20",
+  "size": 166,
+  "diff": 0.024,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "channel_audio_gain_clamp",
+  "dm32": "0x030c70f8",
+  "gd73": "0x3069ec8",
+  "size": 76,
+  "diff": 0.0,
+  "subsystem": "codeplug",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "FUN_030c7144",
+  "dm32": "0x030c7144",
+  "gd73": "0x3069f14",
+  "size": 86,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "ones_complement_checksum_32word",
+  "dm32": "0x030c7254",
+  "gd73": "0x306a024",
+  "size": 58,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c7290",
+  "dm32": "0x030c7290",
+  "gd73": "0x306a060",
+  "size": 108,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "dmr_channel_params_equal",
+  "dm32": "0x030c7318",
+  "gd73": "0x306a0e8",
+  "size": 184,
+  "diff": 0.022,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "tone_code_best_of4_score_argmax",
+  "dm32": "0x030c73d0",
+  "gd73": "0x306a1a0",
+  "size": 64,
+  "diff": 0.0,
+  "subsystem": "analog-signaling",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "tone_squelch_code_match_search",
+  "dm32": "0x030c7410",
+  "gd73": "0x306a1e0",
+  "size": 1642,
+  "diff": 0.019,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c7ce0",
+  "dm32": "0x030c7ce0",
+  "gd73": "0x306aab0",
+  "size": 68,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "best_match_index_search_by_cost_metric",
+  "dm32": "0x030c7d24",
+  "gd73": "0x306aaf4",
+  "size": 224,
+  "diff": 0.018,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c7e04",
+  "dm32": "0x030c7e04",
+  "gd73": "0x306abd4",
+  "size": 26,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "lookup_table_sequence_processor",
+  "dm32": "0x030c7e5c",
+  "gd73": "0x306ac2c",
+  "size": 118,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "vocoder_frame_params_decode",
+  "dm32": "0x030c7edc",
+  "gd73": "0x306acac",
+  "size": 644,
+  "diff": 0.0,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "channel_record_copy_0x34",
+  "dm32": "0x030c84c4",
+  "gd73": "0x306b294",
+  "size": 46,
+  "diff": 0.0,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "display_status_buffer_reset_or_score_calc",
+  "dm32": "0x030c84f4",
+  "gd73": "0x306b2c4",
+  "size": 102,
+  "diff": 0.0,
+  "subsystem": "display-driver",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "channel_list_string_render_field",
+  "dm32": "0x030c855c",
+  "gd73": "0x306b32c",
+  "size": 176,
+  "diff": 0.045,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c864c",
+  "dm32": "0x030c864c",
+  "gd73": "0x306b41c",
+  "size": 74,
+  "diff": 0.0,
+  "subsystem": "accessors",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030c87ec",
+  "dm32": "0x030c87ec",
+  "gd73": "0x306b5bc",
+  "size": 88,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "signed_divide_saturating_halved",
+  "dm32": "0x030c88bc",
+  "gd73": "0x306b68c",
+  "size": 100,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "signed_divide_saturating",
+  "dm32": "0x030c8994",
+  "gd73": "0x306b764",
+  "size": 98,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "freq_range_validate_and_select",
+  "dm32": "0x030c89f8",
+  "gd73": "0x306b7c8",
+  "size": 106,
+  "diff": 0.0,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "range_clamp_or_saturating_negate",
+  "dm32": "0x030c8a7c",
+  "gd73": "0x306b84c",
+  "size": 126,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "fixed_point_signed_divide_16bit",
+  "dm32": "0x030c8b14",
+  "gd73": "0x306b8e4",
+  "size": 136,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "fixed_point_exp_aligned_less_than",
+  "dm32": "0x030c8bb8",
+  "gd73": "0x306b988",
+  "size": 50,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "table_lookup_linear_interpolate_9bit_index",
+  "dm32": "0x030c8c20",
+  "gd73": "0x306b9f0",
+  "size": 54,
+  "diff": 0.0,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "cubic_polynomial_fixedpoint_interpolator",
+  "dm32": "0x030c8de0",
+  "gd73": "0x306bbb0",
+  "size": 186,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "fixedpoint_polynomial_coefficient_evaluate",
+  "dm32": "0x030c8ea0",
+  "gd73": "0x306bc70",
+  "size": 224,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030c9000",
+  "dm32": "0x030c9000",
+  "gd73": "0x306bdd0",
+  "size": 46,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "array_copy_u16",
+  "dm32": "0x030c909c",
+  "gd73": "0x306be6c",
+  "size": 24,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "pack_u16_array_low_bits_to_bitfield",
+  "dm32": "0x030c90c4",
+  "gd73": "0x306be94",
+  "size": 50,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "unpack_bits_lsb_first_to_u16_array",
+  "dm32": "0x030c90f8",
+  "gd73": "0x306bec8",
+  "size": 48,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "unpack_bits_lsb_first_to_u16_array_signed",
+  "dm32": "0x030c9128",
+  "gd73": "0x306bef8",
+  "size": 54,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "find_k_smallest_by_absolute_value",
+  "dm32": "0x030c9160",
+  "gd73": "0x306c0f4",
+  "size": 460,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "short_sample_vs_twolevel_pattern_sse_metric",
+  "dm32": "0x030c932c",
+  "gd73": "0x306c464",
+  "size": 76,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "dmr_message_checksum_verify_and_status_resolve",
+  "dm32": "0x030c9378",
+  "gd73": "0x306c4b0",
+  "size": 500,
+  "diff": 0.012,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "dmr_signaling_param_block_build_and_dispatch",
+  "dm32": "0x030c956c",
+  "gd73": "0x306c6a4",
+  "size": 538,
+  "diff": 0.019,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "fixed_point_windowed_correlation_or_convolution",
+  "dm32": "0x030c978c",
+  "gd73": "0x306c8c4",
+  "size": 334,
+  "diff": 0.03,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "call_config_state_duplicate",
+  "dm32": "0x030c98dc",
+  "gd73": "0x306ca14",
+  "size": 68,
+  "diff": 0.029,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "dmr_filter_block_init_defaults",
+  "dm32": "0x030c9920",
+  "gd73": "0x306ca58",
+  "size": 54,
+  "diff": 0.037,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "display_buffer_command_dispatch",
+  "dm32": "0x030c9958",
+  "gd73": "0x306ca90",
+  "size": 128,
+  "diff": 0.047,
+  "subsystem": "display-driver",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "channel_buffer_frame_process",
+  "dm32": "0x030c99d8",
+  "gd73": "0x306cb10",
+  "size": 992,
+  "diff": 0.026,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "clamped_table_entry_update",
+  "dm32": "0x030c9f24",
+  "gd73": "0x306d05c",
+  "size": 302,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "classify_id_into_range_bucket",
+  "dm32": "0x030ca054",
+  "gd73": "0x306d18c",
+  "size": 66,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "FUN_030ca098",
+  "dm32": "0x030ca098",
+  "gd73": "0x306d1d0",
+  "size": 74,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "calibration_fingerprint_compare_and_reset",
+  "dm32": "0x030ca0e8",
+  "gd73": "0x306d220",
+  "size": 240,
+  "diff": 0.008,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "channel_tone_or_offset_buffer_build",
+  "dm32": "0x030ca1e0",
+  "gd73": "0x306d318",
+  "size": 910,
+  "diff": 0.009,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "level_scale_by_category_with_offset",
+  "dm32": "0x030ca578",
+  "gd73": "0x306d710",
+  "size": 142,
+  "diff": 0.014,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "channel_window_slot_rotate",
+  "dm32": "0x030ca608",
+  "gd73": "0x306d7e4",
+  "size": 196,
+  "diff": 0.01,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "int16_array_sum_saturating_div",
+  "dm32": "0x030ca738",
+  "gd73": "0x306d9f4",
+  "size": 32,
+  "diff": 0.062,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030ca758",
+  "dm32": "0x030ca758",
+  "gd73": "0x306da14",
+  "size": 32,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030ca778",
+  "dm32": "0x030ca778",
+  "gd73": "0x306da34",
+  "size": 80,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "argmax_index_int16_array",
+  "dm32": "0x030ca880",
+  "gd73": "0x306db3c",
+  "size": 58,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "argmax_index_int32_array",
+  "dm32": "0x030ca8bc",
+  "gd73": "0x306db78",
+  "size": 48,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "FUN_030ca9c0",
+  "dm32": "0x030ca9c0",
+  "gd73": "0x306dca8",
+  "size": 100,
+  "diff": 0.02,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030caa34",
+  "dm32": "0x030caa34",
+  "gd73": "0x306dd1c",
+  "size": 140,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030caaec",
+  "dm32": "0x030caaec",
+  "gd73": "0x306ddd4",
+  "size": 126,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030cab7c",
+  "dm32": "0x030cab7c",
+  "gd73": "0x306de64",
+  "size": 80,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "FUN_030cac00",
+  "dm32": "0x030cac00",
+  "gd73": "0x306dee8",
+  "size": 1380,
+  "diff": 0.013,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "tone_squelch_delay_line_shift",
+  "dm32": "0x030cb390",
+  "gd73": "0x306e678",
+  "size": 152,
+  "diff": 0.026,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030cc8c4",
+  "dm32": "0x030cc8c4",
+  "gd73": "0x306fbac",
+  "size": 36,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "log_domain_sample_decode_with_energy_clamp",
+  "dm32": "0x030cc8e8",
+  "gd73": "0x306fbd0",
+  "size": 242,
+  "diff": 0.008,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "gf256_multiply_aes",
+  "dm32": "0x030cc9dc",
+  "gd73": "0x303093c",
+  "size": 120,
+  "diff": 0.167,
+  "subsystem": "unclassified",
+  "confidence_dm32": "CONFIRMED"
+ },
+ {
+  "name": "FUN_030cd0e8",
+  "dm32": "0x030cd0e8",
+  "gd73": "0x306fcc4",
+  "size": 326,
+  "diff": 0.006,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "check_stack_value_halt_if_positive",
+  "dm32": "0x030cd33c",
+  "gd73": "0x306ff18",
+  "size": 42,
+  "diff": 0.0,
+  "subsystem": "accessors",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "fixed_point_freq_scale_and_accumulate_into_buffer",
+  "dm32": "0x030cd610",
+  "gd73": "0x30701ec",
+  "size": 880,
+  "diff": 0.009,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030cda30",
+  "dm32": "0x030cda30",
+  "gd73": "0x307060c",
+  "size": 1636,
+  "diff": 0.01,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "fixedpoint_level_gain_select",
+  "dm32": "0x030ce380",
+  "gd73": "0x3070f5c",
+  "size": 252,
+  "diff": 0.008,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "channel_signaling_block_16a2_defaults",
+  "dm32": "0x030ce47c",
+  "gd73": "0x3071114",
+  "size": 96,
+  "diff": 0.0,
+  "subsystem": "codeplug",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "signaling_subblock_defaults_init",
+  "dm32": "0x030cfc68",
+  "gd73": "0x307135c",
+  "size": 106,
+  "diff": 0.038,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030cfe48",
+  "dm32": "0x030cfe48",
+  "gd73": "0x307153c",
+  "size": 274,
+  "diff": 0.029,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "dmr_block_decode_tag6_dispatch",
+  "dm32": "0x030cff5c",
+  "gd73": "0x3071650",
+  "size": 392,
+  "diff": 0.005,
+  "subsystem": "dmr-protocol",
+  "confidence_dm32": "RAW"
+ },
+ {
+  "name": "tone_squelch_detection_frame_process",
+  "dm32": "0x030d01d8",
+  "gd73": "0x30718cc",
+  "size": 2178,
+  "diff": 0.015,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "tone_squelch_state_history_update",
+  "dm32": "0x030d13ec",
+  "gd73": "0x3072ae0",
+  "size": 1402,
+  "diff": 0.01,
+  "subsystem": "rf-frontend",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "lcg_conditional_reflect_u16_array",
+  "dm32": "0x030d1c00",
+  "gd73": "0x30732f4",
+  "size": 68,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "STRUCTURAL"
+ },
+ {
+  "name": "FUN_030d1ce0",
+  "dm32": "0x030d1ce0",
+  "gd73": "0x30733d4",
+  "size": 20,
+  "diff": 0.0,
+  "subsystem": "unclassified",
+  "confidence_dm32": "RAW"
+ }
+]
