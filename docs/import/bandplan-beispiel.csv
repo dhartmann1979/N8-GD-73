@@ -1,0 +1,6 @@
+# N8-GD-73 Bandplan-Import: band;von;bis;nutzung;betriebsart;senden (MHz, Komma oder Punkt)
+band;von;bis;nutzung;betriebsart;senden
+70 cm;433,400;433,5875;FM-Simplex, Anruf 433,500;FM;ja
+70 cm;433,600;434,000;Digital, DMR-Simplex;DV;ja
+70 cm;435,000;438,000;Satelliten;alle;nein
+PMR446;446,000;446,200;16 Kanäle, 500 mW;FM/DMR;ja

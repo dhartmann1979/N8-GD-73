@@ -7,30 +7,52 @@
 <h1 align="center">N8-GD-73</h1>
 
 <p align="center">
-  Eigene Firmware im N8-Design für das <b>Radioddity GD-73</b> – Flasher und Werkzeuge komplett in Dart/Flutter für Windows, Linux und macOS.<br>
+  Eigene Firmware im N8-Design für das <b>Radioddity GD-73</b> – Flasher, CPS und Werkzeuge komplett in Dart/Flutter für Windows, Linux und macOS.<br>
   Ein Projekt von <b>Die N8schicht</b>.
 </p>
 
 > [!WARNING]
-> **Phase 1: Analyse und Flasher.** Eine N8-Firmware gibt es noch nicht. Der Flasher schreibt Firmware-Dateien per USB
-> und ist aus dem Herstellerprogramm nachgebaut, aber am Funkgerät noch nicht getestet.
+> **Phase 1: Analyse, Flasher und CPS.** Eine N8-Firmware gibt es noch nicht. Der Flasher schreibt Firmware-Dateien per
+> USB und ist aus dem Herstellerprogramm nachgebaut, aber am Funkgerät noch nicht getestet. Das CPS bereitet
+> Betriebsart, Grundeinstellungen und Kanäle für die N8-Firmware vor.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="420" alt="Übersicht">
-  <img src="docs/screenshots/flash.png" width="420" alt="Firmware flashen">
+  <img src="docs/screenshots/betriebsart.png" width="420" alt="Betriebsart AFU / Freifunk">
+  <img src="docs/screenshots/kanaele.png" width="420" alt="Kanäle mit Sendeprüfung">
 </p>
 <p align="center">
-  <img src="docs/screenshots/connect.png" width="420" alt="Verbindung">
-  <img src="docs/screenshots/analyse.png" width="420" alt="Firmware-Analyse">
+  <img src="docs/screenshots/grundeinstellungen.png" width="420" alt="Grundeinstellungen">
+  <img src="docs/screenshots/relais.png" width="420" alt="Relais und RepeaterMap">
 </p>
+<p align="center">
+  <img src="docs/screenshots/plaene.png" width="420" alt="Band- und Frequenzpläne">
+  <img src="docs/screenshots/flash.png" width="420" alt="Firmware flashen">
+</p>
+
+## Was die App kann
+
+| Bereich | Was |
+|---|---|
+| **Betriebsart AFU / Freifunk** | Umschalten mit einem Klick, Anzeige `AFU`/`FREI` in der Kopfzeile. Freifunk: Senden nur auf PMR446 (16 Kanäle, FM und DMR446, höchstens 500 mW) und Freenet (6 Kanäle, FM und DMR, höchstens 1 W, im Grenzstreifen zu BE/PL 0,5 W). Jeder Kanal wird danach geprüft. Regeln: [docs/spec/betriebsart.md](docs/spec/betriebsart.md) |
+| **Grundeinstellungen** | Rufzeichen, DMR-ID, Startzeilen, Leistung, Squelch, VOX, Sendezeit, Beleuchtung, DMR-Vorgaben. Als Datei sichern und laden, als Profil speichern, Voreinstellungen (N8-Standard, Amateurfunk DL, Freifunk PMR446, GD-73E), Export als 128-Byte-Block für die Firmware ([docs/spec/einstellungsblock.md](docs/spec/einstellungsblock.md)) |
+| **Kanäle** | Liste mit Sendeprüfung je Kanal (frei, Leistung begrenzt, gesperrt, nur hören), Leistung je Kanal, Export als Frequenzplan |
+| **Band- & Frequenzpläne** | IARU-Region-1-Bandplan mit PMR446 und Freenet, mitgelieferte Frequenzpläne (PMR446 FM, DMR446, Freenet, 70-cm-Simplex, DMR-Simplex, Relais-Raster), Import eigener Pläne als JSON/CSV/CHIRP ([Beispiele](docs/import)) |
+| **Relais & RepeaterMap** | Import von repeatermap.de (Datei oder URL mit Zugangs-Token), RadioID.net und CHIRP-CSV, Filter nach Locator und Umkreis, Übernahme als Kanäle |
+| **Datenbank** | alles in einer verschlüsselten SQLite-Datenbank (SQLite3MultipleCiphers, ChaCha20-Poly1305); Salz über einen Schritt-für-Schritt-Assistenten beim ersten Start, Passwort optional |
+| **Firmware** | Flasher (USB, Isolate), Originalfirmware laden und prüfen, Analyse |
+
+> [!NOTE]
+> Das GD-73 ist ein reines UHF-Gerät (GD-73A 406,1–470 MHz, GD-73E nur PMR446). Freenet bei 149 MHz kann es nicht
+> senden; die Regeln sind trotzdem eingebaut, damit CPS und Firmware für alle N8-Geräte gleich entscheiden. Am
+> Funkgerät selbst gibt es das Menü erst mit der N8-Firmware – bis dahin legt das CPS die Einstellungen fest.
 
 ## Alles in Dart
 
 | Teil | Ort | Was |
 |---|---|---|
-| **Kern** | [`packages/n8_gd73`](packages/n8_gd73) | USB-Update-Protokoll, libusb über `dart:ffi`, Flasher-Ablauf, Analyse der Herstellerfirmware, Download der Originalfirmware |
+| **Kern** | [`packages/n8_gd73`](packages/n8_gd73) | USB-Update-Protokoll, libusb über `dart:ffi`, Flasher-Ablauf, Analyse, Originalfirmware, Freifunk-Regeln, Grundeinstellungen, Band-/Frequenzpläne, Relais-Import |
 | **Kommandozeile** | `packages/n8_gd73/bin/n8gd73.dart` | `id`, `write`, `packets`, `fetch`, `analyze` |
-| **App** | [`app`](app) | N8-GD-73 Flasher mit Flutter für Windows, Linux und macOS im N8-Design |
+| **App** | [`app`](app) | N8-GD-73 Flasher und CPS mit Flutter für Windows, Linux und macOS im N8-Design |
 | **Tests** | `packages/n8_gd73/test`, `app/test` | Prüfsumme, Paketaufbau, Ablauf gegen ein simuliertes Funkgerät, Oberfläche |
 
 Die Firmware für das Funkgerät selbst wird später in C gebaut (der C-SKY-Kern kennt kein Dart). Alles auf dem Rechner

@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:n8_gd73/n8_gd73.dart';
 
@@ -28,22 +29,73 @@ class N8Page extends StatelessWidget {
       );
 }
 
-/// Zwei gleich hohe Blöcke nebeneinander (untereinander bei schmalem Fenster)
+/// Zwei gleich hohe Blöcke nebeneinander (untereinander bei schmalem Fenster). Misst beide Blöcke wirklich aus und
+/// streckt sie auf die größere Höhe – IntrinsicHeight verschätzt sich bei Eingabefeldern.
 class N8Pair extends StatelessWidget {
   final Widget a, b;
   const N8Pair(this.a, this.b, {super.key});
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, c) => c.maxWidth < 900
-            ? Column(children: [a, const SizedBox(height: 16), b])
-            : IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: a),
-                  const SizedBox(width: 16),
-                  Expanded(child: b),
-                ]),
-              ),
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 16), b])
+            : _EqualRow(gap: 16, children: [a, b]),
       );
+}
+
+class _EqualRow extends MultiChildRenderObjectWidget {
+  final double gap;
+  const _EqualRow({required this.gap, required super.children});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderEqualRow(gap);
+  @override
+  void updateRenderObject(BuildContext context, _RenderEqualRow r) => r.gap = gap;
+}
+
+class _EqualRowData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEqualRow extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _EqualRowData>, RenderBoxContainerDefaultsMixin<RenderBox, _EqualRowData> {
+  double _gap;
+  _RenderEqualRow(this._gap);
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EqualRowData) child.parentData = _EqualRowData();
+  }
+
+  @override
+  void performLayout() {
+    final n = childCount;
+    final w = (constraints.maxWidth - _gap * (n - 1)) / n;
+    var h = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      child.layout(BoxConstraints(minWidth: w, maxWidth: w), parentUsesSize: true);
+      if (child.size.height > h) h = child.size.height;
+      child = childAfter(child);
+    }
+    var x = 0.0;
+    child = firstChild;
+    while (child != null) {
+      child.layout(BoxConstraints.tightFor(width: w, height: h), parentUsesSize: true);
+      (child.parentData as _EqualRowData).offset = Offset(x, 0);
+      x += w + _gap;
+      child = childAfter(child);
+    }
+    size = constraints.constrain(Size(constraints.maxWidth, h));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 class KV extends StatelessWidget {
@@ -338,9 +390,10 @@ class AboutPage extends StatelessWidget {
           title: 'Datenschutz',
           icon: Icons.privacy_tip_outlined,
           child: Text(
-              'Der Flasher arbeitet lokal und sendet keine Daten. Nur „Originalfirmware laden“ ruft das Firmware-Paket '
-              'bei Radioddity ab (radioddity.s3.amazonaws.com); dabei sieht der Anbieter deine IP-Adresse. Die Datei wird '
-              'im App-Datenordner zwischengespeichert. Keine Telemetrie, keine Konten, keine Cookies. '
+              'Die App arbeitet lokal. Einstellungen, Profile, Kanäle, Pläne und das Protokoll liegen in einer '
+              'verschlüsselten Datenbank auf diesem Rechner. Nur „Originalfirmware laden“ (radioddity.s3.amazonaws.com) '
+              'und „Relaisliste laden“ (die Adresse, die du einträgst) rufen etwas aus dem Netz ab; dabei sieht der '
+              'Anbieter deine IP-Adresse. Keine Telemetrie, keine Konten, keine Cookies. '
               'Verantwortlich: Dennis Prohl, info(at)auf-der-nachtschicht.de'),
         ),
       ]);

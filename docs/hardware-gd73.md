@@ -19,6 +19,7 @@ Quellen. Gesichert heißt: am Abbild nachgerechnet. **?** heißt: noch offen.
 | CPS-Zugang | ebenfalls libusb (CPS nutzt `usb_open`, `usb_claim_interface` …), nativer MFC-Code |
 | Betriebssystem | uC/OS (Texte `QUEUSEMA`, `TMR NONE`, `POOLHEAP` im Abbild), wie DM-32UV |
 | Kennung im Abbild | `HTMicroChip`, `walkie-talkie-C7000` (UTF-16) |
+| Ausführungen | **GD-73A** UHF 406,1–470 MHz, 2 W / 0,5 W · **GD-73E** PMR446, fest 0,5 W (Radioddity). Kein VHF – Freenet (149 MHz) geht nicht |
 | RF-Chip, Display-Controller, Flash-Größe | **?** – nächster Schritt: Fotos der Platine bzw. FCC-Unterlagen |
 
 ## Ladeadresse 0x0301A000

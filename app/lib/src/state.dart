@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Die N8schicht
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:n8_gd73/n8_gd73.dart';
 import 'package:path/path.dart' as p;
 
+import 'db.dart';
 import 'worker.dart';
 
 class FirmwareFile {
@@ -28,13 +30,195 @@ class LogLine {
 
 class AppState extends ChangeNotifier {
   final String dataDir;
-  AppState(this.dataDir) {
+  final N8Db? db;
+  final DbConfig? dbConfig;
+  AppState(this.dataDir, {this.db, this.dbConfig}) {
     final cached = File(p.join(dataDir, stockName));
     if (cached.existsSync()) {
       final f = FirmwareFile(stockName, cached.readAsBytesSync());
       if (f.isStock) stock = f;
     }
+    _laden();
   }
+
+  // ───────── CPS-Daten ─────────
+  Grundeinstellungen g = Grundeinstellungen();
+  List<Kanal> kanaele = [];
+  List<Relais> relais = [];
+  String relaisQuelle = '';
+  String locator = '';
+  double radiusKm = 50;
+
+  void _laden() {
+    final d = db;
+    if (d == null) return;
+    try {
+      final j = d.setting('grundeinstellungen');
+      if (j != null) g = Grundeinstellungen.fromJson((jsonDecode(j) as Map).cast());
+      final k = d.setting('kanaele');
+      if (k != null) kanaele = [for (final x in jsonDecode(k) as List) Kanal.fromJson(x as Map)];
+      locator = d.setting('locator') ?? '';
+      radiusKm = double.tryParse(d.setting('radiusKm') ?? '') ?? 50;
+    } catch (e) {
+      log.add(LogLine('Gespeicherte Daten unlesbar: $e', error: true));
+    }
+  }
+
+  void _speichern() {
+    db?.setSetting('grundeinstellungen', jsonEncode(g.toJson()));
+    db?.setSetting('kanaele', jsonEncode([for (final k in kanaele) k.toJson()]));
+    db?.setSetting('locator', locator);
+    db?.setSetting('radiusKm', '$radiusKm');
+  }
+
+  /// Grundeinstellungen ändern und speichern
+  void aendern(void Function(Grundeinstellungen g) f) {
+    f(g);
+    _speichern();
+    notifyListeners();
+  }
+
+  void setBetriebsart(Betriebsart b) {
+    if (g.betriebsart == b) return;
+    aendern((g) => g.betriebsart = b);
+    say('Betriebsart: ${b.label}.');
+  }
+
+  void voreinstellung(Voreinstellung v) {
+    g = v.bauen();
+    _speichern();
+    say('Voreinstellung „${v.titel}“ übernommen.');
+  }
+
+  void einstellungenSichern(String path) {
+    File(path).writeAsStringSync(g.toFile(name: p.basenameWithoutExtension(path)));
+    say('Grundeinstellungen gesichert: $path');
+  }
+
+  void einstellungenLaden(String path) {
+    final r = Grundeinstellungen.fromFile(File(path).readAsStringSync());
+    g = r.settings;
+    _speichern();
+    say('Grundeinstellungen geladen${r.name.isEmpty ? '' : ' („${r.name}“)'}.');
+  }
+
+  void blockExportieren(String path) {
+    File(path).writeAsBytesSync(g.toBlock());
+    say('Einstellungsblock (128 Byte) geschrieben: $path');
+  }
+
+  List<Eintrag> get profile => db?.liste('profile') ?? const [];
+  void profilSpeichern(String name) {
+    db?.speichern('profile', name, jsonEncode(g.toJson()));
+    say('Profil „$name“ gespeichert.');
+  }
+
+  void profilLaden(Eintrag e) {
+    g = Grundeinstellungen.fromJson((jsonDecode(e.json) as Map).cast());
+    _speichern();
+    say('Profil „${e.name}“ geladen.');
+  }
+
+  void profilLoeschen(Eintrag e) {
+    db?.loeschen('profile', e.id);
+    say('Profil „${e.name}“ gelöscht.');
+  }
+
+  // Kanäle
+  int kanaeleHinzufuegen(Iterable<Kanal> neu, String woher) {
+    var n = 0;
+    for (final k in neu) {
+      if (kanaele.any((x) => x.name == k.name && x.rxHz == k.rxHz)) continue;
+      kanaele.add(Kanal.fromJson(k.toJson()));
+      n++;
+    }
+    _speichern();
+    say('$n Kanäle aus $woher übernommen.');
+    return n;
+  }
+
+  void kanalLoeschen(int i) {
+    final k = kanaele.removeAt(i);
+    _speichern();
+    say('Kanal „${k.name}“ gelöscht.');
+  }
+
+  void kanaeleLeeren() {
+    kanaele.clear();
+    _speichern();
+    say('Kanalliste geleert.');
+  }
+
+  void kanalAendern(int i, Kanal k) {
+    kanaele[i] = k;
+    _speichern();
+    notifyListeners();
+  }
+
+  void kanaeleExportieren(String path) {
+    final plan = Frequenzplan('export', p.basenameWithoutExtension(path), 'Kanalliste aus N8-GD-73', kanaele);
+    File(path).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(plan.toJson()));
+    say('Kanalliste als Frequenzplan gesichert: $path');
+  }
+
+  // Band- und Frequenzpläne
+  List<Bandplan> get bandplaene => [
+        bandplanN8,
+        for (final e in db?.liste('bandplaene') ?? const <Eintrag>[]) parseBandplan(e.json, fallbackName: e.name),
+      ];
+
+  List<Frequenzplan> get frequenzplaene => [
+        ...builtinFrequenzplaene(),
+        for (final e in db?.liste('frequenzplaene') ?? const <Eintrag>[]) parseFrequenzplan(e.json, fallbackName: e.name),
+      ];
+
+  void bandplanImportieren(String path) {
+    final b = parseBandplan(File(path).readAsStringSync(), fallbackName: p.basenameWithoutExtension(path));
+    db?.speichern('bandplaene', b.name, jsonEncode(b.toJson()));
+    say('Bandplan „${b.name}“ importiert (${b.segmente.length} Abschnitte).');
+  }
+
+  void frequenzplanImportieren(String path) {
+    final f = parseFrequenzplan(File(path).readAsStringSync(), fallbackName: p.basenameWithoutExtension(path));
+    db?.speichern('frequenzplaene', f.name, jsonEncode(f.toJson()));
+    say('Frequenzplan „${f.name}“ importiert (${f.kanaele.length} Kanäle).');
+  }
+
+  void planLoeschen(String table, String name) {
+    final e = (db?.liste(table) ?? const <Eintrag>[]).where((x) => x.name == name).firstOrNull;
+    if (e != null) db?.loeschen(table, e.id);
+    say('„$name“ gelöscht.');
+  }
+
+  // Relais
+  void relaisAusText(String text, String quelle) {
+    relais = parseRelaisDatei(text);
+    relaisQuelle = quelle;
+    say('${relais.length} Relais aus $quelle gelesen.');
+  }
+
+  Future<void> relaisLaden(String url) async {
+    busy = true;
+    notifyListeners();
+    try {
+      relaisAusText(await holeText(url), Uri.parse(url).host);
+    } catch (e) {
+      say('Relaisliste nicht geladen: $e', error: true);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void umkreis(String loc, double km) {
+    locator = loc.trim().toUpperCase();
+    radiusKm = km;
+    _speichern();
+    notifyListeners();
+  }
+
+  List<Relais> get relaisGefiltert =>
+      filterRelais(relais, device: g.profile, locator: locator, radiusKm: locator.isEmpty ? null : radiusKm);
 
   String? chipId;
   FirmwareFile? firmware;
@@ -46,6 +230,9 @@ class AppState extends ChangeNotifier {
 
   void say(String t, {bool error = false}) {
     log.add(LogLine(t, error: error));
+    try {
+      db?.addLog(error ? 'FEHLER: $t' : t);
+    } catch (_) {}
     if (log.length > 500) log.removeAt(0);
     status = t;
     notifyListeners();

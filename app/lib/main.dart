@@ -8,34 +8,82 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'src/db.dart';
 import 'src/state.dart';
+import 'ui/cps_pages.dart';
+import 'ui/setup.dart';
 import 'ui/pages.dart';
 import 'ui/theme.dart';
 
-const appVersion = '0.2.0';
+const appVersion = '0.3.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final dir = p.join((await getApplicationSupportDirectory()).path, 'N8-GD-73');
   Directory(dir).createSync(recursive: true);
-  final state = AppState(dir);
-  // Für Screenshots der Doku: N8_START_PAGE=flash usw. öffnet direkt eine Seite und wählt die Originalfirmware
-  final start = Platform.environment['N8_START_PAGE'];
-  if (start != null) state.useStock();
-  runApp(N8App(state: state, startPage: start ?? 'home'));
+  runApp(N8App(dataDir: dir, startPage: Platform.environment['N8_START_PAGE'] ?? 'home'));
 }
 
-class N8App extends StatelessWidget {
-  final AppState state;
+class N8App extends StatefulWidget {
+  final String dataDir;
   final String startPage;
-  const N8App({super.key, required this.state, this.startPage = 'home'});
+  /// Für Tests: ohne Datenbank direkt starten
+  final AppState? state;
+  const N8App({super.key, required this.dataDir, this.startPage = 'home', this.state});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'N8-GD-73',
-        debugShowCheckedModeBanner: false,
-        theme: n8Theme(),
-        home: Shell(state: state, startPage: startPage),
-      );
+  State<N8App> createState() => _N8AppState();
+}
+
+class _N8AppState extends State<N8App> {
+  AppState? state;
+  DbConfig? config;
+
+  @override
+  void initState() {
+    super.initState();
+    state = widget.state;
+    if (state == null) {
+      config = N8Db.loadConfig(widget.dataDir);
+      if (config != null && !config!.password) _open('');
+    }
+  }
+
+  String? _open(String password) {
+    try {
+      final db = N8Db.open(widget.dataDir, config!, password);
+      final s = AppState(widget.dataDir, db: db, dbConfig: config);
+      // Für Screenshots der Doku: N8_START_PAGE wählt eine Seite und die zwischengespeicherte Originalfirmware
+      if (widget.startPage != 'home') s.useStock();
+      final rf = Platform.environment['N8_RELAIS_DATEI'];
+      if (rf != null && File(rf).existsSync()) s.relaisAusText(File(rf).readAsStringSync(), 'Beispieldatei');
+      setState(() => state = s);
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget home;
+    if (state != null) {
+      home = Shell(state: state!, startPage: widget.startPage);
+    } else if (config == null) {
+      home = SetupWizard(onDone: (c, pw) {
+        N8Db.saveConfig(widget.dataDir, c);
+        config = c;
+        _open(pw);
+      });
+    } else {
+      home = UnlockPage(onUnlock: _open);
+    }
+    return MaterialApp(
+      title: 'N8-GD-73',
+      debugShowCheckedModeBanner: false,
+      theme: n8Theme(),
+      home: home,
+    );
+  }
 }
 
 /// Die Kopfzeile wie beim ADN-FRN-Server: Logo, Titel, rechts Status
@@ -80,12 +128,22 @@ class NavGroup {
 
 const navTree = [
   NavGroup('Übersicht', Icons.dashboard_outlined, [NavItem('home', 'Übersicht', Icons.dashboard_outlined)]),
-  NavGroup('Gerät', Icons.settings_input_component_outlined, [NavItem('connect', 'Verbindung', Icons.usb)]),
+  NavGroup('Gerät', Icons.settings_input_component_outlined, [
+    NavItem('connect', 'Verbindung', Icons.usb),
+    NavItem('betriebsart', 'Betriebsart AFU / Freifunk', Icons.swap_horiz),
+  ]),
+  NavGroup('CPS', Icons.list_alt, [
+    NavItem('grundeinstellungen', 'Grundeinstellungen', Icons.tune),
+    NavItem('kanaele', 'Kanäle', Icons.radio),
+    NavItem('plaene', 'Band- & Frequenzpläne', Icons.table_chart_outlined),
+    NavItem('relais', 'Relais & RepeaterMap', Icons.cell_tower),
+  ]),
   NavGroup('Firmware', Icons.memory, [
     NavItem('flash', 'Firmware flashen', Icons.system_update_alt),
     NavItem('analyse', 'Firmware-Analyse', Icons.analytics_outlined),
   ]),
-  NavGroup('System', Icons.tune, [
+  NavGroup('System', Icons.settings_outlined, [
+    NavItem('sicherheit', 'Datenbank & Sicherheit', Icons.lock_outline),
     NavItem('log', 'Protokoll', Icons.receipt_long_outlined),
     NavItem('about', 'Über & Impressum', Icons.info_outline),
   ]),
@@ -121,6 +179,12 @@ class _ShellState extends State<Shell> {
 
   Widget _page(AppState s) => switch (page) {
         'connect' => ConnectPage(s: s),
+        'betriebsart' => BetriebsartPage(s: s),
+        'grundeinstellungen' => GrundeinstellungenPage(s: s),
+        'kanaele' => KanaelePage(s: s, go: go),
+        'plaene' => PlaenePage(s: s, go: go),
+        'relais' => RelaisPage(s: s),
+        'sicherheit' => SicherheitPage(s: s),
         'flash' => FlashPage(s: s),
         'analyse' => AnalysePage(s: s),
         'log' => LogPage(s: s),
@@ -140,6 +204,8 @@ class _ShellState extends State<Shell> {
               const Padding(
                   padding: EdgeInsets.only(right: 12),
                   child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+            BetriebsartBadge(s.g.betriebsart),
+            const SizedBox(width: 16),
             Icon(Icons.usb, size: 18, color: s.chipId == null ? n8Dim : n8Blue),
             const SizedBox(width: 6),
             Text(s.chipId == null ? 'kein Funkgerät' : 'GD-73 ${s.chipId}', style: const TextStyle(color: n8Dim)),

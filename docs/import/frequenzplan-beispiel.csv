@@ -1,0 +1,6 @@
+# N8-GD-73 Frequenzplan-Import: name;rx;tx;mode;cc;ts;ctcss;tg (MHz; tx leer = wie rx, tx 0 = nur hören)
+name;rx;tx;mode;cc;ts;ctcss;tg
+OV-Runde;433,525;;fm;;;67,0;
+DMR Simplex;433,625;;dmr;1;1;;99
+Relais Beispiel;438,675;431,075;fm;;;71,9;
+ISS nur hoeren;437,800;0;fm;;;;

@@ -1,0 +1,9 @@
+{
+  "format": "n8-frequenzplan",
+  "name": "Wanderung PMR",
+  "hinweis": "Gruppe auf PMR 3 mit Ton, Ausweich auf DMR446 5",
+  "kanaele": [
+    {"name": "Gruppe", "rx": 446.03125, "tx": 446.03125, "mode": "fm", "ctcss": "94,8", "leistungMw": 500},
+    {"name": "Ausweich DMR", "rx": 446.05625, "tx": 446.05625, "mode": "dmr", "cc": 1, "ts": 1, "tg": 16777215}
+  ]
+}

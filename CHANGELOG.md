@@ -2,6 +2,54 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.0 – 06.12.2026 – Betriebsart AFU/Freifunk, Grundeinstellungen, Band- und Frequenzpläne, RepeaterMap
+
+**Betriebsart Amateurfunk / Freifunk**
+- Neue Seite *Gerät › Betriebsart AFU / Freifunk* zum Umschalten, Anzeige `AFU` (N8-Blau) oder `FREI` (Grün) in der
+  Kopfzeile.
+- Freifunk: Senden nur auf PMR446 (16 Kanäle zu 12,5 kHz, FM und DMR446, höchstens 500 mW) und Freenet (6 Kanäle zu
+  12,5 kHz, FM und DMR, höchstens 1 W; im 10-km-Grenzstreifen zu Belgien/Polen 0,5 W). Empfang bleibt überall frei.
+- Amateurfunk: alles im Sendebereich des Geräts frei; auf den PMR446-Kanälen gelten trotzdem 500 mW und 12,5 kHz.
+- Jede Aussendung auf einem anmeldefreien Kanal endet nach spätestens 180 s (Vfg. 45/2025 verweist auf ETSI EN 303 405).
+- Freenet ist nach Vfg. 45/2025 (gültig bis 30.09.2035) auf den 12,5-kHz-Kanälen auch digital erlaubt – das ist
+  eingebaut. Das GD-73 ist ein UHF-Gerät und kann Freenet nicht senden; das CPS zeigt das an.
+- Geräteprofile GD-73A (406,1–470 MHz, 0,5/2 W) und GD-73E (PMR446, fest 0,5 W).
+- Spezifikation für die Firmware: [docs/spec/betriebsart.md](docs/spec/betriebsart.md) – Menüeintrag, Statuszeile,
+  Entscheidung beim Senden, Leistungstaste.
+
+**Grundeinstellungen (CPS)**
+- Rufzeichen, DMR-ID, Gerätename, zwei Startzeilen, Sprache, Leistung, Squelch, VOX, Sendezeitbegrenzung,
+  Beleuchtung, Farbcode, Zeitschlitz, Tastenton, automatische Tastensperre, Akku sparen; Prüfung mit Fehlern und
+  Hinweisen.
+- **Sichern und laden** als JSON-Datei, **Profile** in der Datenbank, **Voreinstellungen**: N8-Standard, Amateurfunk DL,
+  Freifunk PMR446, GD-73E.
+- **Einstellungsblock** (128 Byte, CRC-16) für die Firmware exportieren:
+  [docs/spec/einstellungsblock.md](docs/spec/einstellungsblock.md).
+
+**Kanäle, Band- und Frequenzpläne, Relais**
+- Kanalliste mit Sendeprüfung je Kanal (frei, Leistung begrenzt, gesperrt, nur hören), Leistung je Kanal wählbar,
+  Export als Frequenzplan.
+- Bandplan IARU Region 1 (DL) mit PMR446 und Freenet; eigene Bandpläne als JSON oder CSV importieren.
+- Frequenzpläne: PMR446 FM, DMR446, Freenet, 70 cm FM-Simplex, 70 cm DMR-Simplex, 70-cm-Relais-Raster; eigene als
+  JSON, CSV oder CHIRP-CSV importieren. Beispieldateien in [docs/import](docs/import).
+- Relais: repeatermap.de (JSON-Export oder URL mit eigenem Zugangs-Token), RadioID.net (rptrs.json), CHIRP-CSV;
+  Filter nach Sendebereich, Locator und Umkreis; Übernahme als Kanäle (DMR je Zeitschlitz ein Kanal).
+
+**Datenbank und Sicherheit**
+- Alle CPS-Daten in einer verschlüsselten SQLite-Datenbank (SQLite3MultipleCiphers, ChaCha20-Poly1305, Schlüssel per
+  PBKDF2-HMAC-SHA256). Beim ersten Start legt ein Schritt-für-Schritt-Assistent das Salz an, ein Passwort ist optional.
+- Konfiguration und Datenbank werden auf Linux/macOS auf `600` (nur der Nutzer) gesetzt und geprüft.
+- Neue Seite *System › Datenbank & Sicherheit*: Status der Verschlüsselung, Passwort ändern oder entfernen.
+
+**Oberfläche**
+- Menübaum um die Gruppe *CPS* erweitert; gleich hohe Blöcke werden jetzt wirklich ausgemessen (vorher konnten
+  Eingabefelder in zwei Spalten überlaufen).
+
+**Tests**
+- Kern: 38 Tests (neu: Freifunk-Regeln, Grundeinstellungen mit Block und CRC, Pläne, Relais-Formate, Locator,
+  Beispieldateien). App: Umschalten der Betriebsart, verschlüsselte Datenbank (falsches Passwort, Daten bleiben,
+  Dateirechte).
+
 ## 0.2.0 – 06.12.2026 – Alles in Dart
 
 Das ganze Projekt läuft jetzt auf Dart. Die Python-Werkzeuge aus 0.1.0 sind entfernt; ihre Aufgaben übernehmen der
