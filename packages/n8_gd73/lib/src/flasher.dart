@@ -49,7 +49,13 @@ typedef Progress = void Function(int done, int total);
 class Gd73Flasher {
   final Transport t;
   final Duration pause;
-  Gd73Flasher(this.t, {this.pause = const Duration(milliseconds: 30)});
+
+  /// Ohne gültige Antwort: Paket nach [resendAfter] noch einmal senden, nach [giveUpAfter] aufgeben.
+  final Duration resendAfter, giveUpAfter;
+  Gd73Flasher(this.t,
+      {this.pause = const Duration(milliseconds: 30),
+      this.resendAfter = const Duration(seconds: 6),
+      this.giveUpAfter = const Duration(seconds: 30)});
 
   Future<void> _wait() => pause == Duration.zero ? Future.value() : Future.delayed(pause);
 
@@ -83,12 +89,13 @@ class Gd73Flasher {
     throw FlashException('Funkgerät meldet sich nicht zum Update (kein „C“)');
   }
 
-  /// Abbild schreiben, mit demselben Zeitverhalten wie UsbWriteFileHeader/UsbWriteFlash des Herstellers:
+  /// Abbild schreiben, mit dem Zeitverhalten von UsbWriteFileHeader/UsbWriteFlash des Herstellers:
   ///
-  /// - Dateikopf: Antwort kurz abfragen (bis ~500 leere Lesungen), sonst Kopf erneut senden (höchstens 5-mal).
-  /// - Datenpaket: Antwort mit 60 ms Zeitlimit abfragen. Eine Antwort ohne ACK (z. B. ein nachlaufendes „h!C“) wird
-  ///   nur gezählt, das Paket **nicht** erneut gesendet. Nur nach je 100 leeren Lesungen (~6 s, das Funkgerät löscht
-  ///   dann Flash) geht dasselbe Paket noch einmal raus. Nach 500 leeren oder 100 fremden Antworten: Abbruch.
+  /// - Dateikopf: Antwort kurz abfragen, sonst Kopf erneut senden (höchstens 5-mal).
+  /// - Datenpaket: Antwort mit 60 ms Zeitlimit abfragen. Eine Antwort ohne ACK wird nicht mit einer Wiederholung
+  ///   beantwortet. Nullbytes (das Funkgerät meldet sich so, während es eine Flash-Seite schreibt) und leere Lesungen
+  ///   zählen als „beschäftigt“: kurz warten, nach [resendAfter] ohne gültige Antwort dasselbe Paket noch einmal,
+  ///   nach [giveUpAfter] Abbruch. Andere fremde Antworten: Abbruch nach 100.
   /// - Der Paketzähler steigt nur, wenn das Funkgerät ihn bestätigt; die Daten gehen trotzdem weiter (wie das
   ///   Original). Abweichungen meldet [debug].
   Future<void> writeImage(Uint8List image, {Progress? progress, void Function(String)? debug}) async {
@@ -97,6 +104,7 @@ class Gd73Flasher {
       throw FlashException('Abbild zu groß (${image.length} > $maxImageSize Byte)');
     }
     String hex(List<int> r) => r.take(12).map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
+    bool allZero(List<int> r) => r.every((b) => b == 0);
     final pb = PacketBuilder();
 
     // Dateikopf
@@ -104,13 +112,10 @@ class Gd73Flasher {
     var headOk = false;
     for (var a = 0; a < 5 && !headOk; a++) {
       await t.send(head);
-      var empty = 0;
-      while (true) {
-        final r = await t.receive(timeoutMs: 5);
-        if (r.isEmpty) {
-          if (++empty >= 500) break;
-          continue;
-        }
+      final sw = Stopwatch()..start();
+      while (sw.elapsed < const Duration(seconds: 3)) {
+        final r = await t.receive(timeoutMs: 20);
+        if (r.isEmpty || allZero(r)) continue;
         if (isMagic(r) && r[2] == Pkt.soh) {
           headOk = true;
         } else if (isMagic(r) && r[2] == Pkt.cancel) {
@@ -134,24 +139,40 @@ class Gd73Flasher {
       final opt = n == packets - 1 ? Pkt.eot : Pkt.stx;
       final pkt = pb.build(opt, count, Uint8List.sublistView(image, off, end));
       await t.send(pkt);
-      var tries = 0;
+      final sw = Stopwatch()..start();
+      var lastSend = Duration.zero;
+      var foreign = 0, zeros = 0, resends = 0;
       Uint8List r;
       while (true) {
         r = await t.receive(timeoutMs: 60);
-        if (r.isEmpty) {
-          if (++tries >= 500) throw FlashException('Keine Bestätigung für Paket $count (Zeitüberschreitung)');
-          if (tries % 100 == 0) {
-            debug?.call('Paket $count: keine Antwort seit ${tries * 60 ~/ 1000} s, sende erneut');
-            await t.send(pkt);
-          }
-          continue;
-        }
         if (isMagic(r) && r.length > 3 && r[3] == Pkt.ack) break;
         if (isMagic(r) && r.length > 3 && r[3] == Pkt.eot) {
           throw FlashException('Funkgerät hat bei Paket $count abgebrochen (EOT)');
         }
-        debug?.call('Paket $count: Antwort ohne ACK ${hex(r)}');
-        if (++tries >= 100) throw FlashException('Keine Bestätigung für Paket $count');
+        if (r.isNotEmpty && !allZero(r)) {
+          debug?.call('Paket $count: Antwort ohne ACK ${hex(r)}');
+          if (++foreign >= 100) throw FlashException('Keine Bestätigung für Paket $count');
+          continue;
+        }
+        if (r.isNotEmpty) {
+          zeros++;
+          await Future<void>.delayed(const Duration(milliseconds: 2)); // beschäftigt: nicht im Kreis fragen
+        }
+        final now = sw.elapsed;
+        if (now >= giveUpAfter) {
+          throw FlashException('Keine Bestätigung für Paket $count nach ${now.inSeconds} s'
+              '${zeros > 0 ? ' ($zeros Null-Antworten)' : ''}');
+        }
+        if (now - lastSend >= resendAfter) {
+          lastSend = now;
+          resends++;
+          debug?.call('Paket $count: ${now.inMilliseconds} ms ohne Bestätigung'
+              '${zeros > 0 ? ' ($zeros Null-Antworten)' : ''}, sende erneut');
+          await t.send(pkt);
+        }
+      }
+      if (zeros > 0 && (resends > 0 || n < 20)) {
+        debug?.call('Paket $count: bestätigt nach ${sw.elapsedMilliseconds} ms und $zeros Null-Antworten');
       }
       final echo = r.length > 9 ? r[8] | (r[9] << 8) : -1;
       if (n == 0) debug?.call('Paket 1 bestätigt: ${hex(r)}');

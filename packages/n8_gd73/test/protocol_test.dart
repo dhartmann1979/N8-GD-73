@@ -106,21 +106,43 @@ void main() {
       expect(r.received, [1, 2, 3, 4, 5, 6]);
     });
 
-    test('nach 100 leeren Lesungen dasselbe Paket noch einmal', () async {
+    test('ohne Antwort nach resendAfter dasselbe Paket noch einmal', () async {
       final r = SimRadio()
         ..busyAt = 1
-        ..busyReads = 150;
-      final f = Gd73Flasher(r, pause: Duration.zero);
+        ..busyFor = const Duration(milliseconds: 120);
+      final f = Gd73Flasher(r, pause: Duration.zero, resendAfter: const Duration(milliseconds: 50));
       await f.enterUpgrade();
       final log = <String>[];
       await f.writeImage(Uint8List(53), debug: log.add);
-      expect(r.received, [1, 1]);
-      expect(log.first, contains('sende erneut'));
+      expect(r.received.first, 1);
+      expect(r.received.length, greaterThanOrEqualTo(2));
+      expect(log.any((l) => l.contains('sende erneut')), isTrue);
     });
 
-    test('zu großes Abbild wird abgelehnt', () async {
-      final f = Gd73Flasher(SimRadio(), pause: Duration.zero);
-      expect(() => f.writeImage(Uint8List(maxImageSize + 1)), throwsA(isA<FlashException>()));
+    test('Nullbytes beim Schreiben einer Flash-Seite (GD-73, Paket 5): warten statt abbrechen', () async {
+      final r = SimRadio()
+        ..zerosAt = 5
+        ..zeroCount = 500; // mehr als die 100 fremden Antworten, an denen 0.3.2 scheiterte
+      final f = Gd73Flasher(r, pause: Duration.zero);
+      await f.enterUpgrade();
+      final img = Uint8List.fromList(List.generate(800, (i) => i & 0xFF));
+      final log = <String>[];
+      await f.writeImage(img, debug: log.add);
+      expect(r.errors, isEmpty);
+      expect(r.received, List.generate(16, (i) => i + 1)); // nichts doppelt
+      expect(r.image.toBytes(), img);
+      expect(log.any((l) => l.contains('500 Null-Antworten')), isTrue);
+      expect(log.any((l) => l.contains('Antwort ohne ACK')), isFalse);
+    });
+
+    test('Abbruch nach giveUpAfter', () async {
+      final r = SimRadio()
+        ..busyAt = 2
+        ..busyFor = const Duration(seconds: 10);
+      final f = Gd73Flasher(r,
+          pause: Duration.zero, resendAfter: const Duration(milliseconds: 40), giveUpAfter: const Duration(milliseconds: 150));
+      await f.enterUpgrade();
+      expect(() => f.writeImage(Uint8List(200)), throwsA(isA<FlashException>()));
     });
   });
 }

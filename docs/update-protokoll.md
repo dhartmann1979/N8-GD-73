@@ -46,6 +46,11 @@ LibUsbDotNet und liegt samt PDB bei; die Abläufe stehen in `MainForm` (`UsbRead
 | `0x04` | EOT | letztes Datenpaket (Rest, 1 … 53 Byte) |
 
 Antwort auf STX/EOT: `68 21 ?? 06 … cnt_lo cnt_hi` – ACK in Byte 3, Byte 8/9 wiederholen den Zähler.
+Am GD-73 gemessen (Paket 1): `68 21 00 06 84 d8 02 00 01 00 10` – ein normales Paket mit leerer Nutzlast (Länge 2),
+ACK, Zähler 1, Endbyte 0x10.
+
+Während das Funkgerät eine Flash-Seite schreibt (am GD-73 zuerst bei Paket 5, also nach gut 256 Byte), antwortet es
+auf Lesungen mit **Nullbytes**. Das ist kein Fehler: weiter lesen, bis das ACK kommt.
 Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
 
 ## Ablauf
@@ -56,10 +61,9 @@ Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
 4. Abbild in 53-Byte-Stücken, STX … STX, zuletzt EOT. Nach jedem Paket auf ACK warten – mit dem Zeitverhalten des
    Originals:
    - Lesen mit 60 ms Zeitlimit. Eine Antwort ohne ACK (etwa ein nachlaufendes `h!C` nach dem Dateikopf) wird nur
-     gezählt; das Paket geht dann **nicht** noch einmal raus.
-   - Erst nach 100 leeren Lesungen (~6 s) wird dasselbe Paket wiederholt. Das Funkgerät braucht so lange, wenn es
-     Flash löscht.
-   - Abbruch nach 500 leeren (~30 s) oder 100 fremden Antworten.
+     gezählt; das Paket geht dann **nicht** noch einmal raus. Abbruch nach 100 solchen Antworten.
+   - Nullbytes und leere Lesungen heißen „beschäftigt“: weiter warten. Nach 6 s ohne gültige Antwort wird dasselbe
+     Paket wiederholt, nach 30 s abgebrochen.
    - Der Zähler steigt nur, wenn das Funkgerät ihn bestätigt.
 5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten.
 
@@ -67,7 +71,9 @@ Das Abbild ist die reine Anwendung ab 0x0301A000 ohne Kopf, wie `GD_73_V1.05A.bi
 
 ## Abweichungen zwischen N8-Flasher und Original
 
-- Seit 0.3.2 keine mehr im Ablauf: Der N8-Flasher wartet, wiederholt und zählt wie das Original. Er meldet aber jede
+- 0.3.2 hat Nullbytes als fremde Antworten gezählt und nach 100 davon abgebrochen („Keine Bestätigung für Paket 5“).
+  Seit 0.3.4 zählen sie als „beschäftigt“ und laufen über die Zeitgrenzen.
+- Seit 0.3.2 sonst keine Abweichung im Ablauf: Der N8-Flasher wartet, wiederholt und zählt wie das Original. Er meldet aber jede
   Abweichung (fremde Antwort, Wiederholung, falsch bestätigter Zähler) und die Antwort auf Paket 1 im Protokoll.
 - 0.3.1 hat bei jeder fremden Antwort sofort wiederholt und nur 3 s gewartet. Am GD-73 brach das Schreiben dadurch
   bei Paket 2 ab („Keine Bestätigung für Paket 2“).

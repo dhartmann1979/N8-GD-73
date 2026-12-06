@@ -2,6 +2,25 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.4 – 06.12.2026 – Flasher wartet, während das GD-73 Flash schreibt
+
+Zweiter Test am GD-73 mit 0.3.3: Pakete 1 bis 4 wurden bestätigt, bei Paket 5 brach das Schreiben mit „Keine
+Bestätigung für Paket 5“ ab. Das Protokoll zeigt, warum:
+
+- Die Bestätigung sieht aus wie erwartet: `68 21 00 06 84 d8 02 00 01 00 10` (ACK, Zähler 1).
+- Bei Paket 5 – nach gut 256 Byte, also der ersten vollen Flash-Seite – antwortet das Funkgerät eine Weile nur mit
+  **Nullbytes**, während es die Seite schreibt. Der Flasher hat diese als „fremde Antwort“ gezählt und nach 100 davon
+  aufgegeben, nach wenigen Millisekunden.
+
+**Behoben:**
+- Nullbytes und leere Lesungen zählen jetzt als „Funkgerät beschäftigt“. Der Flasher wartet weiter (kurze Pause
+  zwischen den Abfragen), wiederholt dasselbe Paket erst nach 6 s ohne gültige Antwort und gibt erst nach 30 s auf.
+- Die Zeitgrenzen sind jetzt echte Zeiten statt Zählern, unabhängig davon, wie schnell USB antwortet.
+- Das Protokoll fasst Nullbytes zusammen („bestätigt nach … ms und … Null-Antworten“) statt jede einzeln
+  aufzuführen.
+- Neue Tests: 500 Null-Antworten bei Paket 5 (kein Abbruch, nichts doppelt), Wiederholung nach Zeit, Abbruch nach Zeit.
+- [docs/update-protokoll.md](docs/update-protokoll.md): gemessene Bestätigung und das Verhalten beim Seitenschreiben.
+
 ## 0.3.3 – 06.12.2026 – Freenet entfernt
 
 Das GD-73 ist ein UHF-Gerät; Freenet (149 MHz) kann es nicht senden. Deshalb ist Freenet für dieses Gerät komplett

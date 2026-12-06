@@ -21,6 +21,10 @@ class SimRadio implements Transport {
   bool strayC = false; // nach dem Dateikopf noch ein „h!C“ hinterher (wie ein YMODEM-Empfänger)
   int busyAt = -1, busyReads = 0; // vor dem ACK dieses Pakets so viele leere Lesungen (Flash löschen)
   int _busy = 0;
+  Duration busyFor = Duration.zero; // statt busyReads: so lange keine Antwort (Zeit)
+  DateTime? _busyUntil;
+  int zerosAt = -1, zeroCount = 0; // vor dem ACK dieses Pakets so viele 64-Byte-Antworten aus Nullbytes
+  int _zeros = 0;
   final List<int> received = []; // Zähler in der Reihenfolge des Eingangs
   final List<String> errors = [];
 
@@ -71,7 +75,12 @@ class SimRadio implements Transport {
     if (opt == Pkt.eot) finished = true;
     if (count == busyAt) {
       _busy = busyReads;
+      if (busyFor > Duration.zero) _busyUntil = DateTime.now().add(busyFor);
       busyAt = -1; // nur einmal
+    }
+    if (count == zerosAt) {
+      _zeros = zeroCount;
+      zerosAt = -1;
     }
     final wrong = corruptCounterAt == count;
     if (wrong) corruptCounterAt = null; // nur einmal
@@ -80,6 +89,11 @@ class SimRadio implements Transport {
 
   @override
   Future<Uint8List> receive({int timeoutMs = 1000}) async {
+    if (_busyUntil != null && DateTime.now().isBefore(_busyUntil!)) return Uint8List(0);
+    if (_zeros > 0) {
+      _zeros--;
+      return Uint8List(64);
+    }
     if (_busy > 0) {
       _busy--;
       return Uint8List(0);
