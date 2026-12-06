@@ -25,6 +25,7 @@ class SimRadio implements Transport {
   DateTime? _busyUntil;
   int zerosAt = -1, zeroCount = 0; // vor dem ACK dieses Pakets so viele 64-Byte-Antworten aus Nullbytes
   int _zeros = 0;
+  final Set<int> dropFirst = {}; // diese Pakete beim ersten Eintreffen verlieren (Funkgerät beschäftigt)
   bool zerosGlued = false; // wie libusb mit 1024-Byte-Lesung: Null-Pakete und ACK in einer Lesung
   final List<int> received = []; // Zähler in der Reihenfolge des Eingangs
   final List<String> errors = [];
@@ -70,7 +71,13 @@ class SimRadio implements Transport {
       return;
     }
     received.add(count);
+    if (opt != Pkt.soh && dropFirst.remove(count)) return; // verloren, keine Antwort
     if (count != expect && count != expect - 1) errors.add('Zähler $count statt $expect');
+    if (count == expect - 1) {
+      // Wiederholung eines schon gespeicherten Pakets: nicht noch einmal speichern, nur bestätigen
+      _out.add(_reply(0, Pkt.ack, count));
+      return;
+    }
     image.add(data);
     expect = count + 1;
     if (opt == Pkt.eot) finished = true;

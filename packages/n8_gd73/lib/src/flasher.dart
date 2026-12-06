@@ -53,11 +53,18 @@ class Gd73Flasher {
   final Duration pause;
 
   /// Ohne gültige Antwort: Paket nach [resendAfter] noch einmal senden, nach [giveUpAfter] aufgeben.
-  final Duration resendAfter, giveUpAfter;
+  /// [packetGap]: Pause nach jeder Bestätigung, bevor das nächste Paket rausgeht.
+  ///
+  /// Am GD-73 gemessen (12/2026): Die meisten Pakete sind nach 2–3 ms bestätigt. Einzelne Pakete beantwortet das
+  /// Funkgerät nie, solange man nur liest – schickt man dasselbe Paket noch einmal, kommt die Bestätigung sofort. Das
+  /// erste Exemplar ist dann offenbar verloren gegangen, während das Funkgerät noch Flash geschrieben hat. Deshalb
+  /// eine kurze Pause zwischen den Paketen und eine frühe Wiederholung statt 6 s Warten.
+  final Duration resendAfter, giveUpAfter, packetGap;
   Gd73Flasher(this.t,
       {this.pause = const Duration(milliseconds: 30),
-      this.resendAfter = const Duration(seconds: 6),
-      this.giveUpAfter = const Duration(seconds: 30)});
+      this.resendAfter = const Duration(milliseconds: 300),
+      this.giveUpAfter = const Duration(seconds: 30),
+      this.packetGap = const Duration(milliseconds: 3)});
 
   Future<void> _wait() => pause == Duration.zero ? Future.value() : Future.delayed(pause);
 
@@ -135,7 +142,10 @@ class Gd73Flasher {
     if (total % chunkSize != 0) total += chunkSize - total % chunkSize;
     final packets = total ~/ chunkSize;
     var count = 1;
+    var allResends = 0, slow = 0;
+    final total0 = Stopwatch()..start();
     for (var n = 0; n < packets; n++) {
+      if (n > 0 && packetGap > Duration.zero) await Future<void>.delayed(packetGap);
       final off = n * chunkSize;
       final end = off + chunkSize > image.length ? image.length : off + chunkSize;
       final opt = n == packets - 1 ? Pkt.eot : Pkt.stx;
@@ -147,7 +157,12 @@ class Gd73Flasher {
       Uint8List r;
       while (true) {
         r = antwortAus(await t.receive(timeoutMs: 60));
-        if (isMagic(r) && r.length > 3 && r[3] == Pkt.ack) break;
+        if (isMagic(r) && r.length > 3 && r[3] == Pkt.ack) {
+          // Eine späte Bestätigung eines früheren Pakets (nach einer Wiederholung) überspringen
+          final e = r.length > 9 ? r[8] | (r[9] << 8) : -1;
+          if (e >= 0 && e < count) continue;
+          break;
+        }
         if (isMagic(r) && r.length > 3 && r[3] == Pkt.eot) {
           throw FlashException('Funkgerät hat bei Paket $count abgebrochen (EOT)');
         }
@@ -168,13 +183,17 @@ class Gd73Flasher {
         if (now - lastSend >= resendAfter) {
           lastSend = now;
           resends++;
-          debug?.call('Paket $count: ${now.inMilliseconds} ms ohne Bestätigung'
-              '${zeros > 0 ? ' ($zeros Null-Antworten)' : ''}, sende erneut');
+          allResends++;
+          if (allResends <= 30) {
+            debug?.call('Paket $count: ${now.inMilliseconds} ms ohne Bestätigung'
+                '${zeros > 0 ? ' ($zeros Null-Antworten)' : ''}, sende erneut');
+          }
           await t.send(pkt);
         }
       }
-      if (zeros > 0 && (resends > 0 || n < 20)) {
-        debug?.call('Paket $count: bestätigt nach ${sw.elapsedMilliseconds} ms und $zeros Null-Antworten');
+      if (resends > 0) slow++;
+      if (resends > 0 && allResends <= 30) {
+        debug?.call('Paket $count: bestätigt nach ${sw.elapsedMilliseconds} ms, $resends× wiederholt');
       }
       final echo = r.length > 9 ? r[8] | (r[9] << 8) : -1;
       if (n == 0) debug?.call('Paket 1 bestätigt: ${hex(r)}');
@@ -185,6 +204,8 @@ class Gd73Flasher {
       }
       progress?.call(n + 2, packets + 1);
     }
+    debug?.call('Fertig: $packets Pakete in ${(total0.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
+        '$slow davon mit Wiederholung ($allResends Wiederholungen)');
   }
 
   /// Firmware starten (Befehl 0x33, ungetestet).

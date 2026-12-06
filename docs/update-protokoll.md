@@ -68,8 +68,15 @@ Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
    Originals:
    - Lesen mit 60 ms Zeitlimit. Eine Antwort ohne ACK (etwa ein nachlaufendes `h!C` nach dem Dateikopf) wird nur
      gezählt; das Paket geht dann **nicht** noch einmal raus. Abbruch nach 100 solchen Antworten.
-   - Nullbytes und leere Lesungen heißen „beschäftigt“: weiter warten. Nach 6 s ohne gültige Antwort wird dasselbe
-     Paket wiederholt, nach 30 s abgebrochen.
+   - Nullbytes und leere Lesungen heißen „beschäftigt“: weiter warten. Nach 300 ms ohne gültige Antwort wird dasselbe
+     Paket wiederholt (das Original: ~6 s), nach 30 s abgebrochen.
+   - Zwischen zwei Paketen 3 ms Pause.
+   - Eine späte Bestätigung eines früheren Pakets (nach einer Wiederholung) wird übersprungen.
+
+Am GD-73 gemessen (0.3.5): Die meisten Pakete sind nach 2–3 ms bestätigt. Einzelne (1, 6, 8, 11, 20, 21, 28, 31, 36, …)
+beantwortet das Funkgerät nie, solange man nur liest; nach einer Wiederholung kommt die Bestätigung sofort. Das erste
+Exemplar geht offenbar verloren, während das Funkgerät noch Flash schreibt. Eine Wiederholung ist für das Funkgerät
+also kein Duplikat. Ob es echte Duplikate (gleicher Zähler) verwirft, ist noch nicht geprüft.
    - Der Zähler steigt nur, wenn das Funkgerät ihn bestätigt.
 5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten.
 

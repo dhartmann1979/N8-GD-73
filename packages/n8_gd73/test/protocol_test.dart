@@ -91,7 +91,7 @@ void main() {
       expect(r.received, List.generate(10, (i) => i + 1)); // jedes Paket genau einmal
       expect(r.image.toBytes(), img);
       expect(log.first, contains('Antwort ohne ACK 68 21 43'));
-      expect(log.length, 2); // dazu „Paket 1 bestätigt“
+      expect(log.where((l) => l.contains('Antwort ohne ACK')).length, 1);
     });
 
     test('Funkgerät löscht Flash (lange Pause): warten, nicht vorzeitig wiederholen', () async {
@@ -123,7 +123,7 @@ void main() {
       final r = SimRadio()
         ..zerosAt = 5
         ..zeroCount = 500; // mehr als die 100 fremden Antworten, an denen 0.3.2 scheiterte
-      final f = Gd73Flasher(r, pause: Duration.zero);
+      final f = Gd73Flasher(r, pause: Duration.zero, resendAfter: const Duration(seconds: 10));
       await f.enterUpgrade();
       final img = Uint8List.fromList(List.generate(800, (i) => i & 0xFF));
       final log = <String>[];
@@ -131,7 +131,6 @@ void main() {
       expect(r.errors, isEmpty);
       expect(r.received, List.generate(16, (i) => i + 1)); // nichts doppelt
       expect(r.image.toBytes(), img);
-      expect(log.any((l) => l.contains('500 Null-Antworten')), isTrue);
       expect(log.any((l) => l.contains('Antwort ohne ACK')), isFalse);
     });
 
@@ -149,6 +148,30 @@ void main() {
         expect(r.received, [1, 2, 3, 4, 5]);
       }
       expect(antwortAus(Uint8List.fromList([0, 0, 0x68, 0x21, 0, 6])).toList(), [0x68, 0x21, 0, 6]);
+    });
+
+    test('verlorene Pakete (GD-73-Muster): früh wiederholen, nichts doppelt speichern', () async {
+      final r = SimRadio()..dropFirst.addAll([1, 6, 8, 11, 20, 21, 28]);
+      final f = Gd73Flasher(r, pause: Duration.zero, resendAfter: const Duration(milliseconds: 30));
+      await f.enterUpgrade();
+      final img = Uint8List.fromList(List.generate(53 * 40, (i) => (i * 7) & 0xFF));
+      final log = <String>[];
+      final sw = Stopwatch()..start();
+      await f.writeImage(img, debug: log.add);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(r.errors, isEmpty);
+      expect(r.image.toBytes(), img);
+      expect(log.last, contains('7 davon mit Wiederholung'));
+    });
+
+    test('späte Bestätigung des vorigen Pakets wird übersprungen', () async {
+      final r = SimRadio()..dropFirst.add(3);
+      final f = Gd73Flasher(r, pause: Duration.zero, resendAfter: const Duration(milliseconds: 20));
+      await f.enterUpgrade();
+      final img = Uint8List.fromList(List.generate(53 * 6, (i) => i & 0xFF));
+      await f.writeImage(img);
+      expect(r.image.toBytes(), img);
+      expect(r.errors, isEmpty);
     });
 
     test('Abbruch nach giveUpAfter', () async {

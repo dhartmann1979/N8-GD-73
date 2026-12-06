@@ -2,6 +2,24 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.6 – 07.12.2026 – Flasher: verlorene Pakete schnell nachschicken
+
+Vierter Test am GD-73 mit 0.3.5: Die meisten Pakete waren jetzt nach 2–3 ms bestätigt (Pakete 2–5, 7, 9, 10, 12–19 …).
+Einzelne Pakete (1, 6, 8, 11, 20, 21, 28, 31, 36, 37) bekamen aber nie eine Bestätigung, solange der Flasher nur las –
+erst nach einer Wiederholung kam sie, sofort. Mit 6 s bis zur Wiederholung war das elendig langsam, bei Paket 37 reichten
+auch vier Wiederholungen in 30 s nicht.
+
+**Deutung:** Das erste Exemplar dieser Pakete geht verloren, während das Funkgerät noch Flash schreibt.
+
+**Geändert:**
+- Wiederholung schon nach **300 ms** ohne Bestätigung statt nach 6 s.
+- **3 ms Pause** nach jeder Bestätigung, bevor das nächste Paket rausgeht, damit das Funkgerät fertig schreiben kann.
+- Späte Bestätigungen eines früheren Pakets werden übersprungen statt als Bestätigung des aktuellen gezählt.
+- Das Protokoll bleibt kurz: höchstens 30 Zeilen zu Wiederholungen, am Ende eine Zusammenfassung („Fertig: … Pakete in
+  … s, … davon mit Wiederholung“).
+- Tests: Pakete gehen beim ersten Mal verloren (Muster vom GD-73) – Schreiben unter 2 s, Abbild unverändert; späte
+  Bestätigung wird übersprungen.
+
 ## 0.3.5 – 06.12.2026 – Flasher liest die Bestätigungen richtig (schnell statt 6 s je Paket)
 
 Dritter Test am GD-73 mit 0.3.4: Das Schreiben lief, aber elendig langsam und brach bei Paket 81 nach 30 s ab. Das
