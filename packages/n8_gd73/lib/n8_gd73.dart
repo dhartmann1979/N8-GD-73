@@ -5,8 +5,11 @@ library;
 
 export 'src/analyze.dart';
 export 'src/flasher.dart';
+export 'src/freifunk.dart';
 export 'src/libusb.dart' show LibUsb, UsbDevice, UsbException;
+export 'src/plans.dart';
 export 'src/protocol.dart';
+export 'src/settings.dart';
 export 'src/stock.dart';
 
-const String n8Gd73Version = '0.2.0';
+const String n8Gd73Version = '0.3.0';
