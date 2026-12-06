@@ -37,7 +37,7 @@
 | **Grundeinstellungen** | Rufzeichen, DMR-ID, Startzeilen, Leistung, Squelch, VOX, Sendezeit, Beleuchtung, DMR-Vorgaben. Als Datei sichern und laden, als Profil speichern, Voreinstellungen (N8-Standard, Amateurfunk DL, Freifunk PMR446, GD-73E), Export als 128-Byte-Block für die Firmware ([docs/spec/einstellungsblock.md](docs/spec/einstellungsblock.md)) |
 | **Kanäle** | Liste mit Sendeprüfung je Kanal (frei, Leistung begrenzt, gesperrt, nur hören), Leistung je Kanal, Export als Frequenzplan |
 | **Band- & Frequenzpläne** | IARU-Region-1-Bandplan mit PMR446 und Freenet, mitgelieferte Frequenzpläne (PMR446 FM, DMR446, Freenet, 70-cm-Simplex, DMR-Simplex, Relais-Raster), Import eigener Pläne als JSON/CSV/CHIRP ([Beispiele](docs/import)) |
-| **Relais & RepeaterMap** | Import von repeatermap.de (Datei oder URL mit Zugangs-Token), RadioID.net und CHIRP-CSV, Filter nach Locator und Umkreis, Übernahme als Kanäle |
+| **Relais & RepeaterMap** | FM- und DMR-Relais im Umkreis deines Locators direkt von repeatermap.de (ohne Zugangsschlüssel), dazu RadioID.net und Dateien (CHIRP-CSV, gespeicherte Suchseite); Filter nach Locator und Umkreis, Übernahme als Kanäle |
 | **Datenbank** | alles in einer verschlüsselten SQLite-Datenbank (SQLite3MultipleCiphers, ChaCha20-Poly1305); Salz über einen Schritt-für-Schritt-Assistenten beim ersten Start, Passwort optional |
 | **Firmware** | Flasher (USB, Isolate), Originalfirmware laden und prüfen, Analyse |
 

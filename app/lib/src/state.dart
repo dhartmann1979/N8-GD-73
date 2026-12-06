@@ -201,7 +201,8 @@ class AppState extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
-      relaisAusText(await holeText(url), Uri.parse(url).host);
+      final u = Uri.parse(url);
+      relaisAusText(await holeText(url), u.host == 'repeatermap.de' && u.queryParameters['q'] != null ? 'repeatermap.de um ${u.queryParameters['q']}' : u.host);
     } catch (e) {
       say('Relaisliste nicht geladen: $e', error: true);
     } finally {

@@ -62,8 +62,9 @@ Die Leistungstaste bietet auf einem anmeldefreien Kanal nur die erlaubten Stufen
 Die Leistungsstufen sind die des Herstellers. Feinere Stufen (z. B. 100 mW, 250 mW, 1 W) kommen mit der Kalibrierung
 in der N8-Firmware; die Regeln oben bleiben gleich.
 
-## Hinweis für N8-GD-88
+## Gleichstand mit N8-GD-88
 
-Die Freifunk-Sperre im N8-GD-88 (`core/radio/freifunk.c`, Stand 12/2026) lässt auf Freenet nur FM zu. Seit der
-Vfg. 45/2025 ist dort auch digital erlaubt, dazu kommt der Grenzstreifen mit 0,5 W. Beides sollte dort nachgezogen
-werden, damit alle N8-Geräte gleich entscheiden.
+Seit N8-GD-88 v26.12b13 entscheidet die Freifunk-Sperre dort genauso: Freenet FM und DMR, Grenzstreifen mit 500 mW
+(Menü *Einstellungen › Sprechen & Hören › Grenzstreifen BE/PL*, Codeplug-Schlüssel 0x000B), Umschalten AFU/Freifunk am
+Gerät und im CPS. Die N8-GD-73-Firmware übernimmt diese Umsetzung (`core/radio/freifunk.c`), wenn sie auf der
+N8-GD-88-Codebasis aufsetzt.

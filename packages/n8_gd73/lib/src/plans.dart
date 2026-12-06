@@ -229,10 +229,11 @@ class Relais {
   final int farbcode;
   final String ctcss;
   final double? lat, lon;
+  final double? entfernungKm; // repeatermap.de-Umkreissuche
   final List<({int tg, int ts, String name})> sprechgruppen;
   const Relais({required this.call, required this.rxHz, required this.txHz, this.qth = '', this.locator = '',
       this.country = '', this.mode = Modulation.fm, this.farbcode = 1, this.ctcss = '', this.lat, this.lon,
-      this.sprechgruppen = const []});
+      this.entfernungKm, this.sprechgruppen = const []});
 
   int get ablageHz => txHz - rxHz;
 
@@ -349,9 +350,53 @@ List<Relais> parseChirpCsv(String csv) {
   return out;
 }
 
+/// Umkreissuche von repeatermap.de, ohne Zugangs-Token: Relais um einen Maidenhead-Locator, nach Entfernung sortiert.
+String repeatermapSucheUrl(String locator) =>
+    'https://repeatermap.de/search.php?q=${Uri.encodeQueryComponent(locator.trim().toUpperCase())}';
+
+String _zelle(String html) => html
+    .replaceAll(RegExp(r'<[^>]*>'), '')
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#039;', "'")
+    .replaceAll('&nbsp;', ' ')
+    .trim();
+
+/// Die Suchseite von repeatermap.de (search.php?q=LOCATOR): Tabelle mit Rufzeichen, RX (Eingabe des Relais),
+/// TX (Ausgabe des Relais), Mode, QTH, Locator, Entfernung und einem Kartenlink mit Breite/Länge. Nur FM und DMR;
+/// CTCSS und Farbcode nennt die Seite nicht (DMR: CC 1, im Kanal prüfen).
+List<Relais> parseRepeatermapSuche(String html) {
+  final body = RegExp(r'<tbody>(.*?)</tbody>', dotAll: true).firstMatch(html)?.group(1) ?? html;
+  final out = <Relais>[];
+  for (final row in RegExp(r'<tr[^>]*>(.*?)</tr>', dotAll: true).allMatches(body)) {
+    final raw = row.group(1)!;
+    final cells = [for (final c in RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true).allMatches(raw)) _zelle(c.group(1)!)];
+    if (cells.length < 6) continue;
+    final eingabe = mhzToHz(cells[1]), ausgabe = mhzToHz(cells[2]);
+    final mode = cells[3].toUpperCase();
+    if (ausgabe <= 0 || (mode != 'FM' && mode != 'DMR')) continue;
+    final pos = RegExp(r'#\d+/(-?[0-9.]+)/(-?[0-9.]+)').firstMatch(raw);
+    out.add(Relais(
+      call: cells[0],
+      qth: cells[4],
+      locator: cells[5],
+      entfernungKm: cells.length > 6 ? double.tryParse(cells[6].replaceAll(',', '.')) : null,
+      lat: pos == null ? null : double.tryParse(pos.group(1)!),
+      lon: pos == null ? null : double.tryParse(pos.group(2)!),
+      rxHz: ausgabe,
+      txHz: eingabe > 0 ? eingabe : ausgabe,
+      mode: mode == 'DMR' ? Modulation.dmr : Modulation.fm,
+    ));
+  }
+  return out;
+}
+
 /// Relaisliste nach Inhalt erkennen (repeatermap.de, RadioID.net, CHIRP-CSV).
 List<Relais> parseRelaisDatei(String text) {
   final t = text.trimLeft();
+  if (t.startsWith('<')) return parseRepeatermapSuche(t);
   if (t.startsWith('{') || t.startsWith('[')) {
     final d = jsonDecode(t);
     if (d is Map && (d.containsKey('rptrs') || d.containsKey('results'))) return parseRadioIdRptrs(t);

@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.3.1 – 06.12.2026 – RepeaterMap nach Locator
+
+- **Relais im Umkreis direkt von repeatermap.de**, ohne Zugangsschlüssel: *CPS › Relais & RepeaterMap* lädt mit dem
+  eingetragenen Locator (z. B. JO41OR) die Umkreissuche (`repeatermap.de/search.php?q=JO41OR`). FM- und DMR-Relais
+  kommen nach Entfernung sortiert mit Locator, Entfernung und Standort an; C4FM, D-STAR und Co. lässt der Import weg.
+  CTCSS und Farbcode nennt die Suchseite nicht (DMR: CC 1) – bitte im Kanal prüfen. Eine im Browser gespeicherte
+  Suchseite lässt sich auch als Datei laden.
+- Kern: `repeatermapSucheUrl`, `parseRepeatermapSuche` (erkennt auch `parseRelaisDatei`), Test mit einer Seite gleichen
+  Aufbaus; an einer echten Suche geprüft (31 Relais um JO41OR, 21 davon für das GD-73A im Umkreis von 50 km).
+- Spezifikation: N8-GD-88 v26.12b13 hat jetzt dieselben Regeln (Freenet digital, Grenzstreifen, Umschalten am Gerät
+  und im CPS); die GD-73-Firmware übernimmt sie von dort.
+- Doku, Datenschutzerklärung und Screenshot der Relais-Seite angepasst.
+
 ## 0.3.0 – 06.12.2026 – Betriebsart AFU/Freifunk, Grundeinstellungen, Band- und Frequenzpläne, RepeaterMap
 
 **Betriebsart Amateurfunk / Freifunk**

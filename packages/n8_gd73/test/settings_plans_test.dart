@@ -116,6 +116,29 @@ void main() {
       expect(c.single.txHz, 431175000);
       expect(c.single.ctcss, '67.0');
     });
+    test('repeatermap.de: Umkreissuche nach Locator', () {
+      String row(String call, String rx, String tx, String mode, String qth, String loc, String km) =>
+          '<tr><td><a href="detail.php?callsign=$call">$call</a></td><td><a href="index.php?qrg=$rx#9/51.7652/9.3702">$rx</a></td>'
+          '<td><a href="index.php?qrg=$tx#9/51.7652/9.3702">$tx</a></td><td>$mode</td><td>$qth</td><td>$loc</td><td>$km</td>'
+          '<td class="text-center"><a href="index.php#12/51.7652/9.3702"><span></span></a></td></tr>';
+      final html = '<html><table><thead><tr><th>Rufzeichen</th><th>RX (MHz)</th><th>TX (MHz)</th><th>Mode</th><th>QTH</th>'
+          '<th>Locator</th><th>Entfernung (km)</th><th>Karte</th></tr></thead><tbody>'
+          '${row('DB0AA', '431.68750', '439.28750', 'FM', 'Höxter &amp; Umgebung', 'JO41QS', '11.8')}'
+          '${row('DB0AA', '430.41250', '439.81250', 'DMR', 'Höxter', 'JO41QS', '11.8')}'
+          '${row('DB0AA', '430.41250', '439.81250', 'C4FM', 'Höxter', 'JO41QS', '11.8')}'
+          '</tbody></table></html>';
+      final r = parseRelaisDatei(html);
+      expect(r.length, 2);
+      expect(r[0].rxHz, 439287500);
+      expect(r[0].txHz, 431687500);
+      expect(r[0].qth, 'Höxter & Umgebung');
+      expect(r[0].entfernungKm, 11.8);
+      expect(r[0].position!.lat, closeTo(51.7652, 1e-6));
+      expect(r[1].mode, Modulation.dmr);
+      expect(filterRelais(r, device: gd73a, locator: 'JO41OR', radiusKm: 20).length, 2);
+      expect(repeatermapSucheUrl(' jo41or'), 'https://repeatermap.de/search.php?q=JO41OR');
+    });
+
     test('Locator und Umkreisfilter', () {
       final p = locatorToLatLon('JO42NG')!;
       expect(p.lat, closeTo(52.27, 0.05));

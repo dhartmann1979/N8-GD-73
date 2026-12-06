@@ -654,11 +654,29 @@ class _RelaisPageState extends State<RelaisPage> {
           title: 'Relaisliste laden',
           icon: Icons.cloud_download_outlined,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Aus einer Datei: JSON-Export von repeatermap.de, rptrs.json von RadioID.net oder CHIRP-CSV.'),
+            const Text('RepeaterMap: FM- und DMR-Relais im Umkreis deines Locators von repeatermap.de, nach Entfernung '
+                'sortiert, ohne Zugangsschlüssel. CTCSS und Farbcode nennt die Seite nicht (DMR: CC 1) – im Kanal prüfen.'),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
+                icon: const Icon(Icons.my_location),
+                label: Text(locatorToLatLon(loc.text) == null ? 'RepeaterMap: erst Locator eintragen' : 'RepeaterMap um ${loc.text.toUpperCase()} laden'),
+                onPressed: s.busy || locatorToLatLon(loc.text) == null
+                    ? null
+                    : () async {
+                        await s.relaisLaden(repeatermapSucheUrl(loc.text));
+                        setState(wahl.clear);
+                      },
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Aus einer Datei: gespeicherte Suchseite oder JSON-Export von repeatermap.de, rptrs.json von '
+                'RadioID.net oder CHIRP-CSV.'),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
                 icon: const Icon(Icons.upload_file),
                 label: const Text('Datei importieren …'),
                 onPressed: () async {
@@ -670,8 +688,7 @@ class _RelaisPageState extends State<RelaisPage> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text('Oder direkt aus dem Netz. Für repeatermap.de vergibt der Betreiber Zugangs-Token auf Anfrage; '
-                'die Adresse mit deinem Token hier eintragen. RadioID.net: https://radioid.net/static/rptrs.json'),
+            const Text('Oder eine andere Adresse, z. B. RadioID.net: https://radioid.net/static/rptrs.json'),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: TextField(controller: url, decoration: const InputDecoration(labelText: 'Adresse (URL)'))),
@@ -699,7 +716,7 @@ class _RelaisPageState extends State<RelaisPage> {
               controller: loc,
               maxLength: 6,
               decoration: const InputDecoration(labelText: 'Eigener Locator (z. B. JO42NG)', counterText: ''),
-              onChanged: (v) => s.umkreis(v, km),
+              onChanged: (v) => setState(() => s.umkreis(v, km)),
             ),
             const SizedBox(height: 12),
             Row(children: [
@@ -740,13 +757,17 @@ class _RelaisPageState extends State<RelaisPage> {
                   () {
                     final r = list[i];
                     final home = locatorToLatLon(s.locator), p = r.position;
-                    final dist = home != null && p != null ? ' · ${distanceKm(home.lat, home.lon, p.lat, p.lon).round()} km' : '';
+                    final dist = home != null && p != null
+                        ? ' · ${distanceKm(home.lat, home.lon, p.lat, p.lon).round()} km'
+                        : r.entfernungKm != null
+                            ? ' · ${r.entfernungKm!.round()} km'
+                            : '';
                     return CheckboxListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       value: wahl.contains(i),
                       onChanged: (v) => setState(() => v == true ? wahl.add(i) : wahl.remove(i)),
-                      title: Text('${r.call}  ${r.qth}'),
+                      title: Text('${r.call}  ${r.qth}${r.locator.isEmpty ? '' : '  (${r.locator})'}'),
                       subtitle: Text('${r.mode == Modulation.dmr ? 'DMR CC${r.farbcode}' : 'FM${r.ctcss.isEmpty ? '' : ' ${r.ctcss} Hz'}'} · '
                           'RX ${formatMHz(r.rxHz)} · Ablage ${(r.ablageHz / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MHz$dist'),
                     );
