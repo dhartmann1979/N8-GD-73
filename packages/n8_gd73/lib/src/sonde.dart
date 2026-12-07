@@ -146,7 +146,8 @@ class SondeTakt {
       if (w.length >= 12)
         'USB: DCTL beim Start ${h(w[9])}${w[9] & 0xC != 0 ? ' (globales NAK gesetzt!)' : ''}, globales NAK ${w[10]}× gelöscht, '
             '${w[11]} SETUP-Pakete verarbeitet',
-      if (w.length >= 13) 'Morse-Bits (ab 0.7): ${morseText(w[12])}',
+      if (w.length >= 13) 'Selbstdiagnose (ab 0.7): ${morseText(w[12])}',
+      if (w.length >= 14) 'GGPIO (USB-Pad) beim Start: ${h(w[13])}${(w[13] >> 17) & 3 != 0 ? ' (Pad im Suspend!)' : ''}${w[13] & (1 << 16) != 0 ? ' (Pad abgeschaltet!)' : ''}',
     ].join('\n');
   }
 }
@@ -260,7 +261,7 @@ class Sonde {
   Future<SondeTakt> takt() async {
     final r = await _call(SondeCmd.clocks, const []);
     if (r.length < 36) throw SondeException('Antwort zu kurz');
-    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 13; i++) _get32(r, 4 * i)]);
+    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 14; i++) _get32(r, 4 * i)]);
   }
 
   Future<GpioSnapshot> gpio() async {

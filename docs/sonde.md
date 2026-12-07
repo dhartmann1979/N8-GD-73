@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.8“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.9“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -133,6 +133,14 @@ Schlitz 80 Millionen Schleifendurchläufe lang, am GD-73 etwa 18 s (0.7 mit 20 M
 kurz, weil der Rechner nach jeder Anmeldung bis zu 17 s in Wiederholungen hängt und weitere Anmeldungen übersieht).
 Vor dem ersten Bit ein Viertel Schlitz Pause, nach dem letzten ein halber, dann der normale USB-Start. Auswerten: Zeitstempel aller „new full-speed USB device“ nach dem „USB
 disconnect“ des Bootloaders; Bit n ist 1, wenn um Start + (n − 1) × Schlitzlänge eine Anmeldung kommt.
+
+**Ergebnis 0.7/0.8 (Morsen):** Nicht lesbar. Nach der ersten Anmeldung hängt der Rechner bis zu 90 s in
+Wiederholungen, übersieht alle weiteren Signale und gibt den Port dann auf („unable to enumerate USB device“). Aus
+0.7 bleibt nur die Schlitzlänge: etwa 4,5 s für 20 Mio. Schleifendurchläufe, die CPU läuft also mit grob 40–50 MHz.
+
+**Sonde 0.9** morst nicht mehr und holt zusätzlich das USB-Pad aus dem Suspend (GGPIO Bits 18:17 = 0). Ein Pad im
+Suspend zieht den Pull-up weiter an, der Empfänger schläft: Gerät sichtbar, keine Antwort, auch nicht auf
+SET_ADDRESS. Befehl 5 meldet GGPIO beim Start.
 
 **Zeitablauf beachten:** Im dmesg-Bild blieb der Bootloader nach dem Einschalten ohne PTT etwa 80 s am USB, bevor er
 sich abmeldete und die Sonde startete. Er wartet mit gestecktem USB offenbar eine Weile auf das Update-Programm.

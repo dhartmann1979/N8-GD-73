@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0008u // 0.8
-#define SONDE_TEXT "N8-GD-73 Sonde 0.8"
+#define SONDE_VERSION 0x0009u // 0.9
+#define SONDE_TEXT "N8-GD-73 Sonde 0.9"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -342,23 +342,12 @@ static void usb_reset(void) {
 	ep0_arm_out();
 }
 
-// ───────────────────────────── Morse-Diagnose über den Pull-up (ab 0.7) ─────────────────────────────
+// ───────────────────────────── Selbstdiagnose (ab 0.7) ─────────────────────────────
 //
-// Seit 0.4 meldet sich die Sonde am Rechner an, beantwortet aber nie die erste Anfrage (error -110). Was im Chip los
-// ist, sehen wir nicht. Die Anmeldung selbst sieht dmesg aber immer ("new full-speed USB device"), auch ohne Antwort.
-// Deshalb sendet 0.7 vor dem eigentlichen USB-Start 10 Bits, indem sie den D+-Pull-up an- und abschaltet:
-// Jedes Bit belegt einen Zeitschlitz. Bei 1 ist der Pull-up die erste Hälfte des Schlitzes an (dmesg: neues Gerät),
-// bei 0 bleibt er aus. Die ersten beiden Bits sind immer 1: Ihr Abstand in dmesg ist die Schlitzlänge, und daraus
-// folgt auch der CPU-Takt (ein Schlitz sind SLOT Schleifendurchläufe). Danach 2 leere Schlitze, dann der normale
-// Start wie 0.6.
-//
-// Der Pull-up wird zweifach geschaltet: über DCTL.SftDiscon (Kern) und über GGPIO Bits 29:28 (Pad: 2 = fest an,
-// 3 = fest aus), damit das Signal auch durchkommt, wenn der Kern ohne PHY-Takt steht.
-
-// 0.7 am Gerät: ein Schlitz von 20 Mio. Durchläufen dauerte etwa 4,5 s. Der Rechner hängt aber nach jeder Anmeldung
-// bis zu 17 s in seinen Wiederholungen (-110) und übersieht in der Zeit weitere Anmeldungen. Ab 0.8 deshalb 4-mal so
-// lange Schlitze (etwa 18 s) und nur ein kurzer Puls am Anfang (1/8 Schlitz, etwa 2 s)
-#define SLOT 80000000u // Schleifendurchläufe je Schlitz
+// 0.7 und 0.8 haben diese Bits zusätzlich über den Pull-up gemorst (ein Zeitschlitz je Bit, dmesg zeigt jede
+// Anmeldung). Am GD-73 ging das nicht: Der Rechner hängt nach der ersten Anmeldung bis zu 90 s in Wiederholungen
+// (-110, -62), übersieht dabei alle weiteren Signale und gibt den Port danach ganz auf ("unable to enumerate").
+// Ab 0.9 misst die Sonde nur noch; die Bits liefert Befehl 5, sobald USB läuft.
 
 enum {
 	DB_CORE_ID = 1u << 0,	   // GSNPSID liest 0x4F54270A: AHB-Takt zum Kern läuft
@@ -371,21 +360,7 @@ enum {
 	DB_GATE_USB = 1u << 7,	   // CLK_MGR 0x02C Bit 16 (48-MHz-PHY-Takt) beim Start an
 };
 static uint32_t diag_bits; // auch über Befehl 5 abrufbar
-
-static void pullup(int on) {
-	GGPIO = (GGPIO & ~(3u << 28)) | ((on ? 2u : 3u) << 28);
-	if (on)
-		DCTL &= ~(1u << 1);
-	else
-		DCTL |= 1u << 1;
-}
-
-static void send_bit(int one) {
-	pullup(one);
-	delay(SLOT / 8);
-	pullup(0);
-	delay(SLOT - SLOT / 8);
-}
+static uint32_t ggpio_boot; // GGPIO, wie der Bootloader es hinterließ (ab 0.9)
 
 static void usb_diag(void) {
 	uint32_t d = 0;
@@ -405,13 +380,6 @@ static void usb_diag(void) {
 	if (!(GRSTCTL & 1u)) d |= DB_RESET_OK;
 	diag_bits = d;
 
-	pullup(0);
-	delay(SLOT / 4);
-	send_bit(1);
-	send_bit(1);
-	for (int b = 0; b < 8; b++) send_bit((d >> b) & 1u);
-	delay(SLOT / 2);
-	GGPIO &= ~(3u << 28); // Pull-up wieder vom Kern steuern lassen
 }
 
 // careful: nach einer Ausnahme das USB-Pad (GGPIO) nicht anfassen, so wie Sonde 0.1
@@ -420,6 +388,9 @@ static void usb_init(int careful) {
 	if (!careful && !faults) {
 		dctl_boot = DCTL;
 		pcgcctl_boot = PCGCCTL;
+		ggpio_boot = GGPIO;
+		// Das Morsen (0.7/0.8) ist abgeschaltet: Der Rechner bleibt nach der ersten Anmeldung in seinen
+		// Wiederholungen hängen und gibt den Port danach ganz auf. usb_diag() misst nur noch, ohne zu morsen
 		usb_diag();
 	}
 	stage = ST_CLOCK;
@@ -427,7 +398,12 @@ static void usb_init(int careful) {
 	// Pad: Transceiver an (Bit 16 = 0), Full Speed (19), Empfänger an (30), Pull-ups vom Kern gesteuert (29:21 = 0).
 	// Ein Bootloader, der sich vor dem Sprung abmeldet, kann die Pull-ups hier fest abgeschaltet haben: dann sähe der
 	// Rechner nie ein Gerät (hardware-dm32.md 3.11, GGPIO)
-	if (!careful) GGPIO = (GGPIO & ~((1u << 16) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
+	// Ab 0.9 auch die Suspend-Steuerung des Pads (Bits 18:17) auf 0: Meldet sich der Bootloader vor dem Sprung ab
+	// und schickt dabei das Pad in den Suspend, zieht der Pull-up weiter an (das Gerät erscheint), der Empfänger
+	// aber schläft: Der Kern sieht keine Anfrage, nicht einmal SET_ADDRESS (-62). Genau das Bild am GD-73
+	if (!careful) {
+		GGPIO = (GGPIO & ~((1u << 16) | (3u << 17) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
+	}
 	// Ab 0.4: PHY- und AHB-Takt im Kern freigeben. Ein Bootloader, der sich vor dem Sprung abmeldet, kann den Kern
 	// schlafen gelegt haben (StopPclk). Der Kern-Reset löscht PCGCCTL nicht. Dann zieht der Kern zwar den Pull-up an,
 	// der Rechner sieht ein Gerät, aber ohne PHY-Takt kommt keine Antwort: "device descriptor read/64, error -110"
@@ -541,7 +517,8 @@ static void handle_cmd(void) {
 		put32(r + 44, nak_clears);
 		put32(r + 48, setups);
 		put32(r + 52, diag_bits); // ab 0.7
-		n = 56;
+		put32(r + 56, ggpio_boot); // ab 0.9
+		n = 60;
 		break;
 	default:
 		r[2] = S_BAD;

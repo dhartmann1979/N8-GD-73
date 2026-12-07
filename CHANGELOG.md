@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
-## 0.5.2 – 07.12.2026 – Sonde 0.8: Start aus dem Bootloader, Morse-Diagnose über den Pull-up, Startbefehl 0x33
+## 0.5.2 – 07.12.2026 – Sonde 0.9: Start aus dem Bootloader, USB-Pad aus dem Suspend, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
 keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
@@ -15,7 +15,15 @@ Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor re
 auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
 sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
 
-**Sonde 0.8 (`n8-gd73-sonde.bin`, 3.624 Byte):** Erster Morse-Lauf mit 0.7: Ein Schlitz dauerte etwa 4,5 s (CPU
+**Sonde 0.9 (`n8-gd73-sonde.bin`, 3.496 Byte):** Das Morsen mit 0.8 ging am Gerät nicht: Der Rechner hing nach der
+ersten Anmeldung 90 s in Wiederholungen (`-110`, nach dem Port-Power-Cycle `-62`), übersah alle weiteren Signale und
+gab den Port dann ganz auf („unable to enumerate USB device“). 0.9 morst deshalb nicht mehr (die Messbits liefert
+Befehl 5, sobald USB läuft) und setzt zusätzlich die **Suspend-Steuerung des USB-Pads** (GGPIO Bits 18:17) auf 0.
+Schickt der Bootloader beim Abmelden das Pad in den Suspend, zieht der Pull-up weiter an (das Gerät erscheint), der
+Empfänger aber schläft: Der Kern sieht keine Anfrage, nicht einmal SET_ADDRESS. Genau das Bild am GD-73. Befehl 5
+meldet GGPIO, wie der Bootloader es hinterließ.
+
+**Sonde 0.8 (Zwischenstand, nur im Branch):** Erster Morse-Lauf mit 0.7: Ein Schlitz dauerte etwa 4,5 s (CPU
 also grob 40–50 MHz, nicht 168 MHz). Der Rechner hing aber nach der ersten Anmeldung 17 s in Wiederholungen
 (`-110`, `-32`) und übersah dabei die folgenden Bits. 0.8 nimmt deshalb 4-mal so lange Schlitze (etwa 18 s) mit nur
 einem kurzen Puls am Anfang (etwa 2 s). Der ganze Morse-Lauf dauert so rund 3,5 Minuten.
