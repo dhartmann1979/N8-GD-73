@@ -28,13 +28,27 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.1“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.2“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
 
 Linux: Die udev-Regel aus [linux-udev.md](linux-udev.md) erlaubt den Zugriff ohne root; sie enthält auch `1209:0001`.
 Windows bindet WinUSB von selbst (MS-OS-Beschreibung in der Sonde), ein Treiber ist nicht nötig.
+
+## Fehlersuche: die Sonde meldet sich nicht
+
+Nach dem Einschalten ohne PTT zeigt `lsusb`, wer am USB hängt. Die App und `n8gd73 sonde` sagen das unter Linux
+selbst.
+
+| `lsusb` zeigt | Bedeutung |
+|---|---|
+| `1209:0001` | Die Sonde läuft. Fehlt nur der Zugriff: `sudo packaging/linux/install-udev.sh`, Kabel neu stecken |
+| `1206:0227` | Der Bootloader ist im Update-Modus geblieben, die Sonde lief nicht (oder PTT war gedrückt) |
+| nichts | Der Bootloader hat die Sonde gestartet, aber USB kommt nicht hoch. `dmesg` zeigt, ob der Rechner etwas sieht |
+
+Seit 0.2 schaltet die Sonde das USB-Pad ausdrücklich ein und überlässt die Pull-ups dem USB-Kern (GGPIO). Ein
+Bootloader, der sich vor dem Sprung in die Anwendung abmeldet, kann sie fest abgeschaltet haben.
 
 ## Kommandozeile
 
@@ -57,7 +71,7 @@ USB Full Speed, herstellerspezifische Schnittstelle, Bulk OUT `0x02` und Bulk IN
 
 | cmd | Name | Argumente | Antwort |
 |---|---|---|---|
-| 1 | INFO | – | Version (u16), 0, GSNPSID, DSTS, CLK_MGR 0x02C, Text |
+| 1 | INFO | – | Version (u16), 0, GSNPSID, DSTS, CLK_MGR 0x02C, ab 0.2 GGPIO, Text |
 | 2 | READ32 | Adresse (u32), Anzahl (1–14) | Worte |
 | 3 | WRITE32 | Adresse, Wert, Maske | alter Wert, neuer Wert |
 | 4 | READ8 | Adresse, Anzahl (1–60) | Bytes |

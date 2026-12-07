@@ -14,13 +14,15 @@ class SimSonde implements SondeLink {
   int get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
   List<int> u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   bool stale = false; // schickt vor jeder Antwort eine alte
+  int version = 2;
 
   @override
   Future<void> send(Uint8List d) async {
     final r = <int>[d[0], d[1], 0, 0];
     switch (d[0]) {
       case SondeCmd.info:
-        r.addAll([1, 0, 0, 0, ...u32(0x4F54270A), ...u32(0), ...u32(0x30000), ...'N8-GD-73 Sonde 0.1'.codeUnits, 0]);
+        r.addAll([version, 0, 0, 0, ...u32(0x4F54270A), ...u32(0), ...u32(0x30000), if (version >= 2) ...u32(0x40080000),
+          ...'N8-GD-73 Sonde 0.$version'.codeUnits, 0]);
       case SondeCmd.read32:
         final a = get32(d, 4), n = d[8];
         if (n < 1 || n > 14) {
@@ -59,9 +61,13 @@ void main() {
     final sim = SimSonde();
     final s = Sonde(sim);
     final i = await s.info();
-    expect(i.text, 'N8-GD-73 Sonde 0.1');
-    expect(i.versionText, '0.1');
+    expect(i.text, 'N8-GD-73 Sonde 0.2');
+    expect(i.versionText, '0.2');
     expect(i.usbId, 0x4F54270A);
+    expect(i.pad, 0x40080000);
+    final alt = await Sonde(SimSonde()..version = 1).info();
+    expect(alt.text, 'N8-GD-73 Sonde 0.1');
+    expect(alt.pad, 0);
     for (var k = 0; k < 20; k++) {
       sim.mem[0x14100000 + 4 * k] = k * 3;
     }

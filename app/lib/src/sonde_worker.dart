@@ -41,7 +41,8 @@ Future<void> _main(SendPort out) async {
   final inbox = ReceivePort();
   final link = UsbSondeLink.find();
   if (link == null) {
-    out.send(SError('Keine Sonde gefunden (USB 1209:0001). Sonde schreiben, dann das Funkgerät aus- und einschalten.',
+    final d = sondeDiagnose();
+    out.send(SError('Keine Sonde gefunden (USB 1209:0001). ${d.isEmpty ? 'Sonde schreiben, dann das Funkgerät aus- und ohne PTT einschalten.' : d}',
         fatal: true));
     out.send(SClosed());
     inbox.close();

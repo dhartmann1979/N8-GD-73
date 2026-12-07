@@ -17,8 +17,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0001u // 0.1
-#define SONDE_TEXT "N8-GD-73 Sonde 0.1"
+#define SONDE_VERSION 0x0002u // 0.2
+#define SONDE_TEXT "N8-GD-73 Sonde 0.2"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -52,6 +52,7 @@ static void delay(volatile uint32_t n) {
 #define GRXSTSP REG(USB + 0x020)
 #define GRXFSIZ REG(USB + 0x024)
 #define GNPTXFSIZ REG(USB + 0x028)
+#define GGPIO REG(USB + 0x038) // herstellerspezifisch: Pad-Steuerung und Pull-ups
 #define GSNPSID REG(USB + 0x040)
 #define DIEPTXF1 REG(USB + 0x104)
 #define DCFG REG(USB + 0x800)
@@ -275,6 +276,10 @@ static void usb_reset(void) {
 static void usb_init(void) {
 	REG(CLK_MGR_GATES) |= (1u << 16) | (1u << 17);
 	DCTL |= 1u << 1; // trennen, damit der Rechner neu aufzählt
+	// Pad: Transceiver an (Bit 16 = 0), Full Speed (19), Empfänger an (30), Pull-ups vom Kern gesteuert (29:21 = 0).
+	// Ein Bootloader, der sich vor dem Sprung abmeldet, kann die Pull-ups hier fest abgeschaltet haben: dann sähe der
+	// Rechner nie ein Gerät (hardware-dm32.md 3.11, GGPIO)
+	GGPIO = (GGPIO & ~((1u << 16) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
 	delay(2000000);
 	wait_ahb_idle();
 	GRSTCTL = 1u; // Kern-Reset
@@ -320,7 +325,8 @@ static void handle_cmd(void) {
 		put32(r + 8, GSNPSID);
 		put32(r + 12, DSTS);
 		put32(r + 16, REG(CLK_MGR_GATES));
-		n = 20;
+		put32(r + 20, GGPIO);
+		n = 24;
 		for (const char *s = SONDE_TEXT; *s && n < 63; s++) r[n++] = (uint8_t)*s;
 		r[n++] = 0;
 		break;

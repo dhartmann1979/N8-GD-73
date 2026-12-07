@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.1 – 07.12.2026 – Sonde 0.2: USB-Pad einschalten, Fehlersuche
+
+Erster Test der Sonde am GD-73: Sie hat sich nicht gemeldet.
+
+**Geändert:**
+- **Sonde 0.2:** Sie schaltet das USB-Pad jetzt ausdrücklich ein und überlässt die Pull-ups dem USB-Kern (Register
+  GGPIO). Ein Bootloader, der sich vor dem Sprung in die Anwendung vom USB abmeldet, kann die Pull-ups fest
+  abgeschaltet haben; dann sieht der Rechner nie ein Gerät. Die Info-Antwort enthält GGPIO zur Kontrolle.
+- **Fehlersuche unter Linux:** Findet die App oder `n8gd73 sonde` keine Sonde, sagen sie, was am USB hängt: die Sonde
+  ohne Zugriff (udev-Regel fehlt), der Bootloader (Update-Modus, die Sonde lief nicht) oder gar nichts. libusb meldet
+  „nicht da“ und „kein Zugriff“ sonst gleich.
+- [docs/sonde.md](docs/sonde.md): Abschnitt Fehlersuche.
+
 ## 0.5.0 – 07.12.2026 – Erste eigene Firmware: die N8-GD-73-Sonde
 
 Die eigene Firmware entsteht im Repository N8-GD-73. Der erste Schritt ist ein Messwerkzeug, die **Sonde**. Sie läuft

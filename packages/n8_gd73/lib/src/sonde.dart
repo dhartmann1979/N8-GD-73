@@ -5,6 +5,7 @@
 // schreiben. Damit finden wir am Gerät, an welchen Pins Tasten, LEDs, Display und RF-Chip hängen.
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'libusb.dart';
@@ -51,9 +52,9 @@ class UsbSondeLink implements SondeLink {
 }
 
 class SondeInfo {
-  final int version, usbId, devStatus, clockGates;
+  final int version, usbId, devStatus, clockGates, pad;
   final String text;
-  SondeInfo(this.version, this.usbId, this.devStatus, this.clockGates, this.text);
+  SondeInfo(this.version, this.usbId, this.devStatus, this.clockGates, this.pad, this.text);
   String get versionText => '${version >> 8}.${version & 0xFF}';
 }
 
@@ -117,9 +118,12 @@ class Sonde {
   Future<SondeInfo> info() async {
     final r = await _call(SondeCmd.info, const []);
     if (r.length < 16) throw SondeException('Antwort zu kurz');
-    final t = r.sublist(16);
+    final version = r[0] | r[1] << 8;
+    // Ab Version 0.2 steht GGPIO (USB-Pad) vor dem Text
+    final textAt = version >= 2 ? 20 : 16;
+    final t = r.sublist(textAt);
     final z = t.indexOf(0);
-    return SondeInfo(r[0] | r[1] << 8, _get32(r, 4), _get32(r, 8), _get32(r, 12),
+    return SondeInfo(version, _get32(r, 4), _get32(r, 8), _get32(r, 12), version >= 2 ? _get32(r, 16) : 0,
         ascii.decode(z < 0 ? t : t.sublist(0, z), allowInvalid: true));
   }
 
@@ -163,6 +167,40 @@ class Sonde {
     }
     return GpioSnapshot(m);
   }
+}
+
+/// Ist unter Linux ein USB-Gerät mit [vid]/[pid] angesteckt? Unterscheidet „nicht da“ von „da, aber kein Zugriff“
+/// (libusb meldet beides gleich). Auf anderen Systemen null.
+bool? usbPresent(int vid, int pid) {
+  if (!Platform.isLinux) return null;
+  final d = Directory('/sys/bus/usb/devices');
+  if (!d.existsSync()) return null;
+  String h(int v) => v.toRadixString(16).padLeft(4, '0');
+  for (final e in d.listSync()) {
+    try {
+      final v = File('${e.path}/idVendor').readAsStringSync().trim();
+      final p = File('${e.path}/idProduct').readAsStringSync().trim();
+      if (v == h(vid) && p == h(pid)) return true;
+    } on FileSystemException {
+      continue;
+    }
+  }
+  return false;
+}
+
+/// Was beim Einschalten ohne PTT am USB hängt, als Hinweis für die Fehlersuche (nur Linux).
+String sondeDiagnose() {
+  final sonde = usbPresent(sondeVid, sondePid);
+  if (sonde == null) return '';
+  if (sonde) {
+    return 'Die Sonde ist angesteckt (1209:0001), aber der Zugriff fehlt. Unter Linux die udev-Regel neu einrichten: '
+        'sudo packaging/linux/install-udev.sh, dann das USB-Kabel neu stecken.';
+  }
+  if (usbPresent(0x1206, 0x0227) == true) {
+    return 'Am USB hängt der Bootloader (1206:0227), nicht die Sonde. Entweder ist das Funkgerät mit PTT eingeschaltet '
+        'oder der Bootloader hat die Sonde nicht gestartet.';
+  }
+  return 'Am USB ist weder die Sonde noch der Bootloader zu sehen. dmesg zeigt, ob sich überhaupt etwas meldet.';
 }
 
 /// Adresse oder Zahl aus Text: 0x… hexadezimal, sonst dezimal.

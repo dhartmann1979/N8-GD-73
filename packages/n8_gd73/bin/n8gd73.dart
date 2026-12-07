@@ -143,6 +143,8 @@ Future<void> _sonde(String? lib, ArgResults c) async {
   if (link == null) {
     stderr.writeln('Keine Sonde gefunden (USB ${sondeVid.toRadixString(16)}:${sondePid.toRadixString(16).padLeft(4, '0')}). '
         'Die Sonde mit „n8gd73 write n8-gd73-sonde.bin“ schreiben, dann das Funkgerät aus- und einschalten.');
+    final d = sondeDiagnose();
+    if (d.isNotEmpty) stderr.writeln(d);
     exit(2);
   }
   final s = Sonde(link);
@@ -151,7 +153,8 @@ Future<void> _sonde(String? lib, ArgResults c) async {
       case 'info':
         final i = await s.info();
         stdout.writeln('${i.text} (Version ${i.versionText})');
-        stdout.writeln('USB-Kern ${_hex(i.usbId)}, DSTS ${_hex(i.devStatus)}, Taktfreigaben ${_hex(i.clockGates)}');
+        stdout.writeln('USB-Kern ${_hex(i.usbId)}, DSTS ${_hex(i.devStatus)}, Taktfreigaben ${_hex(i.clockGates)}, '
+            'USB-Pad ${_hex(i.pad)}');
       case 'lesen':
         final a = parseZahl(args[1]);
         final n = args.length > 2 ? parseZahl(args[2]) : 1;
