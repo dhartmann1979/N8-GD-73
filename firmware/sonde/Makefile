@@ -17,7 +17,7 @@ LDFLAGS := -nostdlib -nostartfiles -T sonde.ld -Wl,--gc-sections -Wl,-Map=$(B)/n
 
 all: $(B)/n8-gd73-sonde.bin
 
-$(B)/n8-gd73-sonde.elf: entry.S sonde.c sonde.ld Makefile | $(B)
+$(B)/n8-gd73-sonde.elf: entry.S sonde.c font5x7.h sonde.ld Makefile | $(B)
 	$(CC) $(CFLAGS) $(LDFLAGS) entry.S sonde.c -lgcc -o $@
 	$(SIZE) $@
 

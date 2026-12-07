@@ -4,8 +4,8 @@
 // N8-GD-73-Sonde: die erste eigene Firmware für das GD-73. Sie meldet sich per USB und lässt den Rechner Speicher und
 // Register lesen und schreiben. Damit messen wir am Gerät, an welchen Pins Tasten, LEDs, Display und RF-Chip hängen.
 //
-// Was sie bewusst NICHT tut: Sie ändert keinen Pin und schaltet keinen Sender. Alle GPIO bleiben so, wie der
-// Bootloader sie hinterlassen hat (Haltespannung an, Sender aus). Schreiben tut nur der Rechner, auf Befehl. Den Takt
+// Was sie bewusst NICHT tut: Sie schaltet keinen Sender. Pins ändert sie nur für das Display (ab 0.13: A0 an C6,
+// Reset an C2, Licht an B17); alle anderen GPIO bleiben so, wie der Bootloader sie hinterlassen hat. Schreiben tut nur der Rechner, auf Befehl. Den Takt
 // stellt sie ab 0.12 so ein wie die Originalfirmware (24-MHz-Quarz, CPU 168 MHz, USB 48 MHz, alle Taktfreigaben an).
 //
 // USB: Der HR_C7000 hat einen Synopsys-DWC2-Kern (nur Gerät, Full Speed) bei 0x13000000, mit fest vergebenen
@@ -22,8 +22,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x000Cu // 0.12
-#define SONDE_TEXT "N8-GD-73 Sonde 0.12"
+#define SONDE_VERSION 0x000Du // 0.13
+#define SONDE_TEXT "N8-GD-73 Sonde 0.13"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -60,6 +60,7 @@ enum {
 	ST_CONNECT = 5,	  // am Bus angemeldet
 	ST_ENUM = 6,	  // vom Rechner aufgezählt (Reset und Geschwindigkeit erkannt)
 	ST_CONFIG = 7,	  // konfiguriert, Endpunkte bereit
+	ST_LCD = 8,	  // Display wird eingerichtet (ab 0.13)
 };
 
 static volatile uint32_t stage;
@@ -68,6 +69,8 @@ static uint32_t pcgcctl_boot; // PCGCCTL, wie der Bootloader es hinterließ
 static uint32_t nak_clears;   // so oft ein globales NAK gelöscht (ab 0.6)
 static uint32_t setups;       // so viele SETUP-Pakete verarbeitet (ab 0.6)
 static uint32_t dctl_boot;    // DCTL, wie der Bootloader es hinterließ (ab 0.6)
+static uint32_t usb_resets, enum_dones, rx_events; // Zähler für die Anzeige (ab 0.13)
+static int lcd_ok;			     // Display eingerichtet und ohne Ausnahme (ab 0.13)
 
 int main(void);
 void sonde_fault(uint32_t vec, uint32_t pc);
@@ -159,6 +162,120 @@ void sonde_fault(uint32_t vec, uint32_t pc) {
 	main();
 	for (;;) {
 	}
+}
+
+// ───────────────────────────── Display (ab 0.13) ─────────────────────────────
+//
+// Bis 0.12 kam der Rechner nie über "Gerät da, keine Antwort" hinaus, und ohne USB sahen wir nicht, was die Sonde tut.
+// Ab 0.13 zeigt sie ihren Zustand auf dem Display. Die Ansteuerung kennen wir aus der Analyse der Originalfirmware
+// (docs/originalfirmware-analyse.md, Schritt 5), der Code ist eigener:
+//  - 128 x 64 Punkte monochrom, Befehlssatz wie ST7565 (öffentliches Datenblatt).
+//  - SPI-Controller (DesignWare SSI) bei 0x140E0000, 8 Bit, Modus 0, Teiler 4, Chip-Select über SER Bit 0.
+//  - A0 (Befehl/Daten) an GPIO C6, Reset an GPIO C2. Pin-Funktion für die SSI-Leitungen in CLK_MGR 0x038/0x03C.
+//  - GPIO B17 (vermutlich Hintergrundlicht) wird eingeschaltet.
+// Die Schrift (5 x 7) ist selbst gezeichnet: font5x7.py erzeugt font5x7.h.
+
+#include "font5x7.h"
+
+#define GPIO_B 0x14100000u
+#define GPIO_C 0x14110000u
+#define SSI2 0x140E0000u
+#define SSI_CTRLR0 REG(SSI2 + 0x00)
+#define SSI_SSIENR REG(SSI2 + 0x08)
+#define SSI_SER REG(SSI2 + 0x10)
+#define SSI_BAUDR REG(SSI2 + 0x14)
+#define SSI_TXFTLR REG(SSI2 + 0x18)
+#define SSI_RXFTLR REG(SSI2 + 0x1C)
+#define SSI_IMR REG(SSI2 + 0x2C)
+#define SSI_SR REG(SSI2 + 0x28) // Bit 0 beschäftigt, 1 Sendepuffer nicht voll, 2 Sendepuffer leer
+#define SSI_DR REG(SSI2 + 0x60)
+#define LCD_A0 6u  // GPIO C6
+#define LCD_RST 2u // GPIO C2
+#define LCD_LIGHT 17u // GPIO B17
+
+static void pin_out(uint32_t bank, uint32_t bit, int level) {
+	if (level)
+		REG(bank) |= 1u << bit;
+	else
+		REG(bank) &= ~(1u << bit);
+	REG(bank + 4) |= 1u << bit;
+}
+
+static void ssi_send(uint8_t b) {
+	uint32_t i;
+	for (i = 0; i < 100000 && !(SSI_SR & 2u); i++) {
+	}
+	SSI_DR = b;
+	for (i = 0; i < 100000 && !(SSI_SR & 4u); i++) {
+	}
+	for (i = 0; i < 100000 && (SSI_SR & 1u); i++) {
+	}
+	(void)SSI_DR;
+}
+
+static void lcd_write(int data, const uint8_t *p, uint32_t n) {
+	pin_out(GPIO_C, LCD_A0, data);
+	SSI_SER = 1u;
+	while (n--) ssi_send(*p++);
+	SSI_SER = 0;
+}
+
+static void lcd_cmd(uint8_t c) { lcd_write(0, &c, 1); }
+
+static void lcd_init(void) {
+	REG(SYS + 0x038) &= ~0x1F8u;
+	REG(SYS + 0x03C) = (REG(SYS + 0x03C) & ~((3u << 3) | (3u << 5) | (3u << 11))) | (1u << 3) | (1u << 5) | (1u << 11);
+	SSI_SSIENR = 0;
+	SSI_CTRLR0 = 7u; // 8 Bit, Modus 0
+	SSI_BAUDR = 4u;
+	SSI_TXFTLR = 0;
+	SSI_RXFTLR = 0;
+	SSI_IMR = 0;
+	SSI_SER = 0;
+	SSI_SSIENR = 1u;
+	pin_out(GPIO_C, LCD_A0, 0);
+	pin_out(GPIO_C, LCD_RST, 0);
+	delay(1000000);
+	pin_out(GPIO_C, LCD_RST, 1);
+	delay(2000000);
+	static const uint8_t init[] = {0xE3, 0xA2, 0xA0, 0xC8, 0x2C, 0x2E, 0x2F, 0x25, 0x81, 0x1C, 0xAF, 0x40};
+	for (uint32_t i = 0; i < sizeof init; i++) {
+		lcd_cmd(init[i]);
+		if (init[i] == 0x2C || init[i] == 0x2E) delay(200000); // Spannung hochlaufen lassen
+	}
+	pin_out(GPIO_B, LCD_LIGHT, 1);
+}
+
+static uint8_t lcd_line[128];
+
+static void line_clear(void) {
+	for (uint32_t i = 0; i < sizeof lcd_line; i++) lcd_line[i] = 0;
+}
+
+static uint32_t put_char(uint32_t x, char c) {
+	if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+	uint32_t k = 0;
+	while (font_chars[k] && font_chars[k] != c) k++;
+	if (!font_chars[k]) k = 16; // '?'
+	for (uint32_t i = 0; i < 5 && x + i < 128; i++) lcd_line[x + i] = font_cols[k][i];
+	return x + 6;
+}
+
+static uint32_t put_str(uint32_t x, const char *s) {
+	while (*s) x = put_char(x, *s++);
+	return x;
+}
+
+static uint32_t put_hex(uint32_t x, uint32_t v, int digits) {
+	for (int i = digits - 1; i >= 0; i--) x = put_char(x, "0123456789ABCDEF"[(v >> (4 * i)) & 0xF]);
+	return x;
+}
+
+static void line_show(uint32_t page) {
+	lcd_cmd((uint8_t)(0xB0 | page));
+	lcd_cmd(0x10);
+	lcd_cmd(0x00);
+	lcd_write(1, lcd_line, sizeof lcd_line);
 }
 
 // ───────────────────────────── USB (DWC2) ─────────────────────────────
@@ -471,8 +588,11 @@ static void usb_init(int careful) {
 	DIEPTXF1 = (32u << 16) | 67u;
 	REG(USB + 0x108) = (23u << 16) | 99u;
 	flush_fifos();
-	GINTMSK = 0;
 	GINTSTS = 0xFFFFFFFFu;
+	// ab 0.13 wie die Originalfirmware: Interrupt-Maske (RX-FIFO, Reset, Enumeration, IN, OUT) und globale Freigabe.
+	// Die CPU nimmt keine Interrupts an (PSR.IE = 0), die Sonde fragt weiter ab.
+	GINTMSK = (1u << 4) | (1u << 12) | (1u << 13) | (1u << 18) | (1u << 19);
+	GAHBCFG |= 1u;
 	DCFG = (DCFG & ~((0x7Fu << 4) | (3u << 11) | 3u)) | 3u | (1u << 11);
 	if (DCTL & (1u << 1)) DCTL &= ~(1u << 1);
 	stage = ST_CONNECT;
@@ -575,11 +695,13 @@ static void usb_poll(void) {
 	uint32_t st = GINTSTS;
 	if (st & GINT_USBRST) {
 		GINTSTS = GINT_USBRST;
+		usb_resets++;
 		PCGCCTL = 0;
 		usb_reset();
 	}
 	if (st & GINT_ENUMDNE) {
 		GINTSTS = GINT_ENUMDNE;
+		enum_dones++;
 		if (stage < ST_ENUM) stage = ST_ENUM;
 		DIEPCTL(0) &= ~3u; // EP0: 64 Byte
 		ep0_arm_out();
@@ -595,6 +717,7 @@ static void usb_poll(void) {
 	}
 	while (GINTSTS & GINT_RXFLVL) {
 		uint32_t rx = GRXSTSP;
+		rx_events++;
 		uint32_t ep = rx & 0xF, cnt = (rx >> 4) & 0x7FF, sts = (rx >> 17) & 0xF;
 		switch (sts) {
 		case 6: // SETUP-Daten
@@ -635,6 +758,60 @@ static void usb_poll(void) {
 	DIEPINT(EP_IN) = 0xFF;
 }
 
+// Statusseite (ab 0.13): 8 Zeilen zu 21 Zeichen
+static void lcd_status(uint32_t ticks) {
+	if (!lcd_ok) return;
+	line_clear();
+	put_str(0, "N8 SONDE 0.13");
+	line_show(0);
+	line_clear();
+	uint32_t x = put_str(0, "SCHRITT ");
+	x = put_hex(x, stage, 1);
+	x = put_str(x, "  AUSN ");
+	put_hex(x, faults, 2);
+	line_show(1);
+	line_clear();
+	x = put_str(0, "V ");
+	x = put_hex(x, fault_vec, 2);
+	x = put_str(x, " PC ");
+	put_hex(x, fault_pc, 8);
+	line_show(2);
+	line_clear();
+	x = put_str(0, "TAKT ");
+	x = put_hex(x, clock_action, 3);
+	x = put_str(x, " C ");
+	put_hex(x, CLK_CTRL, 8);
+	line_show(3);
+	line_clear();
+	x = put_str(0, "GI ");
+	x = put_hex(x, GINTSTS, 8);
+	x = put_str(x, " RS ");
+	put_hex(x, usb_resets, 2);
+	line_show(4);
+	line_clear();
+	x = put_str(0, "DS ");
+	x = put_hex(x, DSTS, 8);
+	x = put_str(x, " EN ");
+	put_hex(x, enum_dones, 2);
+	line_show(5);
+	line_clear();
+	x = put_str(0, "RX ");
+	x = put_hex(x, rx_events, 4);
+	x = put_str(x, " SU ");
+	x = put_hex(x, setups, 3);
+	x = put_str(x, " G");
+	put_hex(x, good_setups, 2);
+	line_show(6);
+	line_clear();
+	x = put_str(0, "DC ");
+	x = put_hex(x, DCTL, 4);
+	x = put_str(x, " GG ");
+	x = put_hex(x, GGPIO >> 16, 4);
+	x = put_str(x, " ");
+	put_hex(x, ticks, 2);
+	line_show(7);
+}
+
 int main(void) {
 	stage = ST_ENTRY;
 	cmd_ready = 0;
@@ -642,8 +819,17 @@ int main(void) {
 		clock_record();
 		clock_setup();
 	}
+	// Display: nur, wenn es nicht selbst eine Ausnahme ausgelöst hat
+	if (fault_stage != ST_LCD || !faults) {
+		lcd_ok = 0;
+		stage = ST_LCD;
+		lcd_init();
+		lcd_ok = 1;
+		lcd_status(0);
+	}
 	usb_init(faults != 0);
-	uint32_t tick = 0;
+	lcd_status(0);
+	uint32_t tick = 0, shown = 0;
 	for (;;) {
 		usb_poll();
 		if (cmd_ready) {
@@ -653,6 +839,7 @@ int main(void) {
 		if (++tick >= 20000) {
 			tick = 0;
 			wdt_feed();
+			if ((++shown & 0x1F) == 0) lcd_status(shown >> 5);
 		}
 	}
 }

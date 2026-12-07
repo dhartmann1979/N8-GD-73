@@ -173,10 +173,10 @@ void main() {
         contains('Sonde hat sich gemeldet'));
   });
 
-  test('Sonden-Abbild 0.12: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
+  test('Sonden-Abbild 0.13: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
     final b = File('../../app/assets/firmware/n8-gd73-sonde.bin').readAsBytesSync();
     expect(b.sublist(0, 6), [0x2C, 0x11, 0x01, 0xC0, 0x20, 0x64]);
     expect(b.sublist(0xB0, 0xB4), [0x00, 0x01, 0x00, 0x80]);
-    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.12'));
+    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.13'));
   });
 }

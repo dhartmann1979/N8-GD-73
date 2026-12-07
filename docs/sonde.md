@@ -15,7 +15,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 
 | Punkt | Verhalten |
 |---|---|
-| Pins | Die Sonde ändert keinen Pin. Alle GPIO bleiben, wie der Bootloader sie hinterlässt. Schreiben tut nur der Rechner, auf Befehl |
+| Pins | Ab 0.13 stellt die Sonde nur die Display-Pins ein (A0 = C6, Reset = C2, Licht = B17). Alle anderen GPIO bleiben, wie der Bootloader sie hinterlässt. Schreiben tut sonst nur der Rechner, auf Befehl |
 | Sender | Die Sonde schaltet keinen Sender. Pins, die Sender oder Endstufe schalten könnten, erst anfassen, wenn eine Dummy-Last dranhängt |
 | Takt | ab 0.12 wie die Originalfirmware: 24-MHz-Quarz, CPU 168 MHz, USB 48 MHz, alle Taktfreigaben an ([Analyse](originalfirmware-analyse.md)) |
 | Watchdog | Die Sonde füttert ihn ab dem ersten Befehl nach der Startsignatur, falls der Bootloader ihn scharf gelassen hat |
@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.12“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.13“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -38,6 +38,26 @@ Linux: Die udev-Regel aus [linux-udev.md](linux-udev.md) erlaubt den Zugriff ohn
 Windows bindet WinUSB von selbst (MS-OS-Beschreibung in der Sonde), ein Treiber ist nicht nötig.
 
 ## Fehlersuche: die Sonde meldet sich nicht
+
+### Sonde 0.13: Zustand auf dem Display (08.12.2026)
+
+Auch mit 0.12 blieb das Bild am USB unverändert (`-110`). Statt weiter zu raten, zeigt die Sonde ab 0.13 ihren
+Zustand **auf dem Display** (Ansteuerung aus der Analyse der Originalfirmware, eigener Treiber und eigene Schrift).
+Die Seite wird etwa alle halbe Sekunde neu geschrieben:
+
+| Zeile | Inhalt |
+|---|---|
+| 1 | `N8 SONDE 0.13` |
+| 2 | `SCHRITT s  AUSN nn`: Startschritt (1 Einsprung, 2 Takt, 3 Pad, 4 Kern, 5 angemeldet, 6 aufgezählt, 7 konfiguriert, 8 Display) und Zahl der CPU-Ausnahmen |
+| 3 | `V vv PC pppppppp`: Nummer und Adresse der letzten Ausnahme |
+| 4 | `TAKT aaa C cccccccc`: Takt-Aktion (101 = wie Original eingestellt, 100 = lief schon so, +80 PLL rastete nicht ein, +40 Umschaltung nicht bestätigt) und CLK_MGR CTRL |
+| 5 | `GI gggggggg RS rr`: GINTSTS und Zahl der USB-Resets vom Rechner |
+| 6 | `DS dddddddd EN ee`: DSTS und Zahl der fertigen Enumerationen |
+| 7 | `RX xxxx SU sss Gnn`: Ereignisse im RX-FIFO, SETUP-Pakete, gültige Gerätebeschreibungs-Anfragen |
+| 8 | `DC dddd GG gggg tt`: DCTL (untere 16 Bit), GGPIO (obere 16 Bit), Lebenszeichen (zählt hoch) |
+
+**Test:** Sonde 0.13 schreiben (5.388 Byte), ohne PTT einschalten, USB gesteckt lassen, `sudo dmesg -w` mitlaufen
+lassen und nach etwa 30 s **ein Foto vom Display** machen. Bleibt das Display dunkel, auch das melden.
 
 ### Sonde 0.12: Start wie die Originalfirmware (08.12.2026)
 

@@ -2,6 +2,24 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.4 – 08.12.2026 – Sonde 0.13 zeigt ihren Zustand auf dem Display
+
+Auch Sonde 0.12 kam am USB nicht über `device descriptor read/64, error -110` hinaus. Ohne Einblick ins Gerät
+bleibt jede weitere Änderung geraten. Deshalb nutzt **Sonde 0.13 (`n8-gd73-sonde.bin`, 5.388 Byte)** das Display als
+Diagnosekanal:
+
+- Eigener Display-Treiber nach der Analyse der Originalfirmware: 128 × 64 monochrom, ST7565-Befehlssatz, SPI-Controller
+  0x140E0000, A0 an GPIO C6, Reset an GPIO C2, Hintergrundlicht (vermutlich) an GPIO B17.
+- Eigene, von Hand gezeichnete 5×7-Schrift (`firmware/sonde/font5x7.py` erzeugt `font5x7.h`).
+- Statusseite mit Startschritt, CPU-Ausnahmen, Takt, GINTSTS, DSTS, DCTL, GGPIO und Zählern für USB-Resets,
+  Enumerationen, RX-FIFO-Ereignisse und SETUP-Pakete, etwa alle halbe Sekunde neu. Bedeutung jeder Zeile in
+  [docs/sonde.md](docs/sonde.md).
+- USB wie 0.12, zusätzlich Interrupt-Maske und globale Freigabe wie in der Originalfirmware (die CPU fragt weiter ab).
+
+Die Sonde stellt damit erstmals Pins ein, aber nur die drei Display-Pins. Sender und alle übrigen Pins bleiben
+unberührt.
+
+
 ## 0.5.3 – 08.12.2026 – Sonde 0.12 startet wie die Originalfirmware; Analyse der Originalfirmware
 
 Ab heute dürfen wir in die Originalfirmware hineinsehen (Entscheidung Daniel): **nur nachsehen, alles neu bauen**,
