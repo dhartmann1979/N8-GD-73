@@ -7,7 +7,7 @@ sich per USB, und der Rechner liest damit Register und Pins des laufenden Funkge
 welche Taste, LED und welcher Baustein an welchem Pin hängt. Das ist die Grundlage für die eigentliche N8-Firmware.
 
 Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in der App und in jedem Release
-(`n8-gd73-sonde.bin`, etwa 3,3 KB).
+(`n8-gd73-sonde.bin`, etwa 3,6 KB).
 
 ![Seite Sonde in der App](screenshots/sonde.png)
 
@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.6“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.7“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -105,6 +105,33 @@ OUT-NAK** (DCTL Bits 8 und 10) beim Verbinden und immer, wenn der Kern es meldet
 Bootloader vor dem Sprung „global IN NAK“ gesetzt, beantwortet der Kern jedes IN mit NAK: SETUP angenommen, Daten
 nie, also `-110`. Befehl 5 meldet zusätzlich DCTL beim Start, die Zahl der gelöschten NAKs und der verarbeiteten
 SETUP-Pakete.
+
+**Ergebnis 0.6:** dasselbe Bild, nach dem Port-Power-Cycle zusätzlich `device not accepting address, error -62`
+und `Timeout while waiting for setup device command`. Der Kern antwortet auf gar nichts, auch nicht auf
+SET_ADDRESS (das erledigt bei DWC2 die Hardware). Der globale NAK war es nicht. Ein fehlender PHY-Takt ist wieder der
+wahrscheinlichste Grund.
+
+### Sonde 0.7: Morse über den Pull-up
+
+Solange die Sonde keine Anfrage beantwortet, sehen wir nicht in den Chip. dmesg sieht aber jede Anmeldung. 0.7
+morst deshalb vor dem USB-Start 10 Bits über den D+-Pull-up (DCTL.SftDiscon und GGPIO Bits 29:28 zugleich):
+
+| Schlitz | Bedeutung |
+|---|---|
+| 1, 2 | immer 1: Startmarke; der Abstand der beiden „new full-speed USB device“ ist die Schlitzlänge |
+| 3 | USB-Kern erreichbar (GSNPSID = 0x4F54270A) |
+| 4 | Systemtakt vom Quarz (CLK_MGR CTRL Bits 3:2 = 11) |
+| 5 | PLL eingerastet (CTRL Bit 31) |
+| 6 | Kern-Reset fertig: Der PHY-Takt läuft |
+| 7 | AHB des Kerns frei |
+| 8 | USB-Teiler = 6 |
+| 9 | PCGCCTL vom Bootloader gesetzt |
+| 10 | PHY-Takt-Freigabe (CLK_MGR 0x02C Bit 16) beim Start an |
+
+Bei 1 ist der Pull-up die erste Hälfte des Schlitzes an (dmesg: neues Gerät), bei 0 bleibt er aus. Ein Schlitz sind
+20 Millionen Schleifendurchläufe, etwa 10 Takte je Durchlauf: rund 1,2 s bei 168 MHz, 8 s bei 24 MHz. Danach 2 leere
+Schlitze, dann der normale USB-Start. Auswerten: Zeitstempel aller „new full-speed USB device“ nach dem „USB
+disconnect“ des Bootloaders; Bit n ist 1, wenn um Start + (n − 1) × Schlitzlänge eine Anmeldung kommt.
 
 **Zeitablauf beachten:** Im dmesg-Bild blieb der Bootloader nach dem Einschalten ohne PTT etwa 80 s am USB, bevor er
 sich abmeldete und die Sonde startete. Er wartet mit gestecktem USB offenbar eine Weile auf das Update-Programm.

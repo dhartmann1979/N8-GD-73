@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0006u // 0.6
-#define SONDE_TEXT "N8-GD-73 Sonde 0.6"
+#define SONDE_VERSION 0x0007u // 0.7
+#define SONDE_TEXT "N8-GD-73 Sonde 0.7"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -342,10 +342,83 @@ static void usb_reset(void) {
 	ep0_arm_out();
 }
 
+// ───────────────────────────── Morse-Diagnose über den Pull-up (ab 0.7) ─────────────────────────────
+//
+// Seit 0.4 meldet sich die Sonde am Rechner an, beantwortet aber nie die erste Anfrage (error -110). Was im Chip los
+// ist, sehen wir nicht. Die Anmeldung selbst sieht dmesg aber immer ("new full-speed USB device"), auch ohne Antwort.
+// Deshalb sendet 0.7 vor dem eigentlichen USB-Start 10 Bits, indem sie den D+-Pull-up an- und abschaltet:
+// Jedes Bit belegt einen Zeitschlitz. Bei 1 ist der Pull-up die erste Hälfte des Schlitzes an (dmesg: neues Gerät),
+// bei 0 bleibt er aus. Die ersten beiden Bits sind immer 1: Ihr Abstand in dmesg ist die Schlitzlänge, und daraus
+// folgt auch der CPU-Takt (ein Schlitz sind SLOT Schleifendurchläufe). Danach 2 leere Schlitze, dann der normale
+// Start wie 0.6.
+//
+// Der Pull-up wird zweifach geschaltet: über DCTL.SftDiscon (Kern) und über GGPIO Bits 29:28 (Pad: 2 = fest an,
+// 3 = fest aus), damit das Signal auch durchkommt, wenn der Kern ohne PHY-Takt steht.
+
+#define SLOT 20000000u // Schleifendurchläufe je Schlitz (je etwa 10 Takte: 1,2 s bei 168 MHz, 8 s bei 24 MHz)
+
+enum {
+	DB_CORE_ID = 1u << 0,	   // GSNPSID liest 0x4F54270A: AHB-Takt zum Kern läuft
+	DB_ON_OSC = 1u << 1,	   // CLK_MGR CTRL Bits 3:2 = 11: Systemtakt vom Quarz, nicht vom PLL
+	DB_LOCKED = 1u << 2,	   // CTRL Bit 31: PLL eingerastet
+	DB_RESET_OK = 1u << 3,	   // Kern-Reset (GRSTCTL.CSftRst) wird fertig: PHY-Takt läuft
+	DB_AHB_IDLE = 1u << 4,	   // GRSTCTL.AHBIdle vor dem Reset gesetzt
+	DB_USB_DIV6 = 1u << 5,	   // CLK_MGR 0x028 Bits 4:0 = 6 (48 MHz bei 672-MHz-VCO)
+	DB_PCG_SET = 1u << 6,	   // PCGCCTL beim Start nicht 0
+	DB_GATE_USB = 1u << 7,	   // CLK_MGR 0x02C Bit 16 (48-MHz-PHY-Takt) beim Start an
+};
+static uint32_t diag_bits; // auch über Befehl 5 abrufbar
+
+static void pullup(int on) {
+	GGPIO = (GGPIO & ~(3u << 28)) | ((on ? 2u : 3u) << 28);
+	if (on)
+		DCTL &= ~(1u << 1);
+	else
+		DCTL |= 1u << 1;
+}
+
+static void send_bit(int one) {
+	pullup(one);
+	delay(SLOT / 2);
+	pullup(0);
+	delay(SLOT / 2);
+}
+
+static void usb_diag(void) {
+	uint32_t d = 0;
+	if (GSNPSID == 0x4F54270Au) d |= DB_CORE_ID;
+	if ((boot_ctrl & 0x0Cu) == 0x0Cu) d |= DB_ON_OSC;
+	if (boot_ctrl & (1u << 31)) d |= DB_LOCKED;
+	if ((boot_usb & 0x1Fu) == 6u) d |= DB_USB_DIV6;
+	if (pcgcctl_boot) d |= DB_PCG_SET;
+	if (boot_gates & (1u << 16)) d |= DB_GATE_USB;
+	uint32_t i;
+	for (i = 0; i < 1000000 && !(GRSTCTL & (1u << 31)); i++) {
+	}
+	if (GRSTCTL & (1u << 31)) d |= DB_AHB_IDLE;
+	GRSTCTL = 1u;
+	for (i = 0; i < 1000000 && (GRSTCTL & 1u); i++) {
+	}
+	if (!(GRSTCTL & 1u)) d |= DB_RESET_OK;
+	diag_bits = d;
+
+	pullup(0);
+	delay(SLOT);
+	send_bit(1);
+	send_bit(1);
+	for (int b = 0; b < 8; b++) send_bit((d >> b) & 1u);
+	delay(2 * SLOT);
+	GGPIO &= ~(3u << 28); // Pull-up wieder vom Kern steuern lassen
+}
+
 // careful: nach einer Ausnahme das USB-Pad (GGPIO) nicht anfassen, so wie Sonde 0.1
 static void usb_init(int careful) {
 	REG(CLK_MGR_GATES) |= (1u << 16) | (1u << 17);
-	if (!careful && !faults) dctl_boot = DCTL;
+	if (!careful && !faults) {
+		dctl_boot = DCTL;
+		pcgcctl_boot = PCGCCTL;
+		usb_diag();
+	}
 	stage = ST_CLOCK;
 	DCTL |= 1u << 1; // trennen, damit der Rechner neu aufzählt
 	// Pad: Transceiver an (Bit 16 = 0), Full Speed (19), Empfänger an (30), Pull-ups vom Kern gesteuert (29:21 = 0).
@@ -355,7 +428,6 @@ static void usb_init(int careful) {
 	// Ab 0.4: PHY- und AHB-Takt im Kern freigeben. Ein Bootloader, der sich vor dem Sprung abmeldet, kann den Kern
 	// schlafen gelegt haben (StopPclk). Der Kern-Reset löscht PCGCCTL nicht. Dann zieht der Kern zwar den Pull-up an,
 	// der Rechner sieht ein Gerät, aber ohne PHY-Takt kommt keine Antwort: "device descriptor read/64, error -110"
-	if (!faults) pcgcctl_boot = PCGCCTL;
 	PCGCCTL = 0;
 	stage = ST_PAD;
 	delay(2000000);
@@ -465,7 +537,8 @@ static void handle_cmd(void) {
 		put32(r + 40, dctl_boot); // ab 0.6
 		put32(r + 44, nak_clears);
 		put32(r + 48, setups);
-		n = 52;
+		put32(r + 52, diag_bits); // ab 0.7
+		n = 56;
 		break;
 	default:
 		r[2] = S_BAD;

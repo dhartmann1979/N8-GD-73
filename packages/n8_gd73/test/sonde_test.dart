@@ -14,7 +14,7 @@ class SimSonde implements SondeLink {
   int get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
   List<int> u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   bool stale = false; // schickt vor jeder Antwort eine alte
-  int version = 6;
+  int version = 7;
   int faults = 0, faultStage = 0, faultVec = 0, faultPc = 0;
 
   @override
@@ -48,7 +48,7 @@ class SimSonde implements SondeLink {
         }
       case SondeCmd.clocks:
         r.addAll([...u32(3), ...u32(0x8000000C), ...u32((1 << 18) | (24 << 6) | 0x12), ...u32(2), ...u32(4), ...u32(0x30000),
-          ...u32(0xC0000000), ...u32((1 << 18) | (28 << 6) | 0x12), ...u32(0x70006), ...u32(0x4), ...u32(1), ...u32(3)]);
+          ...u32(0xC0000000), ...u32((1 << 18) | (28 << 6) | 0x12), ...u32(0x70006), ...u32(0x4), ...u32(1), ...u32(3), ...u32(0x09)]);
       default:
         r[2] = 1;
     }
@@ -62,13 +62,16 @@ class SimSonde implements SondeLink {
   Future<void> close() async {}
 }
 
+String t0(SondeTakt t) => t.text();
+
 void main() {
   test('Info, Lesen über mehrere Stücke, Schreiben mit Maske, Bytes', () async {
     final sim = SimSonde();
     final s = Sonde(sim);
     final i = await s.info();
-    expect(i.text, 'N8-GD-73 Sonde 0.6');
-    expect(i.versionText, '0.6');
+    expect(i.text, 'N8-GD-73 Sonde 0.7');
+    expect(i.versionText, '0.7');
+    expect(t0(await s.takt()), contains('Kern-Reset fertig (PHY-Takt läuft): ja, AHB'));
     final t = await s.takt();
     expect(t.aktionText, 'PLL neu eingestellt');
     expect(t.text(), contains('USB-Takt 48.0 MHz'));
@@ -158,10 +161,10 @@ void main() {
         contains('Sonde hat sich gemeldet'));
   });
 
-  test('Sonden-Abbild 0.6: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
+  test('Sonden-Abbild 0.7: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
     final b = File('../../app/assets/firmware/n8-gd73-sonde.bin').readAsBytesSync();
     expect(b.sublist(0, 6), [0x2C, 0x11, 0x01, 0xC0, 0x20, 0x64]);
     expect(b.sublist(0xB0, 0xB4), [0x00, 0x01, 0x00, 0x80]);
-    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.6'));
+    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.7'));
   });
 }

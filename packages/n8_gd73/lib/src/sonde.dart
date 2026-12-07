@@ -95,6 +95,22 @@ class SondeInfo {
 /// GPIO-Bänke des HR_C7000 (DesignWare APB GPIO): Pin-Index 0–31 Bank A, 32–63 B, 64–95 C.
 const Map<String, int> gpioBanks = {'A': 0x14020000, 'B': 0x14100000, 'C': 0x14110000};
 
+/// Bedeutung der 8 Datenbits, die Sonde 0.7 vor dem USB-Start über den Pull-up morst (Bit 0 zuerst).
+const List<String> sondeMorseBits = [
+  'USB-Kern erreichbar (GSNPSID)',
+  'Systemtakt vom Quarz',
+  'PLL eingerastet',
+  'Kern-Reset fertig (PHY-Takt läuft)',
+  'AHB des Kerns frei',
+  'USB-Teiler = 6',
+  'PCGCCTL vom Bootloader gesetzt',
+  'PHY-Takt-Freigabe beim Start an',
+];
+
+/// Die gemorsten Bits als Text, etwa „USB-Kern erreichbar: ja, …“.
+String morseText(int bits) =>
+    [for (var i = 0; i < 8; i++) '${sondeMorseBits[i]}: ${(bits >> i) & 1 == 1 ? 'ja' : 'nein'}'].join(', ');
+
 /// Takt-Register des HR_C7000 aus Sicht der Sonde (ab 0.5), Befehl 5.
 class SondeTakt {
   final List<int> w; // Aktion, CTRL, PLL, DIV, USB, GATES beim Start; CTRL, PLL, USB jetzt; ab 0.6 DCTL, NAK, SETUP
@@ -130,6 +146,7 @@ class SondeTakt {
       if (w.length >= 12)
         'USB: DCTL beim Start ${h(w[9])}${w[9] & 0xC != 0 ? ' (globales NAK gesetzt!)' : ''}, globales NAK ${w[10]}× gelöscht, '
             '${w[11]} SETUP-Pakete verarbeitet',
+      if (w.length >= 13) 'Morse-Bits (0.7): ${morseText(w[12])}',
     ].join('\n');
   }
 }
@@ -243,7 +260,7 @@ class Sonde {
   Future<SondeTakt> takt() async {
     final r = await _call(SondeCmd.clocks, const []);
     if (r.length < 36) throw SondeException('Antwort zu kurz');
-    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 12; i++) _get32(r, 4 * i)]);
+    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 13; i++) _get32(r, 4 * i)]);
   }
 
   Future<GpioSnapshot> gpio() async {

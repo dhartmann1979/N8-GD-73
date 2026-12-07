@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
-## 0.5.2 – 07.12.2026 – Sonde 0.6: Start unabhängig vom Bootloader, globales NAK, Startbefehl 0x33
+## 0.5.2 – 07.12.2026 – Sonde 0.7: Start aus dem Bootloader, Morse-Diagnose über den Pull-up, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
 keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
@@ -15,7 +15,17 @@ Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor re
 auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
 sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
 
-**Sonde 0.6 (`n8-gd73-sonde.bin`, 3.264 Byte):** Sonde 0.5 hat am Gerät gar nichts mehr am USB gezeigt. Das
+**Sonde 0.7 (`n8-gd73-sonde.bin`, 3.620 Byte):** Sonde 0.6 zeigte am Gerät dasselbe Bild: Bootloader meldet sich
+ab, Sonde meldet sich an, `device descriptor read/64, error -110`, nach dem Port-Power-Cycle `device not accepting
+address, error -62`. Der Kern antwortet also auf gar nichts, auch nicht auf SET_ADDRESS. Der globale NAK war es
+nicht; ein fehlender oder falscher PHY-Takt ist wieder wahrscheinlicher. Weil die Sonde sich nie meldet, sehen wir nicht
+in den Chip. 0.7 **morst** deshalb vor dem USB-Start 10 Bits über den D+-Pull-up: Jedes Bit ist ein Zeitschlitz, bei
+1 ist der Pull-up die halbe Zeit an (dmesg: „new full-speed USB device“), bei 0 bleibt er aus. Die ersten zwei Bits
+sind immer 1 (Takt und Startmarke), dann folgen 8 Messbits: USB-Kern erreichbar, Systemtakt vom Quarz, PLL
+eingerastet, Kern-Reset fertig (PHY-Takt läuft), AHB frei, USB-Teiler 6, PCGCCTL gesetzt, PHY-Takt-Freigabe an. Aus
+dem Abstand der ersten beiden Bits folgt auch der CPU-Takt. Danach startet USB wie 0.6.
+
+**Sonde 0.6 (Zwischenstand, nur im Branch, am Gerät gescheitert):** Sonde 0.5 hat am Gerät gar nichts mehr am USB gezeigt. Das
 Umstellen des Takts hat sie lahmgelegt; der Bootloader hinterlässt PLL und Teiler also anders als angenommen. Mit 0.4
 kam der Rechner dagegen bis zur Gerätebeschreibung, und `-110` ist eine Zeitüberschreitung, kein Protokollfehler:
 Der Kern nimmt das SETUP an, liefert die Daten aber nie. Der Takt reicht also. 0.6 geht deshalb auf 0.4 zurück und
