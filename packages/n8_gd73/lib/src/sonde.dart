@@ -16,7 +16,7 @@ const int sondeEpOut = 0x02, sondeEpIn = 0x81;
 
 /// Befehlsnummern, wie in firmware/sonde/sonde.c.
 abstract final class SondeCmd {
-  static const info = 1, read32 = 2, write32 = 3, read8 = 4;
+  static const info = 1, read32 = 2, write32 = 3, read8 = 4, clocks = 5;
 }
 
 class SondeException implements Exception {
@@ -94,6 +94,42 @@ class SondeInfo {
 
 /// GPIO-Bänke des HR_C7000 (DesignWare APB GPIO): Pin-Index 0–31 Bank A, 32–63 B, 64–95 C.
 const Map<String, int> gpioBanks = {'A': 0x14020000, 'B': 0x14100000, 'C': 0x14110000};
+
+/// Takt-Register des HR_C7000 aus Sicht der Sonde (ab 0.5), Befehl 5.
+class SondeTakt {
+  final List<int> w; // Aktion, CTRL, PLL, DIV, USB, GATES beim Start; CTRL, PLL, USB jetzt
+  SondeTakt(this.w);
+  int get action => w[0];
+
+  static int vcoKhz(int pll) {
+    final ref = (pll >> 18) & 0x3F, fb = (pll >> 6) & 0xFFF;
+    return ref == 0 ? 0 : 24000 * fb ~/ ref;
+  }
+
+  /// USB-Takt in kHz aus PLL-Wort und Teiler: VCO / 2 / (n + 1).
+  static int usbKhz(int pll, int usb) => vcoKhz(pll) ~/ 2 ~/ ((usb & 0x1F) + 1);
+
+  String get aktionText => switch (action & 0x7F) {
+        0 => 'nichts geändert',
+        1 => 'PLL aus dem Quarzbetrieb gestartet',
+        2 => 'nur USB-Teiler gesetzt',
+        3 => 'PLL neu eingestellt',
+        _ => 'unbekannt',
+      } +
+      (action & 0x80 != 0 ? ', PLL rastete NICHT ein' : '');
+
+  String text() {
+    String h(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+    final quarz = (w[1] & 0xC) == 0xC;
+    return [
+      'Beim Start: CTRL ${h(w[1])} (${quarz ? 'Quarz' : 'PLL'}${w[1] & (1 << 31) != 0 ? ', eingerastet' : ''}), '
+          'PLL ${h(w[2])} (VCO ${vcoKhz(w[2]) ~/ 1000} MHz), DIV ${h(w[3])}, USB ${h(w[4])} '
+          '(USB-Takt ${(usbKhz(w[2], w[4]) / 1000).toStringAsFixed(1)} MHz), Freigaben ${h(w[5])}',
+      'Sonde: $aktionText',
+      'Jetzt: CTRL ${h(w[6])}, PLL ${h(w[7])}, USB ${h(w[8])} (USB-Takt ${(usbKhz(w[7], w[8]) / 1000).toStringAsFixed(1)} MHz)',
+    ].join('\n');
+  }
+}
 
 /// Ein Blick auf alle GPIO: Ausgangswert (DR), Richtung (DDR, 1 = Ausgang) und Pegel am Pin (EXT_PORTA).
 class GpioSnapshot {
@@ -198,6 +234,13 @@ class Sonde {
     if (addr & 3 != 0) throw SondeException('Adresse muss durch 4 teilbar sein');
     final r = await _call(SondeCmd.write32, [..._u32(addr), ..._u32(value), ..._u32(mask)]);
     return (old: _get32(r, 0), now: _get32(r, 4));
+  }
+
+  /// Ab 0.5: Takt beim Start (wie der Bootloader ihn hinterließ) und was die Sonde daran änderte.
+  Future<SondeTakt> takt() async {
+    final r = await _call(SondeCmd.clocks, const []);
+    if (r.length < 36) throw SondeException('Antwort zu kurz');
+    return SondeTakt([for (var i = 0; i < 9; i++) _get32(r, 4 * i)]);
   }
 
   Future<GpioSnapshot> gpio() async {

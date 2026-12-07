@@ -7,7 +7,7 @@ sich per USB, und der Rechner liest damit Register und Pins des laufenden Funkge
 welche Taste, LED und welcher Baustein an welchem Pin hängt. Das ist die Grundlage für die eigentliche N8-Firmware.
 
 Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in der App und in jedem Release
-(`n8-gd73-sonde.bin`, etwa 2,9 KB).
+(`n8-gd73-sonde.bin`, etwa 3,6 KB).
 
 ![Seite Sonde in der App](screenshots/sonde.png)
 
@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.4“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.5“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -87,6 +87,17 @@ aber nicht. `lsusb` zeigt so ein Gerät nicht, deshalb sah der erste Test nur de
 Ursache: Der Bootloader legt beim Abmelden den Kern schlafen (PCGCCTL.StopPclk, PHY-Takt aus), und der Kern-Reset
 löscht das nicht. **Sonde 0.4** setzt PCGCCTL beim Start, bei jedem USB-Reset und beim Aufwachen auf 0 und meldet
 den vorgefundenen Wert.
+
+Sonde 0.4 brachte am Gerät dasselbe Bild. **Sonde 0.5** stellt deshalb den 48-MHz-USB-Takt selbst her: Ein
+USB-Kern ohne passenden PHY-Takt verhält sich genau so (Pull-up ja, Antwort nein), denn der Pull-up hängt am Pad,
+nicht am Takt. Der USB-Takt ist BPLL-VCO / 2 / (n + 1) (CLK_MGR 0x028, Bits 4:0). Die Sonde prüft, wie der
+Bootloader PLL und Teiler hinterlässt, und stellt 48 MHz her (PLL starten, nur Teiler setzen oder PLL neu auf
+672 MHz VCO, wie RadioFoundry `platform/hrc7000/clock.c`). Befehl 5 meldet Ausgangslage und Aktion
+(`n8gd73 sonde info`, App beim Verbinden). Annahme: 24-MHz-Systemquarz wie bei DM-32 und DB25-D.
+
+| cmd | Name | Antwort |
+|---|---|---|
+| 5 | TAKT (ab 0.5) | Aktion (0 nichts, 1 PLL gestartet, 2 nur USB-Teiler, 3 PLL neu; +0x80 nicht eingerastet), beim Start CTRL, PLL, DIV, USB, Freigaben; jetzt CTRL, PLL, USB |
 
 ### Sonde 0.3: unabhängig vom Bootloader
 

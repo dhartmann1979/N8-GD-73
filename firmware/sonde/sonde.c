@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0004u // 0.4
-#define SONDE_TEXT "N8-GD-73 Sonde 0.4"
+#define SONDE_VERSION 0x0005u // 0.5
+#define SONDE_TEXT "N8-GD-73 Sonde 0.5"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -67,6 +67,98 @@ static uint32_t pcgcctl_boot; // PCGCCTL, wie der Bootloader es hinterließ
 
 int main(void);
 void sonde_fault(uint32_t vec, uint32_t pc);
+
+// ───────────────────────────── 48-MHz-USB-Takt (ab 0.5) ─────────────────────────────
+//
+// Sonde 0.4 meldet sich am Bus an, antwortet aber nie (dmesg: "device descriptor read/64, error -110"). Ein Kern ohne
+// richtigen 48-MHz-PHY-Takt verhält sich genau so: Der Pull-up hängt am Pad, nicht am Takt. Der USB-Takt kommt aus
+// dem BPLL: VCO / 2 / (n + 1), n = CLK_MGR 0x028 Bits 4:0. Was der Bootloader vor dem Sprung mit PLL und Teiler
+// macht, wissen wir nicht. Deshalb stellt die Sonde den Takt selbst her, wie RadioFoundry (hardware-dm32.md 1.1,
+// platform/hrc7000/clock.c):
+//  - Läuft der Chip noch auf dem 24-MHz-Quarz (CTRL Bits 3:2 gesetzt) oder ist der PLL nicht eingerastet:
+//    PLL auf 672 MHz VCO (168 MHz Systemtakt), USB-Teiler 6 = 48 MHz.
+//  - Läuft er auf dem PLL und ergibt VCO / 2 ein ganzes Vielfaches von 48 MHz: nur den USB-Teiler passend setzen.
+//  - Sonst: kurz auf den Quarz, PLL auf 672 MHz, zurück.
+// Alles hier läuft aus dem RAM; der Flash-Controller wird nicht angefasst.
+
+#define SYS 0x11000000u
+#define CLK_CTRL REG(SYS + 0x004) // Bits 1:0 PLL-Resets, 3:2 Taktquelle, 30 Umschaltung fertig, 31 eingerastet
+#define CLK_PLL REG(SYS + 0x010)  // 23:18 refdiv, 17:6 fbdiv, 5:3 postdiv1, 2:0 postdiv2
+#define CLK_DIV REG(SYS + 0x024)
+#define CLK_USB REG(SYS + 0x028) // 4:0 USB-Teiler, 20:16 SDIO-Teiler
+#define XTAL_HZ 24000000u
+#define PLL_168 ((1u << 18) | (28u << 6) | (2u << 3) | 2u)
+
+enum { CK_NONE = 0, CK_FROM_OSC = 1, CK_USB_DIV = 2, CK_REPROGRAM = 3, CK_FAILED = 0x80 };
+
+static uint32_t boot_ctrl, boot_pll, boot_div, boot_usb, boot_gates, clock_action;
+
+static int clk_wait(uint32_t bit) {
+	for (uint32_t i = 0; i < 20000; i++) {
+		if (CLK_CTRL & bit) return 1;
+		for (volatile uint32_t k = 0; k < 100; k++) {
+		}
+		if ((i & 0x3FF) == 0) wdt_feed();
+	}
+	return 0;
+}
+
+static uint32_t vco_khz(uint32_t w) { // in kHz, passt in 32 Bit
+	uint32_t ref = (w >> 18) & 0x3Fu, fb = (w >> 6) & 0xFFFu;
+	return ref ? XTAL_HZ / 1000u * fb / ref : 0;
+}
+
+static void soc_on_osc(int osc) {
+	if (osc)
+		CLK_CTRL |= 1u << 3;
+	else
+		CLK_CTRL &= ~(1u << 3);
+	for (volatile uint32_t k = 0; k < 800; k++) {
+	}
+	clk_wait(1u << 30);
+}
+
+static void clock_fix(void) {
+	boot_ctrl = CLK_CTRL, boot_pll = CLK_PLL, boot_div = CLK_DIV, boot_usb = CLK_USB, boot_gates = REG(CLK_MGR_GATES);
+	int on_osc = (boot_ctrl & 0x0Cu) == 0x0Cu, locked = (boot_ctrl & (1u << 31)) != 0;
+	if (on_osc || !locked) {
+		CLK_PLL = (CLK_PLL & ~0x00FFFFFFu) | PLL_168;
+		CLK_USB = (7u << 16) | 6u;
+		CLK_DIV = (CLK_DIV & ~0xFu) | 0x2u;
+		CLK_CTRL |= 0x3u;
+		if (clk_wait(1u << 31)) {
+			CLK_CTRL &= ~(1u << 2);
+			CLK_CTRL &= ~(1u << 3);
+			clk_wait(1u << 30);
+			clock_action = CK_FROM_OSC;
+		} else {
+			clock_action = CK_FROM_OSC | CK_FAILED;
+		}
+		return;
+	}
+	uint32_t half = vco_khz(boot_pll) / 2;
+	if (half && half % 48000u == 0 && half / 48000u >= 1 && half / 48000u <= 32) {
+		uint32_t n = half / 48000u - 1;
+		if ((boot_usb & 0x1Fu) != n) CLK_USB = (boot_usb & ~0x1Fu) | n;
+		clock_action = CK_USB_DIV;
+		return;
+	}
+	// Der PLL treibt die CPU: auf den Quarz, neu einstellen (ein Flankenwechsel an Bit 1 startet ihn neu), zurück
+	soc_on_osc(1);
+	CLK_CTRL &= ~(1u << 1);
+	CLK_PLL = (CLK_PLL & ~0x00FFFFFFu) | PLL_168;
+	CLK_USB = (7u << 16) | 6u;
+	CLK_DIV = (CLK_DIV & ~0xFu) | 0x2u;
+	CLK_CTRL |= 1u << 1;
+	for (volatile uint32_t k = 0; k < 800; k++) {
+	}
+	if (clk_wait(1u << 31)) {
+		soc_on_osc(0);
+		clock_action = CK_REPROGRAM;
+	} else {
+		clock_action = CK_REPROGRAM | CK_FAILED; // bleibt auf dem Quarz; USB ohne 48 MHz
+	}
+}
 
 // Aus fault_entry (entry.S), mit frischem Stapel. Kehrt nicht zurück.
 void sonde_fault(uint32_t vec, uint32_t pc) {
@@ -362,7 +454,7 @@ static void usb_init(int careful) {
 
 // Kein Neustart-Befehl: Ein Watchdog-Reset behält Freigabe und Ladewert, mit kurzer Zeit setzt er den Chip bis zum
 // Aus- und Einschalten immer wieder zurück (RadioFoundry, docs/spec/watchdog.md 3). Aus- und einschalten genügt.
-enum { C_INFO = 1, C_READ32 = 2, C_WRITE32 = 3, C_READ8 = 4 };
+enum { C_INFO = 1, C_READ32 = 2, C_WRITE32 = 3, C_READ8 = 4, C_CLOCKS = 5 };
 enum { S_OK = 0, S_BAD = 1, S_LEN = 2 };
 
 static uint32_t get32(const uint8_t *p) { return (uint32_t)p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -424,6 +516,18 @@ static void handle_cmd(void) {
 		n = 4 + c;
 		break;
 	}
+	case C_CLOCKS: // ab 0.5: Takt, wie der Bootloader ihn hinterließ, und was die Sonde tat
+		put32(r + 4, clock_action);
+		put32(r + 8, boot_ctrl);
+		put32(r + 12, boot_pll);
+		put32(r + 16, boot_div);
+		put32(r + 20, boot_usb);
+		put32(r + 24, boot_gates);
+		put32(r + 28, CLK_CTRL);
+		put32(r + 32, CLK_PLL);
+		put32(r + 36, CLK_USB);
+		n = 40;
+		break;
 	default:
 		r[2] = S_BAD;
 	}
@@ -491,6 +595,7 @@ static void usb_poll(void) {
 int main(void) {
 	stage = ST_ENTRY;
 	cmd_ready = 0;
+	if (!faults) clock_fix();
 	usb_init(faults != 0);
 	uint32_t tick = 0;
 	for (;;) {

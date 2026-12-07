@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
-## 0.5.2 – 07.12.2026 – Sonde 0.4: Start unabhängig vom Bootloader, USB-Takt, Startbefehl 0x33
+## 0.5.2 – 07.12.2026 – Sonde 0.5: Start unabhängig vom Bootloader, eigener 48-MHz-USB-Takt, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
 keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
@@ -15,7 +15,18 @@ Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor re
 auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
 sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
 
-**Sonde 0.4 (`n8-gd73-sonde.bin`, 2.876 Byte):** wie 0.3, dazu:
+**Sonde 0.5 (`n8-gd73-sonde.bin`, 3.604 Byte):** Sonde 0.4 brachte am Gerät dasselbe Bild (`error -110`). 0.5 stellt
+deshalb den 48-MHz-USB-Takt selbst her, wie RadioFoundry (`hardware-dm32.md` 1.1, `platform/hrc7000/clock.c`):
+- Läuft der Chip noch auf dem 24-MHz-Quarz oder ist der PLL nicht eingerastet: PLL auf 672 MHz VCO (168 MHz
+  Systemtakt), USB-Teiler 6 = 48 MHz.
+- Läuft er auf dem PLL und ergibt VCO / 2 ein ganzes Vielfaches von 48 MHz: nur den USB-Teiler passend setzen.
+- Sonst kurz auf den Quarz, PLL auf 672 MHz, zurück.
+- Neuer Befehl 5 (Takt): meldet, wie der Bootloader CTRL, PLL, Teiler und Freigaben hinterließ, was die Sonde tat und
+  den USB-Takt vorher und nachher. `n8gd73 sonde info` und die App zeigen das beim Verbinden.
+- Annahme: 24-MHz-Systemquarz wie bei den anderen HR_C7000-Geräten. Der Flash-Controller bleibt unberührt, die
+  Sonde läuft aus dem RAM.
+
+**Sonde 0.4 (Zwischenstand, nur im Branch):** wie 0.3, dazu:
 - **USB-Takt im Kern freigeben:** PCGCCTL (0x13000E00) auf 0, beim Start, bei jedem USB-Reset und beim Aufwachen.
   Ein Bootloader, der sich vor dem Sprung abmeldet, legt den Kern typischerweise schlafen (StopPclk: PHY-Takt aus).
   Der Kern-Reset löscht dieses Register nicht. Ohne PHY-Takt zieht der Kern den Pull-up an, empfängt aber nichts:

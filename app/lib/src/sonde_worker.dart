@@ -61,6 +61,7 @@ Future<void> _main(SendPort out) async {
     final f = i.faultText;
     out.send(SReady('${i.text} · USB-Kern ${_hex(i.usbId)}'
         '${i.version >= 3 ? ' · Schritt ${i.stage} (${sondeStages[i.stage] ?? '?'})' : ''}${f.isEmpty ? '' : ' · $f'}'));
+    if (i.version >= 5) out.send(SLines((await s.takt()).text().split('\n')));
   } catch (e) {
     out.send(SError('Sonde antwortet nicht: $e', fatal: true));
     await link.close();
