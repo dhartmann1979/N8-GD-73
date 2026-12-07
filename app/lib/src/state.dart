@@ -16,7 +16,9 @@ class FirmwareFile {
   final Uint8List bytes;
   final String sha256Hex;
   FirmwareFile(this.name, this.bytes) : sha256Hex = sha256Of(bytes);
-  bool get isStock => sha256Hex == stockSha256;
+  /// Originalfirmware von Radioddity, an der Prüfsumme erkannt. Null bei einer eigenen Datei.
+  StockRelease? get stockRelease => stockReleaseOf(sha256Hex);
+  bool get isStock => stockRelease != null;
   bool get startsLikeOriginal => startsLikeStock(bytes);
   BaseResult get base => findBase(bytes);
 }
@@ -33,10 +35,11 @@ class AppState extends ChangeNotifier {
   final N8Db? db;
   final DbConfig? dbConfig;
   AppState(this.dataDir, {this.db, this.dbConfig}) {
-    final cached = File(p.join(dataDir, stockName));
-    if (cached.existsSync()) {
-      final f = FirmwareFile(stockName, cached.readAsBytesSync());
-      if (f.isStock) stock = f;
+    for (final r in stockReleases) {
+      final cached = File(p.join(dataDir, r.fileName));
+      if (!cached.existsSync()) continue;
+      final f = FirmwareFile(r.fileName, cached.readAsBytesSync());
+      if (f.stockRelease == r) stocks[r.version] = f;
     }
     _laden();
   }
@@ -223,7 +226,8 @@ class AppState extends ChangeNotifier {
 
   String? chipId;
   FirmwareFile? firmware;
-  FirmwareFile? stock;
+  /// Geladene und geprüfte Originalfirmwares, nach Version.
+  final Map<String, FirmwareFile> stocks = {};
   bool busy = false;
   double? progress;
   String status = '';
@@ -286,25 +290,28 @@ class AppState extends ChangeNotifier {
       return;
     }
     firmware = f;
-    say('Datei geladen: ${f.name}, ${f.bytes.length} Byte${f.isStock ? ' (Originalfirmware v1.05, geprüft)' : ''}.');
+    say('Datei geladen: ${f.name}, ${f.bytes.length} Byte${f.isStock ? ' (Originalfirmware ${f.stockRelease!.label}, geprüft)' : ''}.');
   }
 
-  Future<void> fetchStock() async {
+  Future<void> fetchStock([StockRelease rel = stockLatest]) async {
     busy = true;
     progress = 0;
     notifyListeners();
     try {
-      say('Lade Originalfirmware v1.05 von Radioddity …');
-      final fw = await downloadStock(progress: (g, t) {
-        progress = t == null || t == 0 ? null : g / t;
-        status = 'Download ${g ~/ 1024} KB';
-        notifyListeners();
-      });
+      say('Lade Originalfirmware ${rel.label} von Radioddity …');
+      final fw = await downloadStock(
+          release: rel,
+          progress: (g, t) {
+            progress = t == null || t == 0 ? null : g / t;
+            status = 'Download ${g ~/ 1024} KB';
+            notifyListeners();
+          });
       if (!fw.verified) throw StateError('Prüfsumme weicht ab (${fw.sha256Hex})');
-      File(p.join(dataDir, stockName)).writeAsBytesSync(fw.bytes);
-      stock = FirmwareFile(stockName, fw.bytes);
-      firmware = stock;
-      say('Originalfirmware geladen und geprüft (SHA-256 stimmt).');
+      File(p.join(dataDir, rel.fileName)).writeAsBytesSync(fw.bytes);
+      final f = FirmwareFile(rel.fileName, fw.bytes);
+      stocks[rel.version] = f;
+      firmware = f;
+      say('Originalfirmware ${rel.label} geladen und geprüft (SHA-256 stimmt).');
     } catch (e) {
       say('Download fehlgeschlagen: $e', error: true);
     } finally {
@@ -314,9 +321,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void useStock() {
-    if (stock == null) return;
-    firmware = stock;
-    say('Originalfirmware v1.05 gewählt.');
+  void useStock([StockRelease rel = stockLatest]) {
+    final f = stocks[rel.version];
+    if (f == null) return;
+    firmware = f;
+    say('Originalfirmware ${rel.label} gewählt.');
   }
 }

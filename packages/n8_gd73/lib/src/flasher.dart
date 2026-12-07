@@ -55,14 +55,15 @@ class Gd73Flasher {
   /// Ohne gültige Antwort: Paket nach [resendAfter] noch einmal senden, nach [giveUpAfter] aufgeben.
   /// [packetGap]: Pause nach jeder Bestätigung, bevor das nächste Paket rausgeht.
   ///
-  /// Am GD-73 gemessen (12/2026): Die meisten Pakete sind nach 2–3 ms bestätigt. Einzelne Pakete beantwortet das
-  /// Funkgerät nie, solange man nur liest – schickt man dasselbe Paket noch einmal, kommt die Bestätigung sofort. Das
-  /// erste Exemplar ist dann offenbar verloren gegangen, während das Funkgerät noch Flash geschrieben hat. Deshalb
-  /// eine kurze Pause zwischen den Paketen und eine frühe Wiederholung statt 6 s Warten.
+  /// Am GD-73 gemessen (12/2026): Die meisten Pakete sind nach 2–3 ms bestätigt. Rund ein Drittel beantwortet das
+  /// Funkgerät nie, solange man nur liest – schickt man dasselbe Paket noch einmal, kommt die Bestätigung sofort,
+  /// manchmal erst nach mehreren Wiederholungen. Ein voller Lauf mit 300 ms (v0.3.6) brauchte 49 min für 8240 Pakete,
+  /// davon 2571 mit Wiederholung, und die Firmware startete danach normal: Wiederholungen schaden also nicht, das
+  /// Funkgerät übernimmt jedes Paket nur einmal. Deshalb wird nach 50 ms nachgeschickt.
   final Duration resendAfter, giveUpAfter, packetGap;
   Gd73Flasher(this.t,
       {this.pause = const Duration(milliseconds: 30),
-      this.resendAfter = const Duration(milliseconds: 300),
+      this.resendAfter = const Duration(milliseconds: 50),
       this.giveUpAfter = const Duration(seconds: 30),
       this.packetGap = const Duration(milliseconds: 3)});
 
@@ -142,7 +143,8 @@ class Gd73Flasher {
     if (total % chunkSize != 0) total += chunkSize - total % chunkSize;
     final packets = total ~/ chunkSize;
     var count = 1;
-    var allResends = 0, slow = 0;
+    var allResends = 0, slow = 0, waitMs = 0;
+    final hist = <int, int>{};
     final total0 = Stopwatch()..start();
     for (var n = 0; n < packets; n++) {
       if (n > 0 && packetGap > Duration.zero) await Future<void>.delayed(packetGap);
@@ -191,7 +193,12 @@ class Gd73Flasher {
           await t.send(pkt);
         }
       }
-      if (resends > 0) slow++;
+      if (resends > 0) {
+        slow++;
+        waitMs += sw.elapsedMilliseconds;
+        final k = resends >= 5 ? 5 : resends;
+        hist[k] = (hist[k] ?? 0) + 1;
+      }
       if (resends > 0 && allResends <= 30) {
         debug?.call('Paket $count: bestätigt nach ${sw.elapsedMilliseconds} ms, $resends× wiederholt');
       }
@@ -206,6 +213,11 @@ class Gd73Flasher {
     }
     debug?.call('Fertig: $packets Pakete in ${(total0.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
         '$slow davon mit Wiederholung ($allResends Wiederholungen)');
+    if (slow > 0) {
+      final h = [for (final k in hist.keys.toList()..sort()) '${k == 5 ? '5+' : k}×: ${hist[k]}'].join(', ');
+      debug?.call('Wiederholungen je Paket: $h; Wartezeit dafür ${(waitMs / 1000).toStringAsFixed(1)} s '
+          '(Nachschicken nach ${resendAfter.inMilliseconds} ms, Pause ${packetGap.inMilliseconds} ms)');
+    }
   }
 
   /// Firmware starten (Befehl 0x33, ungetestet).

@@ -68,19 +68,37 @@ Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
    Originals:
    - Lesen mit 60 ms Zeitlimit. Eine Antwort ohne ACK (etwa ein nachlaufendes `h!C` nach dem Dateikopf) wird nur
      gezählt; das Paket geht dann **nicht** noch einmal raus. Abbruch nach 100 solchen Antworten.
-   - Nullbytes und leere Lesungen heißen „beschäftigt“: weiter warten. Nach 300 ms ohne gültige Antwort wird dasselbe
-     Paket wiederholt (das Original: ~6 s), nach 30 s abgebrochen.
+   - Nullbytes und leere Lesungen heißen „beschäftigt“: weiter warten. Nach 50 ms ohne gültige Antwort wird dasselbe
+     Paket wiederholt (das Original: ~6 s), nach 30 s abgebrochen. Auf der Kommandozeile einstellbar:
+     `n8gd73 write <datei> --resend-ms 50 --gap-ms 3`.
    - Zwischen zwei Paketen 3 ms Pause.
    - Eine späte Bestätigung eines früheren Pakets (nach einer Wiederholung) wird übersprungen.
 
 Am GD-73 gemessen (0.3.5): Die meisten Pakete sind nach 2–3 ms bestätigt. Einzelne (1, 6, 8, 11, 20, 21, 28, 31, 36, …)
-beantwortet das Funkgerät nie, solange man nur liest; nach einer Wiederholung kommt die Bestätigung sofort. Das erste
-Exemplar geht offenbar verloren, während das Funkgerät noch Flash schreibt. Eine Wiederholung ist für das Funkgerät
-also kein Duplikat. Ob es echte Duplikate (gleicher Zähler) verwirft, ist noch nicht geprüft.
+beantwortet das Funkgerät nie, solange man nur liest; nach einer Wiederholung kommt die Bestätigung sofort.
+
+**Erster vollständiger Lauf (0.3.6, 07.12.2026):** v1.05 auf einem GD-73 mit v1.06 geschrieben (Downgrade), Chip-ID
+`0X34009550`. 8240 Pakete in 2926 s (49 min), 2571 davon mit Wiederholung, insgesamt 9567 Wiederholungen bei 300 ms
+Abstand. Die meisten brauchten eine Wiederholung, einzelne bis zu sieben (2,1 s). Danach startete die Firmware normal.
+
+Folgerungen:
+- Das Funkgerät übernimmt jedes Paket nur einmal, auch wenn es mehrfach ankommt. Wiederholungen sind sicher.
+- Fast die ganze Laufzeit war Warten auf die nächste Wiederholung. Seit 0.4.0 wird deshalb nach 50 ms nachgeschickt.
+- Am Ende steht im Protokoll eine Verteilung („Wiederholungen je Paket: 1×: …, 2×: …“) und die Wartezeit dafür.
    - Der Zähler steigt nur, wenn das Funkgerät ihn bestätigt.
 5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten.
 
-Das Abbild ist die reine Anwendung ab 0x0301A000 ohne Kopf, wie `GD_73_V1.05A.bin`.
+Das Abbild ist die reine Anwendung ab 0x0301A000 ohne Kopf, wie `GD-73_v1.06.bin` und `GD_73_V1.05A.bin`.
+
+## Originalfirmwares
+
+| Version | Datum | Datei | Größe | SHA-256 |
+|---|---|---|---|---|
+| v1.06 | 27.01.2021 | `GD-73_v1.06.bin` | 436.748 Byte | `382ffc74…76031894` |
+| v1.05A | 15.05.2020 | `GD_73_V1.05A.bin` | 436.668 Byte | `3d919ad5…4d591edc` |
+
+Beide beginnen mit demselben Startcode und laden nach 0x0301A000. Flasher und App laden die Pakete direkt bei
+Radioddity und prüfen die Prüfsumme. Beide Richtungen (Update und Downgrade) funktionieren.
 
 ## Abweichungen zwischen N8-Flasher und Original
 

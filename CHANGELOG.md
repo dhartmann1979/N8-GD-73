@@ -2,6 +2,39 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.4.0 – 07.12.2026 – Flasher am GD-73 bestätigt, Originalfirmware v1.06, schnelleres Schreiben
+
+**Erster vollständiger Lauf am Funkgerät.** Mit 0.3.6 lief das Schreiben am GD-73 durch: v1.05 auf ein Gerät mit
+v1.06 (Downgrade), 8240 Pakete in 49 min. Danach startete die Firmware normal. Der Flasher funktioniert also, und der
+Update-Weg ist am Gerät bestätigt.
+
+**Was der Lauf zeigt:**
+- 2571 der 8240 Pakete brauchten eine Wiederholung, insgesamt 9567 Wiederholungen. Meist reichte eine, einzelne
+  Pakete brauchten bis zu sieben.
+- Das Funkgerät übernimmt jedes Paket nur einmal, auch wenn es mehrfach ankommt. Sonst hätte die Firmware nicht
+  gestartet. Wiederholungen sind also sicher.
+- Fast die ganzen 49 Minuten waren Warten auf die nächste Wiederholung (300 ms).
+
+**Neu:**
+- **Originalfirmware v1.06** (27.01.2021, neueste von Radioddity) lädt die App und die Kommandozeile direkt bei
+  Radioddity und prüft die Prüfsumme. Änderung laut Radioddity: Beim Suchlauf auf Digitalkanälen zeigt das Display
+  den Kanalnamen statt der Frequenz.
+- **v1.05 bleibt wählbar**, zum Beispiel für ein Downgrade. Unter *Firmware › Firmware flashen* gibt es je einen Knopf
+  für v1.06 und v1.05; geladene Versionen werden gespeichert und beim nächsten Start wieder erkannt.
+- Die Seite zeigt bei einer Originalfirmware Version, Datum und die Änderungen laut Radioddity.
+- Kommandozeile: `n8gd73 fetch --version 1.05` lädt eine ältere Version, ohne Angabe die neueste.
+
+**Schneller:**
+- Ein Paket ohne Bestätigung geht schon nach **50 ms** noch einmal raus statt nach 300 ms. Rechnerisch sinkt die
+  Wartezeit damit von rund 48 auf etwa 8 Minuten oder weniger, falls die Wiederholungen nur das Abholen der
+  Bestätigung anstoßen.
+- Kommandozeile: `n8gd73 write <datei> --resend-ms 50 --gap-ms 3` zum Feinabstimmen.
+- Am Ende steht im Protokoll eine Verteilung („Wiederholungen je Paket: 1×: …, 2×: …, 5+×: …“) und die Wartezeit
+  dafür. Damit lässt sich der nächste Schritt bewerten.
+
+**Doku:** [docs/update-protokoll.md](docs/update-protokoll.md) mit dem gemessenen Lauf und einer Tabelle der
+Originalfirmwares, Fahrplan Schritt 6 erledigt, README und Hardware-Seite auf v1.06 ergänzt.
+
 ## 0.3.6 – 07.12.2026 – Flasher: verlorene Pakete schnell nachschicken
 
 Vierter Test am GD-73 mit 0.3.5: Die meisten Pakete waren jetzt nach 2–3 ms bestätigt (Pakete 2–5, 7, 9, 10, 12–19 …).

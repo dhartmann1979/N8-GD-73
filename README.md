@@ -13,7 +13,8 @@
 
 > [!WARNING]
 > **Phase 1: Analyse, Flasher und CPS.** Eine N8-Firmware gibt es noch nicht. Der Flasher schreibt Firmware-Dateien per
-> USB und ist aus dem Herstellerprogramm nachgebaut, aber am Funkgerät noch nicht getestet. Das CPS bereitet
+> USB und ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05 lassen sich laden und schreiben, auch als
+> Downgrade. Das CPS bereitet
 > Betriebsart, Grundeinstellungen und Kanäle für die N8-Firmware vor.
 
 <p align="center">
@@ -65,7 +66,7 @@ eine offene Plattform (`platform/hrc7000`), auf der auch [N8-GD-88](https://gith
 
 Bisher gesichert (Details: [docs/hardware-gd73.md](docs/hardware-gd73.md)):
 
-- **Firmware unverschlüsselt.** `GD_73_V1.05A.bin` ist ein reines Abbild der Anwendung.
+- **Firmware unverschlüsselt.** `GD-73_v1.06.bin` und `GD_73_V1.05A.bin` sind reine Abbilder der Anwendung.
 - **Ladeadresse 0x0301A000**, nachgewiesen über 2.114 von 2.148 absoluten Zeigern (98,4 %). Der Bootloader darunter
   (104 KB) wird beim Update nicht angefasst – nach einem Fehlversuch bleibt der Update-Modus erreichbar.
 - **Update per USB** ohne Verschlüsselung und ohne Signatur, VID `0x1206` / PID `0x0227`, 64-Byte-Pakete mit
@@ -91,10 +92,10 @@ Update-Modus am GD-73: Funkgerät aus, **PTT halten und einschalten** (rote LED)
 # Kern und Kommandozeile
 cd packages/n8_gd73
 dart pub get && dart test
-dart run bin/n8gd73.dart fetch -o ../../stock          # Originalfirmware v1.05 laden und prüfen
-dart run bin/n8gd73.dart analyze ../../stock/GD_73_V1.05A.bin
+dart run bin/n8gd73.dart fetch -o ../../stock          # Originalfirmware v1.06 laden und prüfen (--version 1.05 für v1.05)
+dart run bin/n8gd73.dart analyze ../../stock/GD-73_v1.06.bin
 dart run bin/n8gd73.dart id                            # Funkgerät im Update-Modus: Chip-ID lesen
-dart run bin/n8gd73.dart write ../../stock/GD_73_V1.05A.bin
+dart run bin/n8gd73.dart write ../../stock/GD-73_v1.06.bin
 
 # App
 cd ../../app
@@ -106,8 +107,8 @@ Die Herstellerdateien werden nicht eingecheckt (`stock/` steht in `.gitignore`).
 
 ## Fahrplan
 
-Siehe [docs/roadmap.md](docs/roadmap.md). Nächster Schritt: der Flasher am Gerät, erst Chip-ID lesen, dann die
-Originalfirmware neu schreiben.
+Siehe [docs/roadmap.md](docs/roadmap.md). Der Flasher läuft am Gerät. Nächste Schritte: Platinenfotos und Pinbelegung,
+dann eine vollständige Sicherung des Flash über USB.
 
 ## Dank
 

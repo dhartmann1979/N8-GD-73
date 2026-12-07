@@ -11,7 +11,7 @@ Quellen. Gesichert heißt: am Abbild nachgerechnet. **?** heißt: noch offen.
 |---|---|
 | SoC | **HR_C7000** (C-SKY CK803S, Little Endian) mit eingebautem DMR-Teil – derselbe Chip wie im Baofeng DM-32UV und im GD-88 |
 | Interner Name | **SD530K** (Codeplug-Vorlagen der CPS: `SD530K136MHZ.rdt` … `SD530K480MHZ.rdt`, je 139.284 Byte) |
-| Firmware-Abbild | `GD_73_V1.05A.bin`, 436.668 Byte, SHA-256 `3d919ad5…4d591edc`, **unverschlüsselt** |
+| Firmware-Abbild | `GD-73_v1.06.bin` (neueste, 436.748 Byte, SHA-256 `382ffc74…76031894`) und `GD_73_V1.05A.bin` (436.668 Byte, SHA-256 `3d919ad5…4d591edc`), **unverschlüsselt** |
 | Ladeadresse der Anwendung | **0x0301A000** (gesichert, siehe unten) |
 | Bootloader | 0x03000000 … 0x03019FFF (104 KB), wird vom Update nicht beschrieben |
 | Update-Weg | USB direkt am Funkgerät (Micro-USB), **libusb-Bulk, VID 0x1206 / PID 0x0227**, kein serielles Kabel |

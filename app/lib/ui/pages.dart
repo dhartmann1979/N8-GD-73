@@ -149,9 +149,8 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) => N8Page(title: 'Übersicht', children: [
         const N8Note(
             'Phase 1: Dieser Flasher schreibt Firmware-Dateien für das GD-73 über USB. Eine N8-Firmware gibt es noch '
-            'nicht. Zum Testen die Originalfirmware v1.05 von Radioddity laden und neu schreiben. Das Protokoll stammt '
-            'aus dem Herstellerprogramm und ist am Funkgerät noch ungetestet.',
-            color: n8Warn,
+            'nicht. Die Originalfirmware von Radioddity (v1.06 oder v1.05) lässt sich laden und schreiben, auch als '
+            'Downgrade. Das wurde am GD-73 erfolgreich getestet.',
             icon: Icons.science_outlined),
         N8Pair(
           N8Block(
@@ -171,8 +170,9 @@ class HomePage extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               KV('Gewählt', s.firmware?.name ?? 'keine'),
               KV('Größe', s.firmware == null ? '–' : '${s.firmware!.bytes.length} Byte'),
-              KV('Originalfirmware', s.stock == null ? 'nicht geladen' : 'v1.05, geprüft',
-                  color: s.stock == null ? n8Dim : n8Good),
+              KV('Originalfirmware',
+                  s.stocks.isEmpty ? 'nicht geladen' : '${[for (final v in s.stocks.keys) 'v$v'].join(', ')}, geprüft',
+                  color: s.stocks.isEmpty ? n8Dim : n8Good),
             ]),
           ),
         ),
@@ -251,11 +251,12 @@ class FlashPage extends StatelessWidget {
           icon: Icons.insert_drive_file_outlined,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Wrap(spacing: 12, runSpacing: 8, children: [
-              FilledButton.icon(
-                icon: const Icon(Icons.cloud_download_outlined),
-                label: Text(s.stock == null ? 'Originalfirmware v1.05 laden' : 'Originalfirmware v1.05'),
-                onPressed: s.busy ? null : (s.stock == null ? s.fetchStock : s.useStock),
-              ),
+              for (final r in stockReleases)
+                (r == stockLatest ? FilledButton.icon : OutlinedButton.icon)(
+                  icon: Icon(s.stocks[r.version] == null ? Icons.cloud_download_outlined : Icons.check_circle_outline),
+                  label: Text(s.stocks[r.version] == null ? 'Originalfirmware ${r.label} laden' : 'Originalfirmware ${r.label}'),
+                  onPressed: s.busy ? null : () => s.stocks[r.version] == null ? s.fetchStock(r) : s.useStock(r),
+                ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.folder_open),
                 label: const Text('Datei wählen …'),
@@ -266,8 +267,10 @@ class FlashPage extends StatelessWidget {
             KV('Name', f?.name ?? '–'),
             KV('Größe', f == null ? '–' : '${f.bytes.length} Byte (max. $maxImageSize)'),
             KV('SHA-256', f?.sha256Hex ?? '–'),
-            KV('Herkunft', f == null ? '–' : f.isStock ? 'Originalfirmware v1.05, Prüfsumme stimmt' : 'eigene Datei',
+            KV('Herkunft',
+                f == null ? '–' : f.isStock ? 'Originalfirmware ${f.stockRelease!.label} vom ${f.stockRelease!.date}, Prüfsumme stimmt' : 'eigene Datei',
                 color: f?.isStock == true ? n8Good : null),
+            if (f?.stockRelease != null) KV('Änderungen', f!.stockRelease!.changes),
             if (f != null && !f.startsLikeOriginal)
               const Padding(
                 padding: EdgeInsets.only(top: 8),

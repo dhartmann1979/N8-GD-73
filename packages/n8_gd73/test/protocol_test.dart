@@ -35,15 +35,15 @@ void main() {
   });
 
   test('Aufteilung eines Abbilds in Originalgröße', () {
-    final img = Uint8List(stockSize);
+    final img = Uint8List(stock105.size);
     final s = plan(img);
     expect(s.first.opt, Pkt.soh);
     final data = s.skip(1).toList();
-    expect(data.length, (stockSize + 52) ~/ 53);
+    expect(data.length, (stock105.size + 52) ~/ 53);
     expect(data.take(data.length - 1).every((x) => x.opt == Pkt.stx), isTrue);
     expect(data.last.opt, Pkt.eot);
     expect(data.last.count, data.length);
-    expect(data.last.data.length, stockSize % 53);
+    expect(data.last.data.length, stock105.size % 53);
     expect(buildAllPackets(img).length, s.length * 64);
   });
 
@@ -161,7 +161,8 @@ void main() {
       expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
       expect(r.errors, isEmpty);
       expect(r.image.toBytes(), img);
-      expect(log.last, contains('7 davon mit Wiederholung'));
+      expect(log.firstWhere((l) => l.startsWith('Fertig')), contains('7 davon mit Wiederholung'));
+      expect(log.last, contains('1×: 7'));
     });
 
     test('späte Bestätigung des vorigen Pakets wird übersprungen', () async {
