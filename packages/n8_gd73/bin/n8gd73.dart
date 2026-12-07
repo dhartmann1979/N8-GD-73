@@ -186,6 +186,7 @@ Future<void> _sonde(String? lib, ArgResults c) async {
         stdout.writeln('USB-Kern ${_hex(i.usbId)}, DSTS ${_hex(i.devStatus)}, Taktfreigaben ${_hex(i.clockGates)}, '
             'USB-Pad ${_hex(i.pad)}');
         if (i.version >= 3) stdout.writeln('Startschritt ${i.stage}: ${sondeStages[i.stage] ?? '?'}. ${i.faultText}');
+        if (i.pcgcctlBoot >= 0) stdout.writeln('PCGCCTL beim Start (vom Bootloader): ${_hex(i.pcgcctlBoot)}');
       case 'lesen':
         final a = parseZahl(args[1]);
         final n = args.length > 2 ? parseZahl(args[2]) : 1;

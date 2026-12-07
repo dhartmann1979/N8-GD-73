@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0003u // 0.3
-#define SONDE_TEXT "N8-GD-73 Sonde 0.3"
+#define SONDE_VERSION 0x0004u // 0.4
+#define SONDE_TEXT "N8-GD-73 Sonde 0.4"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -63,6 +63,7 @@ enum {
 
 static volatile uint32_t stage;
 static volatile uint32_t faults, fault_vec, fault_pc, fault_stage;
+static uint32_t pcgcctl_boot; // PCGCCTL, wie der Bootloader es hinterließ
 
 int main(void);
 void sonde_fault(uint32_t vec, uint32_t pc);
@@ -107,6 +108,7 @@ void sonde_fault(uint32_t vec, uint32_t pc) {
 #define DOEPCTL(n) REG(USB + 0xB00 + 0x20 * (n))
 #define DOEPINT(n) REG(USB + 0xB08 + 0x20 * (n))
 #define DOEPTSIZ(n) REG(USB + 0xB10 + 0x20 * (n))
+#define PCGCCTL REG(USB + 0xE00) // Bit 0 StopPclk (PHY-Takt aus), Bit 1 GateHclk (AHB-Takt aus)
 #define FIFO(n) REG(USB + 0x1000 * ((n) + 1))
 
 #define GINT_RXFLVL (1u << 4)
@@ -325,6 +327,11 @@ static void usb_init(int careful) {
 	// Ein Bootloader, der sich vor dem Sprung abmeldet, kann die Pull-ups hier fest abgeschaltet haben: dann sähe der
 	// Rechner nie ein Gerät (hardware-dm32.md 3.11, GGPIO)
 	if (!careful) GGPIO = (GGPIO & ~((1u << 16) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
+	// Ab 0.4: PHY- und AHB-Takt im Kern freigeben. Ein Bootloader, der sich vor dem Sprung abmeldet, kann den Kern
+	// schlafen gelegt haben (StopPclk). Der Kern-Reset löscht PCGCCTL nicht. Dann zieht der Kern zwar den Pull-up an,
+	// der Rechner sieht ein Gerät, aber ohne PHY-Takt kommt keine Antwort: "device descriptor read/64, error -110"
+	if (!faults) pcgcctl_boot = PCGCCTL;
+	PCGCCTL = 0;
 	stage = ST_PAD;
 	delay(2000000);
 	wait_ahb_idle();
@@ -378,7 +385,8 @@ static void handle_cmd(void) {
 		put32(r + 24, (faults & 0xFFFFu) | (stage & 0xFFu) << 16 | (fault_stage & 0xFFu) << 24);
 		put32(r + 28, fault_vec);
 		put32(r + 32, fault_pc);
-		n = 36;
+		put32(r + 36, pcgcctl_boot); // ab 0.4
+		n = 40;
 		for (const char *s = SONDE_TEXT; *s && n < 63; s++) r[n++] = (uint8_t)*s;
 		r[n++] = 0;
 		break;
@@ -426,6 +434,7 @@ static void usb_poll(void) {
 	uint32_t st = GINTSTS;
 	if (st & GINT_USBRST) {
 		GINTSTS = GINT_USBRST;
+		PCGCCTL = 0;
 		usb_reset();
 	}
 	if (st & GINT_ENUMDNE) {
@@ -435,6 +444,10 @@ static void usb_poll(void) {
 		ep0_arm_out();
 	}
 	if (st & GINT_USBSUSP) GINTSTS = GINT_USBSUSP;
+	if (st & (1u << 31)) { // Wakeup: Takt wieder an
+		GINTSTS = 1u << 31;
+		PCGCCTL = 0;
+	}
 	while (GINTSTS & GINT_RXFLVL) {
 		uint32_t rx = GRXSTSP;
 		uint32_t ep = rx & 0xF, cnt = (rx >> 4) & 0x7FF, sts = (rx >> 17) & 0xF;

@@ -70,8 +70,16 @@ class SondeInfo {
   /// Ab 0.3: Zahl der CPU-Ausnahmen seit dem Einschalten, Startschritt jetzt und bei der letzten Ausnahme, deren
   /// Nummer (PSR-VEC) und Adresse (EPC). Vor 0.3 alles 0.
   final int faults, stage, faultStage, faultVector, faultPc;
+
+  /// Ab 0.4: PCGCCTL (Takt-Schlafbits des USB-Kerns), wie der Bootloader es hinterließ. Vorher -1.
+  final int pcgcctlBoot;
   SondeInfo(this.version, this.usbId, this.devStatus, this.clockGates, this.pad, this.text,
-      {this.faults = 0, this.stage = 0, this.faultStage = 0, this.faultVector = 0, this.faultPc = 0});
+      {this.faults = 0,
+      this.stage = 0,
+      this.faultStage = 0,
+      this.faultVector = 0,
+      this.faultPc = 0,
+      this.pcgcctlBoot = -1});
   String get versionText => '${version >> 8}.${version & 0xFF}';
 
   /// Eine Zeile zu den Ausnahmen, leer vor 0.3.
@@ -146,7 +154,7 @@ class Sonde {
     if (r.length < 16) throw SondeException('Antwort zu kurz');
     final version = r[0] | r[1] << 8;
     // Ab Version 0.2 steht GGPIO (USB-Pad) vor dem Text, ab 0.3 zusätzlich drei Worte zu Ausnahmen
-    final textAt = version >= 3 ? 32 : version >= 2 ? 20 : 16;
+    final textAt = version >= 4 ? 36 : version >= 3 ? 32 : version >= 2 ? 20 : 16;
     if (r.length < textAt) throw SondeException('Antwort zu kurz');
     final t = r.sublist(textAt);
     final z = t.indexOf(0);
@@ -157,7 +165,8 @@ class Sonde {
         stage: (f >> 16) & 0xFF,
         faultStage: (f >> 24) & 0xFF,
         faultVector: version >= 3 ? _get32(r, 24) : 0,
-        faultPc: version >= 3 ? _get32(r, 28) : 0);
+        faultPc: version >= 3 ? _get32(r, 28) : 0,
+        pcgcctlBoot: version >= 4 ? _get32(r, 32) : -1);
   }
 
   /// [count] Worte ab [addr] lesen (beliebig viele, in Stücken zu 14).

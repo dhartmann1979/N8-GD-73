@@ -2,14 +2,27 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
-## 0.5.2 – 07.12.2026 – Sonde 0.3: Start unabhängig vom Bootloader, Startbefehl 0x33
+## 0.5.2 – 07.12.2026 – Sonde 0.4: Start unabhängig vom Bootloader, USB-Takt, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
 keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
 welchem Zustand der Bootloader das Funkgerät übergibt, und bringt ein Werkzeug, mit dem sich am Gerät klären lässt,
 ob der Bootloader die Sonde überhaupt startet.
 
-**Sonde 0.3 (`n8-gd73-sonde.bin`, 2.784 Byte):**
+**Neuer Befund (dmesg, 07.12.2026):** Nach dem Einschalten ohne PTT meldet sich zuerst der Bootloader
+(`1206:0227`), dann **meldet er sich ab** („USB disconnect“), und gut 2 s später erscheint wiederholt ein neues
+Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor read/64, error -110`, beim ersten Test
+auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
+sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
+
+**Sonde 0.4 (`n8-gd73-sonde.bin`, 2.876 Byte):** wie 0.3, dazu:
+- **USB-Takt im Kern freigeben:** PCGCCTL (0x13000E00) auf 0, beim Start, bei jedem USB-Reset und beim Aufwachen.
+  Ein Bootloader, der sich vor dem Sprung abmeldet, legt den Kern typischerweise schlafen (StopPclk: PHY-Takt aus).
+  Der Kern-Reset löscht dieses Register nicht. Ohne PHY-Takt zieht der Kern den Pull-up an, empfängt aber nichts:
+  genau das Bild aus dmesg.
+- INFO meldet PCGCCTL so, wie der Bootloader es hinterließ.
+
+**Sonde 0.3 (Zwischenstand, nur im Branch):**
 - **Läuft ganz aus dem RAM.** Im Flash steht nur noch der Einsprung; er kopiert Code, Konstanten und Daten ins SRAM
   (ab 0x20000) und springt dorthin. Lässt der Bootloader den Flash-Controller langsam (Einzelbit-Modus, ohne Cache,
   so beim DM-32 gemessen), brauchte die Wartezeit am Anfang der Sonde 0.2 viele Sekunden.

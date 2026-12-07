@@ -7,7 +7,7 @@ sich per USB, und der Rechner liest damit Register und Pins des laufenden Funkge
 welche Taste, LED und welcher Baustein an welchem Pin hängt. Das ist die Grundlage für die eigentliche N8-Firmware.
 
 Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in der App und in jedem Release
-(`n8-gd73-sonde.bin`, etwa 2,7 KB).
+(`n8-gd73-sonde.bin`, etwa 2,9 KB).
 
 ![Seite Sonde in der App](screenshots/sonde.png)
 
@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.3“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.4“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -67,6 +67,26 @@ Was **nicht** in Frage kommt: eine Prüfsumme, Länge oder Endmarke im Abbild. D
 haben keinen Kopf, keine Prüfsumme und kein Längenfeld; sie enden einfach auf Nullbytes. Geprüft nur über
 Metadaten (Größe, Anfang, Ende, Prüfsummen über die ganze Datei), ohne den Code zu zerlegen. Die ersten 6 Byte der
 Sonde sind dieselben wie dort (`2C 11 01 C0 20 64`), an `+0xB0` steht derselbe PSR-Wert.
+
+### Befund: Der Bootloader startet die Sonde (dmesg)
+
+Zweite Messung mit `sudo dmesg -w`: Der Bootloader meldet sich beim Einschalten an, dann **ab** („USB disconnect“),
+und gut 2 s später erscheint immer wieder ein neues Full-Speed-Gerät ohne Kennung:
+
+```
+usb 7-1.1.3.1.4: Product: walkie-talkie-C7000          ← Bootloader
+usb 7-1.1.3.1.4: USB disconnect, device number 24      ← Bootloader meldet sich ab und springt
+usb 7-1.1.3.1.4: new full-speed USB device number 25   ← Sonde: Pull-up an
+usb 7-1.1.3.1.4: new full-speed USB device number 26
+usb 7-1.1.3.1.4: device descriptor read/64, error -110 ← keine Antwort auf GET_DESCRIPTOR
+usb 7-1.1.3.1.4: new full-speed USB device number 27
+```
+
+Vermutung A scheidet aus: Der Sprung findet statt, die Sonde läuft und schaltet den Pull-up. Ihr USB-Kern antwortet
+aber nicht. `lsusb` zeigt so ein Gerät nicht, deshalb sah der erste Test nur den Bootloader. Wahrscheinlichste
+Ursache: Der Bootloader legt beim Abmelden den Kern schlafen (PCGCCTL.StopPclk, PHY-Takt aus), und der Kern-Reset
+löscht das nicht. **Sonde 0.4** setzt PCGCCTL beim Start, bei jedem USB-Reset und beim Aufwachen auf 0 und meldet
+den vorgefundenen Wert.
 
 ### Sonde 0.3: unabhängig vom Bootloader
 
