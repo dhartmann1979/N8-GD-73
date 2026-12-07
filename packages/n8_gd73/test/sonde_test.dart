@@ -14,7 +14,7 @@ class SimSonde implements SondeLink {
   int get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
   List<int> u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   bool stale = false; // schickt vor jeder Antwort eine alte
-  int version = 7;
+  int version = 8;
   int faults = 0, faultStage = 0, faultVec = 0, faultPc = 0;
 
   @override
@@ -69,8 +69,8 @@ void main() {
     final sim = SimSonde();
     final s = Sonde(sim);
     final i = await s.info();
-    expect(i.text, 'N8-GD-73 Sonde 0.7');
-    expect(i.versionText, '0.7');
+    expect(i.text, 'N8-GD-73 Sonde 0.8');
+    expect(i.versionText, '0.8');
     expect(t0(await s.takt()), contains('Kern-Reset fertig (PHY-Takt läuft): ja, AHB'));
     final t = await s.takt();
     expect(t.aktionText, 'PLL neu eingestellt');
@@ -161,10 +161,10 @@ void main() {
         contains('Sonde hat sich gemeldet'));
   });
 
-  test('Sonden-Abbild 0.7: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
+  test('Sonden-Abbild 0.8: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
     final b = File('../../app/assets/firmware/n8-gd73-sonde.bin').readAsBytesSync();
     expect(b.sublist(0, 6), [0x2C, 0x11, 0x01, 0xC0, 0x20, 0x64]);
     expect(b.sublist(0xB0, 0xB4), [0x00, 0x01, 0x00, 0x80]);
-    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.7'));
+    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.8'));
   });
 }

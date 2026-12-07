@@ -146,7 +146,7 @@ class SondeTakt {
       if (w.length >= 12)
         'USB: DCTL beim Start ${h(w[9])}${w[9] & 0xC != 0 ? ' (globales NAK gesetzt!)' : ''}, globales NAK ${w[10]}× gelöscht, '
             '${w[11]} SETUP-Pakete verarbeitet',
-      if (w.length >= 13) 'Morse-Bits (0.7): ${morseText(w[12])}',
+      if (w.length >= 13) 'Morse-Bits (ab 0.7): ${morseText(w[12])}',
     ].join('\n');
   }
 }

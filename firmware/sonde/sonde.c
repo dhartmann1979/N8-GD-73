@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0007u // 0.7
-#define SONDE_TEXT "N8-GD-73 Sonde 0.7"
+#define SONDE_VERSION 0x0008u // 0.8
+#define SONDE_TEXT "N8-GD-73 Sonde 0.8"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -355,7 +355,10 @@ static void usb_reset(void) {
 // Der Pull-up wird zweifach geschaltet: über DCTL.SftDiscon (Kern) und über GGPIO Bits 29:28 (Pad: 2 = fest an,
 // 3 = fest aus), damit das Signal auch durchkommt, wenn der Kern ohne PHY-Takt steht.
 
-#define SLOT 20000000u // Schleifendurchläufe je Schlitz (je etwa 10 Takte: 1,2 s bei 168 MHz, 8 s bei 24 MHz)
+// 0.7 am Gerät: ein Schlitz von 20 Mio. Durchläufen dauerte etwa 4,5 s. Der Rechner hängt aber nach jeder Anmeldung
+// bis zu 17 s in seinen Wiederholungen (-110) und übersieht in der Zeit weitere Anmeldungen. Ab 0.8 deshalb 4-mal so
+// lange Schlitze (etwa 18 s) und nur ein kurzer Puls am Anfang (1/8 Schlitz, etwa 2 s)
+#define SLOT 80000000u // Schleifendurchläufe je Schlitz
 
 enum {
 	DB_CORE_ID = 1u << 0,	   // GSNPSID liest 0x4F54270A: AHB-Takt zum Kern läuft
@@ -379,9 +382,9 @@ static void pullup(int on) {
 
 static void send_bit(int one) {
 	pullup(one);
-	delay(SLOT / 2);
+	delay(SLOT / 8);
 	pullup(0);
-	delay(SLOT / 2);
+	delay(SLOT - SLOT / 8);
 }
 
 static void usb_diag(void) {
@@ -403,11 +406,11 @@ static void usb_diag(void) {
 	diag_bits = d;
 
 	pullup(0);
-	delay(SLOT);
+	delay(SLOT / 4);
 	send_bit(1);
 	send_bit(1);
 	for (int b = 0; b < 8; b++) send_bit((d >> b) & 1u);
-	delay(2 * SLOT);
+	delay(SLOT / 2);
 	GGPIO &= ~(3u << 28); // Pull-up wieder vom Kern steuern lassen
 }
 

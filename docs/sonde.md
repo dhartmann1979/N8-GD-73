@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.7“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.8“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -128,9 +128,10 @@ morst deshalb vor dem USB-Start 10 Bits über den D+-Pull-up (DCTL.SftDiscon und
 | 9 | PCGCCTL vom Bootloader gesetzt |
 | 10 | PHY-Takt-Freigabe (CLK_MGR 0x02C Bit 16) beim Start an |
 
-Bei 1 ist der Pull-up die erste Hälfte des Schlitzes an (dmesg: neues Gerät), bei 0 bleibt er aus. Ein Schlitz sind
-20 Millionen Schleifendurchläufe, etwa 10 Takte je Durchlauf: rund 1,2 s bei 168 MHz, 8 s bei 24 MHz. Danach 2 leere
-Schlitze, dann der normale USB-Start. Auswerten: Zeitstempel aller „new full-speed USB device“ nach dem „USB
+Bei 1 ist der Pull-up das erste Achtel des Schlitzes an (dmesg: neues Gerät), bei 0 bleibt er aus. Ab 0.8 ist ein
+Schlitz 80 Millionen Schleifendurchläufe lang, am GD-73 etwa 18 s (0.7 mit 20 Millionen: gemessen etwa 4,5 s, zu
+kurz, weil der Rechner nach jeder Anmeldung bis zu 17 s in Wiederholungen hängt und weitere Anmeldungen übersieht).
+Vor dem ersten Bit ein Viertel Schlitz Pause, nach dem letzten ein halber, dann der normale USB-Start. Auswerten: Zeitstempel aller „new full-speed USB device“ nach dem „USB
 disconnect“ des Bootloaders; Bit n ist 1, wenn um Start + (n − 1) × Schlitzlänge eine Anmeldung kommt.
 
 **Zeitablauf beachten:** Im dmesg-Bild blieb der Bootloader nach dem Einschalten ohne PTT etwa 80 s am USB, bevor er
