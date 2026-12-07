@@ -129,9 +129,9 @@ class SondeTakt {
   bool get wieOriginal => w.length >= 15 && (w[14] >> 24) == 12;
 
   String get aktionText => wieOriginal
-      ? (action & 1 == 1 ? 'Takt wie die Originalfirmware eingestellt (168 MHz, USB 48 MHz)' : 'Takt lief schon wie in der Originalfirmware, nichts geändert') +
-          (action & 0x80 != 0 ? ', PLL rastete NICHT ein' : '') +
-          (action & 0x40 != 0 ? ', Umschaltung auf den PLL nicht bestätigt' : '') +
+      ? '${action & 1 == 1 ? 'Takt wie die Originalfirmware eingestellt (168 MHz, USB 48 MHz)' : 'Takt lief schon wie in der Originalfirmware, nichts geändert'}'
+          '${action & 0x80 != 0 ? ', PLL rastete NICHT ein' : ''}'
+          '${action & 0x40 != 0 ? ', Umschaltung auf den PLL nicht bestätigt' : ''}'
           ', alle Taktfreigaben an'
       : w.length >= 15 ? 'Takt-Suche' : switch (action & 0x7F) {
         0 => 'nichts geändert',
