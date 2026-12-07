@@ -11,7 +11,7 @@
 | 5 | CPS: Betriebsart AFU/Freifunk, Grundeinstellungen, Band-/Frequenzpläne, RepeaterMap, verschlüsselte DB | ✅ 0.3.0 |
 | 6 | Flasher am Gerät: Chip-ID lesen, dann die Originalfirmware neu schreiben | ✅ 0.3.6 (v1.06 → v1.05, 49 min); 0.4.0: 7 min |
 | 7 | Hardware: Platinenfotos (RF-Chip, Display, SPI-Flash), Pinbelegung | 🔶 AT1846S und M25PE16 bekannt; Display offen. Pins mit der [Sonde](sonde.md) messen (0.5.0; Start aus dem Bootloader in Klärung, 0.5.2) |
-| 8 | C-SKY-Disassembler einrichten, Treiber für Display/Tasten/RF im Abbild finden | offen |
+| 8 | C-SKY-Disassembler einrichten, Treiber für Display/Tasten/RF im Abbild finden | 🔶 0.5.3: Disassembler läuft (eigener Compiler), Takt und USB verstanden ([Analyse](originalfirmware-analyse.md)); Display und Verdrahtung in Arbeit |
 | 9 | Vollständiges Flash-Abbild lesen (Bootloader + Kalibrierung) als Sicherung, über USB | offen |
 | 10 | Firmware-Basis festlegen: Board `gd73` in der N8-GD-88-Codebasis (RadioFoundry `hrc7000`, C) – siehe Hinweis unten | offen |
 | 11 | FM, dann DMR (Vokoder aus dem Original übernehmen wie beim DM-32/GD-88) | offen |
@@ -22,6 +22,9 @@
 
 Die Firmware selbst läuft auf dem C-SKY-Kern des HR_C7000 und wird in C gebaut (csky-elf-gcc) – Dart gibt es dort
 nicht. Alles auf dem Rechner (Flasher, Analyse, CPS, Werkzeuge) ist Dart/Flutter.
+
+Seit 08.12.2026 darf die Originalfirmware analysiert werden: nur nachsehen, alles neu bauen, nichts übernehmen,
+Erkenntnisse in eigenen Worten ([originalfirmware-analyse.md](originalfirmware-analyse.md)).
 
 RadioFoundry arbeitet nach strengen Clean-Room-Regeln: keine Disassembly und keine dekompilierten Herstellerprogramme
 als Quelle. Die Erkenntnisse in diesem Repository (Funktionskarte gegen dm32uv-re, Update-Protokoll aus dem

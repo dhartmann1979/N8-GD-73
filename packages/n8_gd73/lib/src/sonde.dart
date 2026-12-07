@@ -125,7 +125,15 @@ class SondeTakt {
   /// USB-Takt in kHz aus PLL-Wort und Teiler: VCO / 2 / (n + 1).
   static int usbKhz(int pll, int usb) => vcoKhz(pll) ~/ 2 ~/ ((usb & 0x1F) + 1);
 
-  String get aktionText => w.length >= 15 ? 'Takt-Suche' : switch (action & 0x7F) {
+  /// Ab 0.12 (Byte 63 der Antwort = 12): Takt wie die Originalfirmware, keine Takt-Suche mehr.
+  bool get wieOriginal => w.length >= 15 && (w[14] >> 24) == 12;
+
+  String get aktionText => wieOriginal
+      ? (action & 1 == 1 ? 'Takt wie die Originalfirmware eingestellt (168 MHz, USB 48 MHz)' : 'Takt lief schon wie in der Originalfirmware, nichts geändert') +
+          (action & 0x80 != 0 ? ', PLL rastete NICHT ein' : '') +
+          (action & 0x40 != 0 ? ', Umschaltung auf den PLL nicht bestätigt' : '') +
+          ', alle Taktfreigaben an'
+      : w.length >= 15 ? 'Takt-Suche' : switch (action & 0x7F) {
         0 => 'nichts geändert',
         1 => 'PLL aus dem Quarzbetrieb gestartet',
         2 => 'nur USB-Teiler gesetzt',
@@ -147,7 +155,8 @@ class SondeTakt {
         'USB: DCTL beim Start ${h(w[9])}${w[9] & 0xC != 0 ? ' (globales NAK gesetzt!)' : ''}, globales NAK ${w[10]}× gelöscht, '
             '${w[11]} SETUP-Pakete verarbeitet',
       if (w.length >= 13) 'Selbstdiagnose (ab 0.7): ${morseText(w[12])}',
-      if (w.length >= 15)
+      if (wieOriginal) 'Gültige Gerätebeschreibungs-Anfragen: ${(w[14] >> 16) & 0xFF}',
+      if (w.length >= 15 && !wieOriginal)
         'Takt-Suche (ab 0.10): Versuch ${w[14] & 0xFF} von ${(w[14] >> 8) & 0xFF}, ${(w[14] >> 16) & 0xFF} gültige Anfragen, '
             'CPU ${(w[0] & 0x40) != 0 ? 'auf dem Quarz' : 'auf dem PLL'}',
       if (w.length >= 14) 'GGPIO (USB-Pad) beim Start: ${h(w[13])}${(w[13] >> 17) & 3 != 0 ? ' (Pad im Suspend!)' : ''}${w[13] & (1 << 16) != 0 ? ' (Pad abgeschaltet!)' : ''}',

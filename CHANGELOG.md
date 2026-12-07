@@ -2,6 +2,29 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.3 – 08.12.2026 – Sonde 0.12 startet wie die Originalfirmware; Analyse der Originalfirmware
+
+Ab heute dürfen wir in die Originalfirmware hineinsehen (Entscheidung Daniel): **nur nachsehen, alles neu bauen**,
+keinen Code und keine Bytes übernehmen, die Erkenntnisse in eigenen Worten festhalten. Herstellerdateien bleiben
+außerhalb des Repos. Neue Seite [docs/originalfirmware-analyse.md](docs/originalfirmware-analyse.md) mit Werkzeug,
+Einzelschritten und Ergebnissen.
+
+**Was die Originalfirmware nach dem Sprung tut (in eigenen Worten):**
+- Startcode: Ausnahmetabelle ins RAM, Befehls-Cache für den Flash an, Programmteile ins SRAM ab 0x10000 kopieren,
+  Daten in einen zweiten RAM bei 0x18000800.
+- Takt: **24-MHz-Quarz** (nicht 29 MHz), PLL 672 MHz, CPU 168 MHz, Peripherie 42 MHz, USB 48 MHz. Am Ende schaltet sie
+  **alle Taktfreigaben** ein (0x1100002C = 0xFFFFFFFF). Die Sonde hatte nur Bit 16 und 17 gesetzt.
+- USB: 10-ms-Impuls auf dem Pad (GGPIO Bits 29:21), Kern-Reset, Full-Speed-PHY in GUSBCFG (Bits 5 und 6, Turnaround 9),
+  FIFOs 51/16/32/23 Worte, Full Speed in DCFG. DCTL und PCGCCTL fasst sie nie an.
+- Danach meldet sie sich selbst als **1206:0227** („walkie-talkie-C7000“), mit denselben Kennungen wie der
+  Bootloader. Ein Normalstart sieht im dmesg also aus wie der Bootloader.
+
+**Sonde 0.12 (`n8-gd73-sonde.bin`, 3.768 Byte):** folgt diesem Ablauf Schritt für Schritt in eigenem Code. Die
+Takt-Suche aus 0.10/0.11 entfällt. Befehl 5 meldet (Byte 63 = 12), ob der Takt umgestellt wurde, ob der PLL
+einrastete und wie viele gültige Anfragen ankamen. App und Kommandozeile zeigen das als Text an.
+
+Doku: Hardware-Seite um den Systemtakt ergänzt, Fahrplan Schritt 8 aktualisiert, Sonden-Doku mit Testanleitung 0.12.
+
 ## 0.5.2 – 07.12.2026 – Sonde 0.11: übernimmt den laufenden USB-Kern des Bootloaders, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,

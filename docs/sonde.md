@@ -17,7 +17,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 |---|---|
 | Pins | Die Sonde ändert keinen Pin. Alle GPIO bleiben, wie der Bootloader sie hinterlässt. Schreiben tut nur der Rechner, auf Befehl |
 | Sender | Die Sonde schaltet keinen Sender. Pins, die Sender oder Endstufe schalten könnten, erst anfassen, wenn eine Dummy-Last dranhängt |
-| Takt | bleibt, wie der Bootloader ihn einstellt (der Bootloader nutzt USB selbst) |
+| Takt | ab 0.12 wie die Originalfirmware: 24-MHz-Quarz, CPU 168 MHz, USB 48 MHz, alle Taktfreigaben an ([Analyse](originalfirmware-analyse.md)) |
 | Watchdog | Die Sonde füttert ihn ab dem ersten Befehl nach der Startsignatur, falls der Bootloader ihn scharf gelassen hat |
 | Ausnahmen | Ab 0.3 eigene Ausnahmetabelle: Eine CPU-Ausnahme startet nur den USB-Teil neu und wird gemeldet (Nummer, Adresse, Startschritt) |
 | Bootloader | bleibt unberührt. Zurück zur Originalfirmware geht es immer: PTT halten, einschalten, v1.06 schreiben |
@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.11“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.12“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -38,6 +38,20 @@ Linux: Die udev-Regel aus [linux-udev.md](linux-udev.md) erlaubt den Zugriff ohn
 Windows bindet WinUSB von selbst (MS-OS-Beschreibung in der Sonde), ein Treiber ist nicht nötig.
 
 ## Fehlersuche: die Sonde meldet sich nicht
+
+### Sonde 0.12: Start wie die Originalfirmware (08.12.2026)
+
+Seit dem 08.12.2026 dürfen wir in der Originalfirmware nachsehen, wie sie Takt und USB nach dem Sprung einrichtet
+([originalfirmware-analyse.md](originalfirmware-analyse.md)). Sie stellt den Takt vollständig selbst ein (24-MHz-Quarz,
+168 MHz, USB 48 MHz) und schaltet dann **alle** Taktfreigaben ein. Die Sonde hatte nur die zwei USB-Freigaben
+gesetzt, das passt genau zu „Gerät erscheint, antwortet aber nie“. Für USB macht sie einen kurzen Pad-Impuls, einen
+Kern-Reset und stellt den Full-Speed-PHY, die FIFOs und die Geschwindigkeit ein, DCTL fasst sie nie an.
+
+Sonde 0.12 (3.768 Byte) folgt diesem Ablauf in eigenem Code. Befehl 5 meldet, ob sie den Takt umgestellt hat, ob der
+PLL einrastete, und wie viele gültige Anfragen kamen.
+
+**Test:** Sonde 0.12 schreiben, ohne PTT einschalten, `sudo dmesg -w` 2 Minuten laufen lassen. Erscheint `1209:0001`
+„N8-GD-73 Sonde 0.12“: in der App *Verbinden* und die Taktzeilen kopieren.
 
 Nach dem Einschalten ohne PTT zeigt `lsusb`, wer am USB hängt. Die App und `n8gd73 sonde` sagen das unter Linux
 selbst.
