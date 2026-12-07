@@ -59,11 +59,13 @@ class Gd73Flasher {
   /// Funkgerät nie, solange man nur liest – schickt man dasselbe Paket noch einmal, kommt die Bestätigung sofort,
   /// manchmal erst nach mehreren Wiederholungen. Ein voller Lauf mit 300 ms (v0.3.6) brauchte 49 min für 8240 Pakete,
   /// davon 2571 mit Wiederholung, und die Firmware startete danach normal: Wiederholungen schaden also nicht, das
-  /// Funkgerät übernimmt jedes Paket nur einmal. Deshalb wird nach 50 ms nachgeschickt.
+  /// Funkgerät übernimmt jedes Paket nur einmal. Mit 50 ms (v0.4.0) waren es 428 s, im Mittel drei Wiederholungen je
+  /// betroffenes Paket – fast so viele wie mit 300 ms (3,7). Das Funkgerät braucht also offenbar eine Anzahl weiterer
+  /// Sendungen, keine Wartezeit. Deshalb wird nach 10 ms nachgeschickt.
   final Duration resendAfter, giveUpAfter, packetGap;
   Gd73Flasher(this.t,
       {this.pause = const Duration(milliseconds: 30),
-      this.resendAfter = const Duration(milliseconds: 50),
+      this.resendAfter = const Duration(milliseconds: 10),
       this.giveUpAfter = const Duration(seconds: 30),
       this.packetGap = const Duration(milliseconds: 3)});
 

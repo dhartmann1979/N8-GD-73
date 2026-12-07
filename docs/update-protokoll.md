@@ -70,7 +70,7 @@ Byte 3 = `0x04` heißt Abbruch durch das Funkgerät.
      gezählt; das Paket geht dann **nicht** noch einmal raus. Abbruch nach 100 solchen Antworten.
    - Nullbytes und leere Lesungen heißen „beschäftigt“: weiter warten. Nach 50 ms ohne gültige Antwort wird dasselbe
      Paket wiederholt (das Original: ~6 s), nach 30 s abgebrochen. Auf der Kommandozeile einstellbar:
-     `n8gd73 write <datei> --resend-ms 50 --gap-ms 3`.
+     `n8gd73 write <datei> --resend-ms 10 --gap-ms 3`.
    - Zwischen zwei Paketen 3 ms Pause.
    - Eine späte Bestätigung eines früheren Pakets (nach einer Wiederholung) wird übersprungen.
 
@@ -85,6 +85,17 @@ Folgerungen:
 - Das Funkgerät übernimmt jedes Paket nur einmal, auch wenn es mehrfach ankommt. Wiederholungen sind sicher.
 - Fast die ganze Laufzeit war Warten auf die nächste Wiederholung. Seit 0.4.0 wird deshalb nach 50 ms nachgeschickt.
 - Am Ende steht im Protokoll eine Verteilung („Wiederholungen je Paket: 1×: …, 2×: …“) und die Wartezeit dafür.
+
+**Zweiter Lauf (0.4.0, 50 ms):** v1.06 geschrieben, 8241 Pakete in 428 s (7 min), davon 389,5 s Warten. 2542 Pakete
+mit Wiederholung, insgesamt 7634; Verteilung 1×: 966, 2×: 511, 3×: 346, 4×: 209, 5+×: 510.
+
+| Abstand | Laufzeit | Pakete mit Wiederholung | Wiederholungen je betroffenes Paket |
+|---|---|---|---|
+| 300 ms (0.3.6) | 2926 s | 2571 | 3,7 |
+| 50 ms (0.4.0) | 428 s | 2542 | 3,0 |
+
+Die Zahl der nötigen Wiederholungen bleibt fast gleich, die Wartezeit schrumpft mit dem Abstand. Das Funkgerät
+braucht also weitere Sendungen, keine Zeit. Seit 0.4.1 wird nach 10 ms nachgeschickt.
    - Der Zähler steigt nur, wenn das Funkgerät ihn bestätigt.
 5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten.
 

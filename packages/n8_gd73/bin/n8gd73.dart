@@ -24,7 +24,7 @@ Future<void> main(List<String> argv) async {
   p.addCommand('id');
   p.addCommand('write', ArgParser()..addFlag('start', help: 'danach starten (0x33, ungetestet)', negatable: false)
     ..addFlag('force', help: 'auch ohne Original-Startcode schreiben', negatable: false)
-    ..addOption('resend-ms', help: 'Paket ohne Bestätigung nach so vielen ms erneut senden', defaultsTo: '50')
+    ..addOption('resend-ms', help: 'Paket ohne Bestätigung nach so vielen ms erneut senden', defaultsTo: '10')
     ..addOption('gap-ms', help: 'Pause nach jeder Bestätigung in ms', defaultsTo: '3'));
   p.addCommand('packets', ArgParser()..addOption('out', abbr: 'o'));
   p.addCommand('fetch', ArgParser()
@@ -108,7 +108,7 @@ Uint8List _readArg(ArgResults c) {
 }
 
 Future<void> _withRadio(String? lib, Future<void> Function(Gd73Flasher) body,
-    {Duration resendAfter = const Duration(milliseconds: 50), Duration packetGap = const Duration(milliseconds: 3)}) async {
+    {Duration resendAfter = const Duration(milliseconds: 10), Duration packetGap = const Duration(milliseconds: 3)}) async {
   final t = UsbTransport.find(libusbPath: lib);
   if (t == null) {
     stderr.writeln('Kein GD-73 im Update-Modus gefunden (USB 1206:0227).\n$updateHint');
