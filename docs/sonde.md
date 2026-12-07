@@ -7,7 +7,7 @@ sich per USB, und der Rechner liest damit Register und Pins des laufenden Funkge
 welche Taste, LED und welcher Baustein an welchem Pin hängt. Das ist die Grundlage für die eigentliche N8-Firmware.
 
 Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in der App und in jedem Release
-(`n8-gd73-sonde.bin`, etwa 3,6 KB).
+(`n8-gd73-sonde.bin`, etwa 3,3 KB).
 
 ![Seite Sonde in der App](screenshots/sonde.png)
 
@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.5“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.6“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -95,9 +95,24 @@ Bootloader PLL und Teiler hinterlässt, und stellt 48 MHz her (PLL starten, nur 
 672 MHz VCO, wie RadioFoundry `platform/hrc7000/clock.c`). Befehl 5 meldet Ausgangslage und Aktion
 (`n8gd73 sonde info`, App beim Verbinden). Annahme: 24-MHz-Systemquarz wie bei DM-32 und DB25-D.
 
+**Ergebnis 0.5:** Am USB tat sich gar nichts mehr. Das Umstellen des Takts legt die Sonde lahm; der Bootloader
+hinterlässt den Takt anders als angenommen. Mit 0.4 (Takt unverändert) kam dagegen die Anmeldung, und `-110` ist eine
+Zeitüberschreitung, kein Protokollfehler (das wären `-71` oder `-62`). Der Kern nimmt also das SETUP an und sendet die
+Daten nie.
+
+**Sonde 0.6** geht auf 0.4 zurück, ändert keinen Takt mehr (Befehl 5 liest ihn nur ab) und löscht **globales IN- und
+OUT-NAK** (DCTL Bits 8 und 10) beim Verbinden und immer, wenn der Kern es meldet (GINTSTS Bits 6 und 7). Hat der
+Bootloader vor dem Sprung „global IN NAK“ gesetzt, beantwortet der Kern jedes IN mit NAK: SETUP angenommen, Daten
+nie, also `-110`. Befehl 5 meldet zusätzlich DCTL beim Start, die Zahl der gelöschten NAKs und der verarbeiteten
+SETUP-Pakete.
+
+**Zeitablauf beachten:** Im dmesg-Bild blieb der Bootloader nach dem Einschalten ohne PTT etwa 80 s am USB, bevor er
+sich abmeldete und die Sonde startete. Er wartet mit gestecktem USB offenbar eine Weile auf das Update-Programm.
+Deshalb nach dem Einschalten mindestens 2 Minuten zusehen.
+
 | cmd | Name | Antwort |
 |---|---|---|
-| 5 | TAKT (ab 0.5) | Aktion (0 nichts, 1 PLL gestartet, 2 nur USB-Teiler, 3 PLL neu; +0x80 nicht eingerastet), beim Start CTRL, PLL, DIV, USB, Freigaben; jetzt CTRL, PLL, USB |
+| 5 | TAKT (ab 0.5, ab 0.6 nur lesend) | Aktion (0 nichts, 1 PLL gestartet, 2 nur USB-Teiler, 3 PLL neu; +0x80 nicht eingerastet), beim Start CTRL, PLL, DIV, USB, Freigaben; jetzt CTRL, PLL, USB |
 
 ### Sonde 0.3: unabhängig vom Bootloader
 

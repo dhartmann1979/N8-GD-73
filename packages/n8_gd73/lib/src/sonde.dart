@@ -97,7 +97,7 @@ const Map<String, int> gpioBanks = {'A': 0x14020000, 'B': 0x14100000, 'C': 0x141
 
 /// Takt-Register des HR_C7000 aus Sicht der Sonde (ab 0.5), Befehl 5.
 class SondeTakt {
-  final List<int> w; // Aktion, CTRL, PLL, DIV, USB, GATES beim Start; CTRL, PLL, USB jetzt
+  final List<int> w; // Aktion, CTRL, PLL, DIV, USB, GATES beim Start; CTRL, PLL, USB jetzt; ab 0.6 DCTL, NAK, SETUP
   SondeTakt(this.w);
   int get action => w[0];
 
@@ -127,6 +127,9 @@ class SondeTakt {
           '(USB-Takt ${(usbKhz(w[2], w[4]) / 1000).toStringAsFixed(1)} MHz), Freigaben ${h(w[5])}',
       'Sonde: $aktionText',
       'Jetzt: CTRL ${h(w[6])}, PLL ${h(w[7])}, USB ${h(w[8])} (USB-Takt ${(usbKhz(w[7], w[8]) / 1000).toStringAsFixed(1)} MHz)',
+      if (w.length >= 12)
+        'USB: DCTL beim Start ${h(w[9])}${w[9] & 0xC != 0 ? ' (globales NAK gesetzt!)' : ''}, globales NAK ${w[10]}× gelöscht, '
+            '${w[11]} SETUP-Pakete verarbeitet',
     ].join('\n');
   }
 }
@@ -240,7 +243,7 @@ class Sonde {
   Future<SondeTakt> takt() async {
     final r = await _call(SondeCmd.clocks, const []);
     if (r.length < 36) throw SondeException('Antwort zu kurz');
-    return SondeTakt([for (var i = 0; i < 9; i++) _get32(r, 4 * i)]);
+    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 12; i++) _get32(r, 4 * i)]);
   }
 
   Future<GpioSnapshot> gpio() async {

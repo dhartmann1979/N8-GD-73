@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
-## 0.5.2 – 07.12.2026 – Sonde 0.5: Start unabhängig vom Bootloader, eigener 48-MHz-USB-Takt, Startbefehl 0x33
+## 0.5.2 – 07.12.2026 – Sonde 0.6: Start unabhängig vom Bootloader, globales NAK, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
 keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
@@ -15,7 +15,18 @@ Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor re
 auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
 sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
 
-**Sonde 0.5 (`n8-gd73-sonde.bin`, 3.604 Byte):** Sonde 0.4 brachte am Gerät dasselbe Bild (`error -110`). 0.5 stellt
+**Sonde 0.6 (`n8-gd73-sonde.bin`, 3.264 Byte):** Sonde 0.5 hat am Gerät gar nichts mehr am USB gezeigt. Das
+Umstellen des Takts hat sie lahmgelegt; der Bootloader hinterlässt PLL und Teiler also anders als angenommen. Mit 0.4
+kam der Rechner dagegen bis zur Gerätebeschreibung, und `-110` ist eine Zeitüberschreitung, kein Protokollfehler:
+Der Kern nimmt das SETUP an, liefert die Daten aber nie. Der Takt reicht also. 0.6 geht deshalb auf 0.4 zurück und
+ändert keinen Takt mehr, dazu:
+- **Globales NAK löschen:** Beim Verbinden und immer, wenn der Kern es meldet, löscht die Sonde globales IN- und
+  OUT-NAK (DCTL CGINAK/CGONAK). Hat der Bootloader vor dem Sprung „global IN NAK“ gesetzt, beantwortet der Kern jedes
+  IN mit NAK: genau das Bild `device descriptor read/64, error -110`.
+- Befehl 5 liest den Takt nur noch ab (keine Änderung) und meldet zusätzlich DCTL beim Start, wie oft ein globales
+  NAK gelöscht wurde und wie viele SETUP-Pakete die Sonde verarbeitet hat.
+
+**Sonde 0.5 (Zwischenstand, nur im Branch, am Gerät gescheitert):** Sonde 0.4 brachte am Gerät dasselbe Bild (`error -110`). 0.5 stellt
 deshalb den 48-MHz-USB-Takt selbst her, wie RadioFoundry (`hardware-dm32.md` 1.1, `platform/hrc7000/clock.c`):
 - Läuft der Chip noch auf dem 24-MHz-Quarz oder ist der PLL nicht eingerastet: PLL auf 672 MHz VCO (168 MHz
   Systemtakt), USB-Teiler 6 = 48 MHz.

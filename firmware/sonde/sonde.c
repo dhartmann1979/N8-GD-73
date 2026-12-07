@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0005u // 0.5
-#define SONDE_TEXT "N8-GD-73 Sonde 0.5"
+#define SONDE_VERSION 0x0006u // 0.6
+#define SONDE_TEXT "N8-GD-73 Sonde 0.6"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -64,100 +64,32 @@ enum {
 static volatile uint32_t stage;
 static volatile uint32_t faults, fault_vec, fault_pc, fault_stage;
 static uint32_t pcgcctl_boot; // PCGCCTL, wie der Bootloader es hinterließ
+static uint32_t nak_clears;   // so oft ein globales NAK gelöscht (ab 0.6)
+static uint32_t setups;       // so viele SETUP-Pakete verarbeitet (ab 0.6)
+static uint32_t dctl_boot;    // DCTL, wie der Bootloader es hinterließ (ab 0.6)
 
 int main(void);
 void sonde_fault(uint32_t vec, uint32_t pc);
 
-// ───────────────────────────── 48-MHz-USB-Takt (ab 0.5) ─────────────────────────────
+// ───────────────────────────── Takt nur ablesen (ab 0.6) ─────────────────────────────
 //
-// Sonde 0.4 meldet sich am Bus an, antwortet aber nie (dmesg: "device descriptor read/64, error -110"). Ein Kern ohne
-// richtigen 48-MHz-PHY-Takt verhält sich genau so: Der Pull-up hängt am Pad, nicht am Takt. Der USB-Takt kommt aus
-// dem BPLL: VCO / 2 / (n + 1), n = CLK_MGR 0x028 Bits 4:0. Was der Bootloader vor dem Sprung mit PLL und Teiler
-// macht, wissen wir nicht. Deshalb stellt die Sonde den Takt selbst her, wie RadioFoundry (hardware-dm32.md 1.1,
-// platform/hrc7000/clock.c):
-//  - Läuft der Chip noch auf dem 24-MHz-Quarz (CTRL Bits 3:2 gesetzt) oder ist der PLL nicht eingerastet:
-//    PLL auf 672 MHz VCO (168 MHz Systemtakt), USB-Teiler 6 = 48 MHz.
-//  - Läuft er auf dem PLL und ergibt VCO / 2 ein ganzes Vielfaches von 48 MHz: nur den USB-Teiler passend setzen.
-//  - Sonst: kurz auf den Quarz, PLL auf 672 MHz, zurück.
-// Alles hier läuft aus dem RAM; der Flash-Controller wird nicht angefasst.
+// Sonde 0.5 hat den 48-MHz-USB-Takt selbst eingestellt (PLL wie RadioFoundry, 24-MHz-Quarz angenommen). Am Gerät
+// tat sich danach gar nichts mehr am USB: Der Bootloader hinterlässt den Takt also anders als angenommen, und das
+// Umstellen hat die Sonde lahmgelegt. Mit 0.4 (Takt unverändert) kam der Rechner dagegen bis zur Gerätebeschreibung
+// (error -110: Zeitüberschreitung, kein Protokollfehler). Der Takt reicht also. Ab 0.6 liest die Sonde den Takt nur
+// noch ab und meldet ihn (Befehl 5), ohne etwas zu ändern.
 
 #define SYS 0x11000000u
 #define CLK_CTRL REG(SYS + 0x004) // Bits 1:0 PLL-Resets, 3:2 Taktquelle, 30 Umschaltung fertig, 31 eingerastet
 #define CLK_PLL REG(SYS + 0x010)  // 23:18 refdiv, 17:6 fbdiv, 5:3 postdiv1, 2:0 postdiv2
 #define CLK_DIV REG(SYS + 0x024)
 #define CLK_USB REG(SYS + 0x028) // 4:0 USB-Teiler, 20:16 SDIO-Teiler
-#define XTAL_HZ 24000000u
-#define PLL_168 ((1u << 18) | (28u << 6) | (2u << 3) | 2u)
-
-enum { CK_NONE = 0, CK_FROM_OSC = 1, CK_USB_DIV = 2, CK_REPROGRAM = 3, CK_FAILED = 0x80 };
 
 static uint32_t boot_ctrl, boot_pll, boot_div, boot_usb, boot_gates, clock_action;
 
-static int clk_wait(uint32_t bit) {
-	for (uint32_t i = 0; i < 20000; i++) {
-		if (CLK_CTRL & bit) return 1;
-		for (volatile uint32_t k = 0; k < 100; k++) {
-		}
-		if ((i & 0x3FF) == 0) wdt_feed();
-	}
-	return 0;
-}
-
-static uint32_t vco_khz(uint32_t w) { // in kHz, passt in 32 Bit
-	uint32_t ref = (w >> 18) & 0x3Fu, fb = (w >> 6) & 0xFFFu;
-	return ref ? XTAL_HZ / 1000u * fb / ref : 0;
-}
-
-static void soc_on_osc(int osc) {
-	if (osc)
-		CLK_CTRL |= 1u << 3;
-	else
-		CLK_CTRL &= ~(1u << 3);
-	for (volatile uint32_t k = 0; k < 800; k++) {
-	}
-	clk_wait(1u << 30);
-}
-
-static void clock_fix(void) {
+static void clock_record(void) {
 	boot_ctrl = CLK_CTRL, boot_pll = CLK_PLL, boot_div = CLK_DIV, boot_usb = CLK_USB, boot_gates = REG(CLK_MGR_GATES);
-	int on_osc = (boot_ctrl & 0x0Cu) == 0x0Cu, locked = (boot_ctrl & (1u << 31)) != 0;
-	if (on_osc || !locked) {
-		CLK_PLL = (CLK_PLL & ~0x00FFFFFFu) | PLL_168;
-		CLK_USB = (7u << 16) | 6u;
-		CLK_DIV = (CLK_DIV & ~0xFu) | 0x2u;
-		CLK_CTRL |= 0x3u;
-		if (clk_wait(1u << 31)) {
-			CLK_CTRL &= ~(1u << 2);
-			CLK_CTRL &= ~(1u << 3);
-			clk_wait(1u << 30);
-			clock_action = CK_FROM_OSC;
-		} else {
-			clock_action = CK_FROM_OSC | CK_FAILED;
-		}
-		return;
-	}
-	uint32_t half = vco_khz(boot_pll) / 2;
-	if (half && half % 48000u == 0 && half / 48000u >= 1 && half / 48000u <= 32) {
-		uint32_t n = half / 48000u - 1;
-		if ((boot_usb & 0x1Fu) != n) CLK_USB = (boot_usb & ~0x1Fu) | n;
-		clock_action = CK_USB_DIV;
-		return;
-	}
-	// Der PLL treibt die CPU: auf den Quarz, neu einstellen (ein Flankenwechsel an Bit 1 startet ihn neu), zurück
-	soc_on_osc(1);
-	CLK_CTRL &= ~(1u << 1);
-	CLK_PLL = (CLK_PLL & ~0x00FFFFFFu) | PLL_168;
-	CLK_USB = (7u << 16) | 6u;
-	CLK_DIV = (CLK_DIV & ~0xFu) | 0x2u;
-	CLK_CTRL |= 1u << 1;
-	for (volatile uint32_t k = 0; k < 800; k++) {
-	}
-	if (clk_wait(1u << 31)) {
-		soc_on_osc(0);
-		clock_action = CK_REPROGRAM;
-	} else {
-		clock_action = CK_REPROGRAM | CK_FAILED; // bleibt auf dem Quarz; USB ohne 48 MHz
-	}
+	clock_action = 0; // nichts geändert
 }
 
 // Aus fault_entry (entry.S), mit frischem Stapel. Kehrt nicht zurück.
@@ -413,6 +345,7 @@ static void usb_reset(void) {
 // careful: nach einer Ausnahme das USB-Pad (GGPIO) nicht anfassen, so wie Sonde 0.1
 static void usb_init(int careful) {
 	REG(CLK_MGR_GATES) |= (1u << 16) | (1u << 17);
+	if (!careful && !faults) dctl_boot = DCTL;
 	stage = ST_CLOCK;
 	DCTL |= 1u << 1; // trennen, damit der Rechner neu aufzählt
 	// Pad: Transceiver an (Bit 16 = 0), Full Speed (19), Empfänger an (30), Pull-ups vom Kern gesteuert (29:21 = 0).
@@ -443,7 +376,10 @@ static void usb_init(int careful) {
 	DIEPTXF1 = (16u << 16) | 80u;
 	flush_fifos();
 	GINTSTS = 0xFFFFFFFFu;
-	DCTL &= ~(1u << 1); // verbinden
+	// Verbinden und dabei globales IN- und OUT-NAK löschen (CGINAK Bit 8, CGONAK Bit 10). Ab 0.6: Hat der Bootloader
+	// vor dem Sprung "global IN NAK" gesetzt, beantwortet der Kern jedes IN mit NAK. Der Rechner sieht das Gerät, das
+	// SETUP wird angenommen, die Daten kommen nie: "device descriptor read/64, error -110", genau das Bild am GD-73
+	DCTL = (DCTL & ~(1u << 1)) | (1u << 8) | (1u << 10);
 	stage = ST_CONNECT;
 }
 
@@ -526,7 +462,10 @@ static void handle_cmd(void) {
 		put32(r + 28, CLK_CTRL);
 		put32(r + 32, CLK_PLL);
 		put32(r + 36, CLK_USB);
-		n = 40;
+		put32(r + 40, dctl_boot); // ab 0.6
+		put32(r + 44, nak_clears);
+		put32(r + 48, setups);
+		n = 52;
 		break;
 	default:
 		r[2] = S_BAD;
@@ -548,6 +487,10 @@ static void usb_poll(void) {
 		ep0_arm_out();
 	}
 	if (st & GINT_USBSUSP) GINTSTS = GINT_USBSUSP;
+	if (st & ((1u << 6) | (1u << 7))) { // GINNakEff / GOUTNakEff: globales NAK wirkt, wieder löschen
+		DCTL |= (1u << 8) | (1u << 10);
+		nak_clears++;
+	}
 	if (st & (1u << 31)) { // Wakeup: Takt wieder an
 		GINTSTS = 1u << 31;
 		PCGCCTL = 0;
@@ -560,6 +503,7 @@ static void usb_poll(void) {
 			read_fifo((uint8_t *)setup_pkt, cnt, 8);
 			break;
 		case 4: // SETUP fertig
+			setups++;
 			DOEPINT(0) = 0xFF;
 			handle_setup();
 			ep0_arm_out();
@@ -595,7 +539,7 @@ static void usb_poll(void) {
 int main(void) {
 	stage = ST_ENTRY;
 	cmd_ready = 0;
-	if (!faults) clock_fix();
+	if (!faults) clock_record();
 	usb_init(faults != 0);
 	uint32_t tick = 0;
 	for (;;) {
