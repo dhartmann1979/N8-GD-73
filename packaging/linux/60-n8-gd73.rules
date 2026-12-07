@@ -2,3 +2,5 @@
 # Copyright (c) 2026 Die N8schicht
 # Radioddity GD-73 im Update-Modus (HR_C7000-Bootloader): Zugriff für angemeldete Nutzer und die Gruppe plugdev
 SUBSYSTEM=="usb", ATTRS{idVendor}=="1206", ATTRS{idProduct}=="0227", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+# N8-GD-73-Sonde (firmware/sonde, pid.codes-Test-ID)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", MODE="0660", GROUP="plugdev", TAG+="uaccess"

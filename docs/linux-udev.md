@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Linux: Zugriff auf das GD-73 ohne root
 
-Im Update-Modus meldet sich das GD-73 als USB-Gerät `1206:0227`. Damit der Flasher ohne `sudo` darauf zugreifen darf,
+Im Update-Modus meldet sich das GD-73 als USB-Gerät `1206:0227`, mit laufender [Sonde](sonde.md) als `1209:0001`. Damit der Flasher ohne `sudo` darauf zugreifen darf,
 einmal die udev-Regel einrichten:
 
 ```sh

@@ -12,10 +12,10 @@
 </p>
 
 > [!WARNING]
-> **Phase 1: Analyse, Flasher und CPS.** Eine N8-Firmware gibt es noch nicht. Der Flasher schreibt Firmware-Dateien per
-> USB und ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05 lassen sich laden und schreiben, auch als
-> Downgrade. Das CPS bereitet
-> Betriebsart, Grundeinstellungen und Kanäle für die N8-Firmware vor.
+> **Phase 2: eigene Firmware im Aufbau.** Der Flasher ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05
+> lassen sich laden und schreiben, auch als Downgrade. Die erste eigene Firmware ist die [Sonde](docs/sonde.md), ein
+> Messwerkzeug für die Pinbelegung. Die N8-Firmware mit Display und Funk folgt danach. Das CPS bereitet Betriebsart,
+> Grundeinstellungen und Kanäle dafür vor.
 
 <p align="center">
   <img src="docs/screenshots/betriebsart.png" width="420" alt="Betriebsart AFU / Freifunk">
@@ -40,7 +40,7 @@
 | **Band- & Frequenzpläne** | IARU-Region-1-Bandplan mit PMR446, mitgelieferte Frequenzpläne (PMR446 FM, DMR446, 70-cm-Simplex, DMR-Simplex, Relais-Raster), Import eigener Pläne als JSON/CSV/CHIRP ([Beispiele](docs/import)) |
 | **Relais & RepeaterMap** | FM- und DMR-Relais auf 70 cm im Umkreis deines Locators direkt aus der Umkreissuche von repeatermap.de (ohne Zugangsschlüssel), CTCSS und Farbcode aus den Bemerkungen; dazu RadioID.net und Dateien (CHIRP-CSV, gespeicherte Such- oder Umkreisseite); Filter nach Locator und Umkreis, Übernahme als Kanäle |
 | **Datenbank** | alles in einer verschlüsselten SQLite-Datenbank (SQLite3MultipleCiphers, ChaCha20-Poly1305); Salz über einen Schritt-für-Schritt-Assistenten beim ersten Start, Passwort optional |
-| **Firmware** | Flasher (USB, Isolate), Originalfirmware laden und prüfen, Analyse |
+| **Firmware** | Flasher (USB, Isolate), Originalfirmware v1.06/v1.05 laden und prüfen, Analyse, **Sonde**: eigene Test-Firmware, die per USB Pins und Register des laufenden Funkgeräts zeigt ([docs/sonde.md](docs/sonde.md)) |
 
 > [!NOTE]
 > Das GD-73 ist ein reines UHF-Gerät (GD-73A 406,1–470 MHz, GD-73E nur PMR446). Anmeldefrei sendet es deshalb nur auf
@@ -55,8 +55,8 @@
 | **App** | [`app`](app) | N8-GD-73 Flasher und CPS mit Flutter für Windows, Linux und macOS im N8-Design |
 | **Tests** | `packages/n8_gd73/test`, `app/test` | Prüfsumme, Paketaufbau, Ablauf gegen ein simuliertes Funkgerät, Oberfläche |
 
-Die Firmware für das Funkgerät selbst wird später in C gebaut (der C-SKY-Kern kennt kein Dart). Alles auf dem Rechner
-ist Dart.
+Die Firmware für das Funkgerät selbst ist C ([`firmware/`](firmware), GCC 14.2 für C-SKY), denn der Kern des HR_C7000
+kennt kein Dart. Alles auf dem Rechner ist Dart.
 
 ## Warum das machbar ist
 

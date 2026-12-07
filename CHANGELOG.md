@@ -2,6 +2,43 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.0 – 07.12.2026 – Erste eigene Firmware: die N8-GD-73-Sonde
+
+Die eigene Firmware entsteht im Repository N8-GD-73. Der erste Schritt ist ein Messwerkzeug, die **Sonde**. Sie läuft
+statt der Originalfirmware auf dem GD-73, meldet sich per USB und lässt den Rechner Register und Pins des laufenden
+Funkgeräts lesen. So finden wir heraus, welche Taste, LED und welcher Baustein an welchem Pin hängt. Ohne diese
+Pinbelegung gibt es kein Display, keine Tasten und keinen Funk.
+
+**Die Sonde (`firmware/sonde`, `n8-gd73-sonde.bin`, etwa 2,5 KB):**
+- Sie startet aus dem Bootloader wie die Originalfirmware, weil sie mit derselben Startsignatur `2C 11 01 C0` beginnt.
+- Eigener USB-Treiber für den DWC2-Kern des HR_C7000, ohne Interrupts, im Polling. Gerät `1209:0001`, Bulk-Endpunkte
+  `0x02` und `0x81`. Unter Windows bindet WinUSB von selbst.
+- Befehle: Info, Worte und Bytes lesen, Wort mit Maske schreiben. Einen Neustart-Befehl gibt es bewusst nicht: Ein
+  Watchdog-Reset würde das Funkgerät bis zum Aus- und Einschalten immer wieder zurücksetzen.
+- **Sicher:** Sie ändert keinen Pin und keinen Takt und schaltet keinen Sender. Der Bootloader bleibt unberührt,
+  zurück zur Originalfirmware geht es immer über den Update-Modus.
+- Gebaut mit GCC 14.2 für C-SKY aus dem öffentlichen RadioFoundry-Image. Die CI baut die Sonde und prüft, dass das
+  Abbild in der App dasselbe ist. Jedes Release enthält es.
+
+**App, neue Seite *Firmware › Sonde: am Gerät messen*:**
+- Sonde wählen und schreiben, verbinden.
+- **Pins beobachten:** alle 96 GPIO 20-mal je Sekunde. Jede Änderung erscheint mit Pin, Index und Pegel, etwa
+  „PTB13 (45): 1 → 0, Eingang“.
+- Register lesen und schreiben (Schreiben nur in der Peripherie, mit Rückfrage).
+
+**Kommandozeile:** `n8gd73 sonde info | gpio | lesen | bytes | schreiben | neustart`.
+
+**Flasher:** Er prüft jetzt die Startsignatur, die der Bootloader verlangt, statt des Anfangs der Originalfirmware. Ein
+Abbild ohne `2C 11 01 C0` würde der Bootloader nicht starten; App und Kommandozeile warnen dann.
+
+**Linux:** Die udev-Regel enthält auch die Sonde (`1209:0001`). Dafür `install-udev.sh` erneut ausführen.
+
+**Doku:** [docs/sonde.md](docs/sonde.md) mit Ablauf, Sicherheit, Protokoll und Quellen; Fahrplan und README
+aktualisiert.
+
+**Ungetestet:** Die Sonde ist am Funkgerät noch nicht gelaufen. Startet sie nicht oder meldet sie sich nicht, bleibt
+das Display dunkel und der Rechner findet kein Gerät. Dann PTT halten, einschalten und v1.06 zurückschreiben.
+
 ## 0.4.2 – 07.12.2026 – RepeaterMap: Umkreissuche mit Bemerkungen, CTCSS und Farbcode
 
 Der Knopf **„RepeaterMap um … laden“** unter *CPS › Relais & RepeaterMap* nutzt jetzt die Umkreissuche von

@@ -10,6 +10,7 @@ export 'src/libusb.dart' show LibUsb, UsbDevice, UsbException;
 export 'src/plans.dart';
 export 'src/protocol.dart';
 export 'src/settings.dart';
+export 'src/sonde.dart';
 export 'src/stock.dart';
 
-const String n8Gd73Version = '0.4.2';
+const String n8Gd73Version = '0.5.0';

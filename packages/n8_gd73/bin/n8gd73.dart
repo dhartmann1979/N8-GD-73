@@ -7,7 +7,10 @@
 //   n8gd73 packets <datei> [-o pakete.bin]  Pakete ohne Gerät bauen
 //   n8gd73 fetch [-o stock/] [--version v]  Originalfirmware von Radioddity laden (Standard: neueste)
 //   n8gd73 analyze <datei> [--dm32re dir] [-o karte.json]
+//   n8gd73 sonde info|lesen <adr> [n]|bytes <adr> [n]|schreiben <adr> <wert> [--maske m]|gpio
+//                                           mit der N8-GD-73-Sonde Register lesen und schreiben (firmware/sonde)
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -23,13 +26,17 @@ Future<void> main(List<String> argv) async {
     ..addOption('libusb', help: 'Pfad zur libusb-Bibliothek');
   p.addCommand('id');
   p.addCommand('write', ArgParser()..addFlag('start', help: 'danach starten (0x33, ungetestet)', negatable: false)
-    ..addFlag('force', help: 'auch ohne Original-Startcode schreiben', negatable: false)
+    ..addFlag('force', help: 'auch ohne Startsignatur 2C 11 01 C0 schreiben', negatable: false)
     ..addOption('resend-ms', help: 'Paket ohne Bestätigung nach so vielen ms erneut senden', defaultsTo: '10')
     ..addOption('gap-ms', help: 'Pause nach jeder Bestätigung in ms', defaultsTo: '3'));
   p.addCommand('packets', ArgParser()..addOption('out', abbr: 'o'));
   p.addCommand('fetch', ArgParser()
     ..addOption('out', abbr: 'o', defaultsTo: 'stock')
     ..addOption('version', allowed: [for (final r in stockReleases) r.version], defaultsTo: stockLatest.version));
+  p.addCommand('sonde', ArgParser()
+    ..addOption('maske', help: 'schreiben: nur diese Bits ändern')
+    ..addOption('ms', help: 'gpio: Abstand der Abfragen in ms', defaultsTo: '50')
+    ..addFlag('force', help: 'schreiben: auch außerhalb der Peripherie', negatable: false));
   p.addCommand('analyze', ArgParser()
     ..addOption('dm32re', help: 'Pfad zu awkaplan/dm32uv-re')
     ..addOption('out', abbr: 'o'));
@@ -44,7 +51,7 @@ Future<void> main(List<String> argv) async {
   final c = a.command;
   if (a['help'] == true || c == null) {
     stdout.writeln('N8-GD-73 $n8Gd73Version – Flasher und Werkzeuge für das Radioddity GD-73\n');
-    stdout.writeln('Befehle: id, write <datei>, packets <datei>, fetch, analyze <datei>\n${p.usage}\n$updateHint');
+    stdout.writeln('Befehle: id, write <datei>, packets <datei>, fetch, analyze <datei>, sonde …\n${p.usage}\n$updateHint');
     return;
   }
   try {
@@ -53,8 +60,9 @@ Future<void> main(List<String> argv) async {
         await _withRadio(a['libusb'] as String?, (f) async => stdout.writeln(await f.readId()));
       case 'write':
         final img = _readArg(c);
-        if (!startsLikeStock(img) && c['force'] != true) {
-          stderr.writeln('Die Datei beginnt nicht wie die Originalfirmware. Mit --force trotzdem schreiben.');
+        if (!hasLoaderSignature(img) && c['force'] != true) {
+          stderr.writeln('Die Datei beginnt nicht mit 2C 11 01 C0. Der Bootloader würde sie nicht starten, das Funkgerät '
+              'bliebe im Update-Modus. Mit --force trotzdem schreiben.');
           exit(2);
         }
         final resend = Duration(milliseconds: int.parse(c['resend-ms'] as String));
@@ -78,6 +86,8 @@ Future<void> main(List<String> argv) async {
         final f = File('${dir.path}/${rel.fileName}')..writeAsBytesSync(fw.bytes);
         stdout.writeln('\n${f.path}  ${fw.bytes.length} Byte  ${fw.sha256Hex}  ${fw.verified ? 'OK' : 'ABWEICHEND!'}');
         if (!fw.verified) exit(3);
+      case 'sonde':
+        await _sonde(a['libusb'] as String?, c);
       case 'analyze':
         final img = _readArg(c);
         final r = findBase(img);
@@ -118,5 +128,76 @@ Future<void> _withRadio(String? lib, Future<void> Function(Gd73Flasher) body,
     await body(Gd73Flasher(t, resendAfter: resendAfter, packetGap: packetGap));
   } finally {
     await t.close();
+  }
+}
+
+String _hex(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+
+Future<void> _sonde(String? lib, ArgResults c) async {
+  final args = c.rest;
+  if (args.isEmpty) {
+    stderr.writeln('sonde: info, lesen <adr> [n], bytes <adr> [n], schreiben <adr> <wert> [--maske m], gpio');
+    exit(64);
+  }
+  final link = UsbSondeLink.find(libusbPath: lib);
+  if (link == null) {
+    stderr.writeln('Keine Sonde gefunden (USB ${sondeVid.toRadixString(16)}:${sondePid.toRadixString(16).padLeft(4, '0')}). '
+        'Die Sonde mit „n8gd73 write n8-gd73-sonde.bin“ schreiben, dann das Funkgerät aus- und einschalten.');
+    exit(2);
+  }
+  final s = Sonde(link);
+  try {
+    switch (args.first) {
+      case 'info':
+        final i = await s.info();
+        stdout.writeln('${i.text} (Version ${i.versionText})');
+        stdout.writeln('USB-Kern ${_hex(i.usbId)}, DSTS ${_hex(i.devStatus)}, Taktfreigaben ${_hex(i.clockGates)}');
+      case 'lesen':
+        final a = parseZahl(args[1]);
+        final n = args.length > 2 ? parseZahl(args[2]) : 1;
+        final w = await s.read32(a, n);
+        for (var i = 0; i < w.length; i++) {
+          stdout.writeln('${_hex(a + 4 * i)}: ${_hex(w[i])}');
+        }
+      case 'bytes':
+        final a = parseZahl(args[1]);
+        final n = args.length > 2 ? parseZahl(args[2]) : 64;
+        final b = await s.read8(a, n);
+        for (var o = 0; o < b.length; o += 16) {
+          final z = b.sublist(o, o + 16 > b.length ? b.length : o + 16);
+          stdout.writeln('${_hex(a + o)}: ${z.map((x) => x.toRadixString(16).padLeft(2, '0')).join(' ')}');
+        }
+      case 'schreiben':
+        final a = parseZahl(args[1]), v = parseZahl(args[2]);
+        if (!schreibenErlaubt(a) && c['force'] != true) {
+          stderr.writeln('${_hex(a)} liegt außerhalb der Peripherie (0x11000000–0x1415FFFF). Mit --force trotzdem.');
+          exit(2);
+        }
+        final m = c['maske'] == null ? 0xFFFFFFFF : parseZahl(c['maske'] as String);
+        final r = await s.write32(a, v, mask: m);
+        stdout.writeln('${_hex(a)}: ${_hex(r.old)} → ${_hex(r.now)}');
+      case 'gpio':
+        final ms = int.parse(c['ms'] as String);
+        var last = await s.gpio();
+        stdout.writeln(last.table());
+        stdout.writeln('\nTasten drücken, Regler drehen, Kabel stecken: Jede Änderung erscheint hier. Ende mit Strg+C.');
+        final sw = Stopwatch()..start();
+        while (true) {
+          await Future<void>.delayed(Duration(milliseconds: ms));
+          final now = await s.gpio();
+          for (final l in now.changes(last)) {
+            stdout.writeln('${(sw.elapsedMilliseconds / 1000).toStringAsFixed(2).padLeft(8)} s  $l');
+          }
+          last = now;
+        }
+      default:
+        stderr.writeln('Unbekannt: sonde ${args.first}');
+        exit(64);
+    }
+  } on RangeError {
+    stderr.writeln('Zu wenige Angaben für sonde ${args.first}.');
+    exit(64);
+  } finally {
+    await link.close();
   }
 }

@@ -12,10 +12,11 @@ import 'src/db.dart';
 import 'src/state.dart';
 import 'ui/cps_pages.dart';
 import 'ui/setup.dart';
+import 'ui/sonde_page.dart';
 import 'ui/pages.dart';
 import 'ui/theme.dart';
 
-const appVersion = '0.4.2';
+const appVersion = '0.5.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -141,6 +142,7 @@ const navTree = [
   NavGroup('Firmware', Icons.memory, [
     NavItem('flash', 'Firmware flashen', Icons.system_update_alt),
     NavItem('analyse', 'Firmware-Analyse', Icons.analytics_outlined),
+    NavItem('sonde', 'Sonde: am Gerät messen', Icons.biotech_outlined),
   ]),
   NavGroup('System', Icons.settings_outlined, [
     NavItem('sicherheit', 'Datenbank & Sicherheit', Icons.lock_outline),
@@ -187,6 +189,7 @@ class _ShellState extends State<Shell> {
         'sicherheit' => SicherheitPage(s: s),
         'flash' => FlashPage(s: s),
         'analyse' => AnalysePage(s: s),
+        'sonde' => SondePage(s: s),
         'log' => LogPage(s: s),
         'about' => const AboutPage(version: appVersion),
         _ => HomePage(s: s, go: go),

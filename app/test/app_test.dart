@@ -32,6 +32,22 @@ void main() {
     expect(find.textContaining('Dennis Prohl'), findsWidgets);
   });
 
+  testWidgets('Sonde: Seite öffnet sich, Sonde aus der App wählen', (t) async {
+    t.view.physicalSize = const Size(1400, 1000);
+    t.view.devicePixelRatio = 1;
+    final dir = Directory.systemTemp.createTempSync('n8gd73');
+    final s = AppState(dir.path);
+    await t.pumpWidget(N8App(dataDir: dir.path, state: s));
+    await _open(t, 'Firmware', 'Sonde: am Gerät messen');
+    expect(find.text('1. Sonde aufs Funkgerät'), findsOneWidget);
+    expect(find.text('Verbinden'), findsOneWidget);
+    await t.runAsync(s.useSonde);
+    await t.pumpAndSettle();
+    expect(s.firmware?.name, 'n8-gd73-sonde.bin');
+    expect(s.firmware!.loaderStarts, isTrue);
+    expect(s.firmware!.isSonde, isTrue);
+  });
+
   testWidgets('Betriebsart umschalten: Kopfzeile zeigt AFU / FREI', (t) async {
     t.view.physicalSize = const Size(1400, 1000);
     t.view.devicePixelRatio = 1;

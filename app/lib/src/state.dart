@@ -5,10 +5,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:n8_gd73/n8_gd73.dart';
 import 'package:path/path.dart' as p;
 
 import 'db.dart';
+import 'sonde_worker.dart';
 import 'worker.dart';
 
 class FirmwareFile {
@@ -20,6 +22,8 @@ class FirmwareFile {
   StockRelease? get stockRelease => stockReleaseOf(sha256Hex);
   bool get isStock => stockRelease != null;
   bool get startsLikeOriginal => startsLikeStock(bytes);
+  bool get loaderStarts => hasLoaderSignature(bytes);
+  bool get isSonde => !isStock && loaderStarts && bytes.length < 65536 && name.toLowerCase().contains('sonde');
   BaseResult get base => findBase(bytes);
 }
 
@@ -331,6 +335,69 @@ class AppState extends ChangeNotifier {
       progress = null;
       notifyListeners();
     }
+  }
+
+  // ───────── Sonde ─────────
+  SondeSession? sonde;
+  String? sondeInfo;
+  String gpioTabelle = '';
+  final List<String> sondeZeilen = [];
+  bool gpioLaeuft = false;
+
+  /// Die N8-GD-73-Sonde aus der App laden und zum Schreiben wählen.
+  Future<void> useSonde() async {
+    try {
+      final d = await rootBundle.load('assets/firmware/n8-gd73-sonde.bin');
+      firmware = FirmwareFile('n8-gd73-sonde.bin', d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
+      say('N8-GD-73-Sonde gewählt (${firmware!.bytes.length} Byte).');
+    } catch (e) {
+      say('Sonde nicht in der App enthalten: $e', error: true);
+    }
+  }
+
+  void _sondeZeile(String z) {
+    sondeZeilen.insert(0, z);
+    if (sondeZeilen.length > 300) sondeZeilen.removeLast();
+  }
+
+  void sondeVerbinden() {
+    if (sonde != null) return;
+    final s = sonde = SondeSession.start();
+    s.events.listen((e) {
+      switch (e) {
+        case SReady(:final info):
+          sondeInfo = info;
+          say('Sonde verbunden: $info');
+        case SLines(:final lines):
+          for (final l in lines) {
+            _sondeZeile(l);
+          }
+        case SGpio(:final table, :final changes):
+          gpioTabelle = table;
+          final t = DateTime.now().toIso8601String().substring(11, 23);
+          for (final c in changes) {
+            _sondeZeile('$t  $c');
+          }
+        case SError(:final message, :final fatal):
+          say('Sonde: $message', error: true);
+          if (fatal) _sondeZeile('Fehler: $message');
+        case SClosed():
+          sonde = null;
+          sondeInfo = null;
+          gpioLaeuft = false;
+      }
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void sondeTrennen() => sonde?.close();
+  void sondeLesen(int addr, int n) => sonde?.read(addr, n);
+  void sondeSchreiben(int addr, int value, int mask) => sonde?.write(addr, value, mask);
+  void gpioBeobachten(bool an) {
+    gpioLaeuft = an;
+    sonde?.watch(an);
+    notifyListeners();
   }
 
   void useStock([StockRelease rel = stockLatest]) {

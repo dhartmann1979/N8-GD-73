@@ -54,6 +54,31 @@ jobs:
           dart analyze --fatal-infos
           dart test
 
+  # Die Sonde (firmware/sonde) mit dem C-SKY-Compiler aus dem öffentlichen RadioFoundry-Image bauen (dasselbe wie beim
+  # N8-GD-88, GCC 14.2). Das Abbild liegt auch in app/assets/firmware; beide müssen gleich sein.
+  sonde:
+    name: Sonde (Firmware)
+    runs-on: ubuntu-latest
+    container: ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen
+        run: |
+          export PATH=/opt/csky-elf/bin:$PATH
+          make -C firmware/sonde
+      - name: Abbild in der App aktuell?
+        run: |
+          if ! cmp firmware/sonde/build/n8-gd73-sonde.bin app/assets/firmware/n8-gd73-sonde.bin; then
+            echo "::error::app/assets/firmware/n8-gd73-sonde.bin ist nicht das gebaute Abbild: make -C firmware/sonde und kopieren"
+            exit 1
+          fi
+          mkdir -p dist && cp firmware/sonde/build/n8-gd73-sonde.bin dist/
+          sha256sum dist/n8-gd73-sonde.bin >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: N8-GD-73-Sonde
+          path: dist/n8-gd73-sonde.bin
+
   app:
     needs: core
     strategy:
@@ -120,7 +145,7 @@ jobs:
 
   release:
     name: GitHub-Release
-    needs: [version, app]
+    needs: [version, app, sonde]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.version.outputs.new == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -138,7 +163,7 @@ jobs:
           V="${{ needs.version.outputs.tag }}"; V="${V#v}"
           awk -v v="$V" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Siehe CHANGELOG.md" > notes.md
-          printf '\n---\n**Testrelease.** Der Flasher ist am Funkgerät noch nicht getestet. Vor dem Schreiben die Originalfirmware und den Codeplug sichern.\n' >> notes.md
+          printf '\n---\n**Testrelease.** Der Flasher ist am GD-73 getestet (Originalfirmware v1.05 und v1.06). Vor dem Schreiben den Codeplug sichern. `n8-gd73-sonde.bin` ist eine Test-Firmware zum Messen am Gerät, ohne Display und ohne Funk; zurück geht es jederzeit über den Update-Modus (PTT halten und einschalten).\n' >> notes.md
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}

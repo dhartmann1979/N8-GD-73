@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Die N8schicht
+//
+// Gegenstück zur N8-GD-73-Sonde (firmware/sonde): Speicher und Register des laufenden GD-73 über USB lesen und
+// schreiben. Damit finden wir am Gerät, an welchen Pins Tasten, LEDs, Display und RF-Chip hängen.
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'libusb.dart';
+
+const int sondeVid = 0x1209; // pid.codes
+const int sondePid = 0x0001; // Test-PID für die Entwicklung
+const int sondeEpOut = 0x02, sondeEpIn = 0x81;
+
+/// Befehlsnummern, wie in firmware/sonde/sonde.c.
+abstract final class SondeCmd {
+  static const info = 1, read32 = 2, write32 = 3, read8 = 4;
+}
+
+class SondeException implements Exception {
+  final String message;
+  SondeException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Übertragungsweg zur Sonde: ein Paket hin, eines zurück. In Tests ein Simulator.
+abstract class SondeLink {
+  Future<void> send(Uint8List data);
+  Future<Uint8List> receive({int timeoutMs = 1000});
+  Future<void> close();
+}
+
+class UsbSondeLink implements SondeLink {
+  final UsbDevice _dev;
+  UsbSondeLink._(this._dev);
+
+  /// Sucht ein GD-73, auf dem die Sonde läuft. Null, wenn keins angeschlossen ist.
+  static UsbSondeLink? find({String? libusbPath}) {
+    final d = UsbDevice.open(LibUsb.open(libusbPath), sondeVid, sondePid);
+    return d == null ? null : UsbSondeLink._(d);
+  }
+
+  @override
+  Future<void> send(Uint8List data) async => _dev.write(sondeEpOut, data);
+  @override
+  Future<Uint8List> receive({int timeoutMs = 1000}) async => _dev.read(sondeEpIn, max: 64, timeoutMs: timeoutMs);
+  @override
+  Future<void> close() async => _dev.close();
+}
+
+class SondeInfo {
+  final int version, usbId, devStatus, clockGates;
+  final String text;
+  SondeInfo(this.version, this.usbId, this.devStatus, this.clockGates, this.text);
+  String get versionText => '${version >> 8}.${version & 0xFF}';
+}
+
+/// GPIO-Bänke des HR_C7000 (DesignWare APB GPIO): Pin-Index 0–31 Bank A, 32–63 B, 64–95 C.
+const Map<String, int> gpioBanks = {'A': 0x14020000, 'B': 0x14100000, 'C': 0x14110000};
+
+/// Ein Blick auf alle GPIO: Ausgangswert (DR), Richtung (DDR, 1 = Ausgang) und Pegel am Pin (EXT_PORTA).
+class GpioSnapshot {
+  final Map<String, ({int dr, int ddr, int ext})> banks;
+  GpioSnapshot(this.banks);
+
+  /// Pins, deren Pegel sich gegenüber [vorher] geändert hat, als „PTB13 (45): 1 → 0, Eingang“.
+  List<String> changes(GpioSnapshot vorher) {
+    final out = <String>[];
+    var base = 0;
+    for (final name in gpioBanks.keys) {
+      final a = vorher.banks[name]!, b = banks[name]!;
+      final diff = (a.ext ^ b.ext) | (a.dr ^ b.dr) | (a.ddr ^ b.ddr);
+      for (var bit = 0; bit < 32; bit++) {
+        if (diff & (1 << bit) == 0) continue;
+        final was = (a.ext >> bit) & 1, now = (b.ext >> bit) & 1;
+        final dir = (b.ddr >> bit) & 1 == 1 ? 'Ausgang' : 'Eingang';
+        final drTxt = ((a.dr ^ b.dr) >> bit) & 1 == 1 ? ', DR ${(a.dr >> bit) & 1} → ${(b.dr >> bit) & 1}' : '';
+        final ddrTxt = ((a.ddr ^ b.ddr) >> bit) & 1 == 1 ? ', Richtung geändert' : '';
+        out.add('PT$name$bit (${base + bit}): $was → $now, $dir$drTxt$ddrTxt');
+      }
+      base += 32;
+    }
+    return out;
+  }
+
+  String table() {
+    String h(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+    return [
+      for (final e in banks.entries) 'GPIO ${e.key}: DR ${h(e.value.dr)}  DDR ${h(e.value.ddr)}  Pegel ${h(e.value.ext)}'
+    ].join('\n');
+  }
+}
+
+class Sonde {
+  final SondeLink link;
+  int _seq = 0;
+  Sonde(this.link);
+
+  Future<Uint8List> _call(int cmd, List<int> args) async {
+    final seq = _seq = (_seq + 1) & 0xFF;
+    await link.send(Uint8List.fromList([cmd, seq, 0, 0, ...args]));
+    for (var i = 0; i < 5; i++) {
+      final r = await link.receive(timeoutMs: 1000);
+      if (r.length < 4) continue;
+      if (r[0] != cmd || r[1] != seq) continue; // Antwort auf eine ältere Anfrage
+      if (r[2] != 0) throw SondeException('Sonde meldet Fehler ${r[2]} bei Befehl $cmd');
+      return Uint8List.sublistView(r, 4);
+    }
+    throw SondeException('Keine Antwort der Sonde auf Befehl $cmd');
+  }
+
+  static List<int> _u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+  static int _get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
+
+  Future<SondeInfo> info() async {
+    final r = await _call(SondeCmd.info, const []);
+    if (r.length < 16) throw SondeException('Antwort zu kurz');
+    final t = r.sublist(16);
+    final z = t.indexOf(0);
+    return SondeInfo(r[0] | r[1] << 8, _get32(r, 4), _get32(r, 8), _get32(r, 12),
+        ascii.decode(z < 0 ? t : t.sublist(0, z), allowInvalid: true));
+  }
+
+  /// [count] Worte ab [addr] lesen (beliebig viele, in Stücken zu 14).
+  Future<List<int>> read32(int addr, [int count = 1]) async {
+    if (addr & 3 != 0) throw SondeException('Adresse muss durch 4 teilbar sein');
+    final out = <int>[];
+    while (out.length < count) {
+      final n = (count - out.length).clamp(1, 14);
+      final r = await _call(SondeCmd.read32, [..._u32(addr + 4 * out.length), n]);
+      for (var i = 0; i < n; i++) {
+        out.add(_get32(r, 4 * i));
+      }
+    }
+    return out;
+  }
+
+  /// [count] Bytes ab [addr] lesen (in Stücken zu 60).
+  Future<Uint8List> read8(int addr, int count) async {
+    final b = BytesBuilder();
+    while (b.length < count) {
+      final n = (count - b.length).clamp(1, 60);
+      b.add(await _call(SondeCmd.read8, [..._u32(addr + b.length), n]));
+    }
+    return b.toBytes();
+  }
+
+  /// Wort schreiben; mit [mask] nur diese Bits. Liefert den alten und den neuen Wert.
+  Future<({int old, int now})> write32(int addr, int value, {int mask = 0xFFFFFFFF}) async {
+    if (addr & 3 != 0) throw SondeException('Adresse muss durch 4 teilbar sein');
+    final r = await _call(SondeCmd.write32, [..._u32(addr), ..._u32(value), ..._u32(mask)]);
+    return (old: _get32(r, 0), now: _get32(r, 4));
+  }
+
+  Future<GpioSnapshot> gpio() async {
+    final m = <String, ({int dr, int ddr, int ext})>{};
+    for (final e in gpioBanks.entries) {
+      final dd = await read32(e.value, 2);
+      final ext = (await read32(e.value + 0x50))[0];
+      m[e.key] = (dr: dd[0], ddr: dd[1], ext: ext);
+    }
+    return GpioSnapshot(m);
+  }
+}
+
+/// Adresse oder Zahl aus Text: 0x… hexadezimal, sonst dezimal.
+int parseZahl(String s) {
+  final t = s.trim().toLowerCase().replaceAll('_', '');
+  final v = t.startsWith('0x') ? int.tryParse(t.substring(2), radix: 16) : int.tryParse(t);
+  if (v == null) throw FormatException('Keine Zahl: $s');
+  return v;
+}
+
+/// Bereiche, in die `schreiben` ohne --force darf: die Peripherie des HR_C7000 (0x11000000–0x1415FFFF). Der
+/// Programm-Flash und das RAM der Sonde sind tabu.
+bool schreibenErlaubt(int addr) => addr >= 0x11000000 && addr < 0x14160000;

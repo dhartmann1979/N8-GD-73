@@ -271,11 +271,20 @@ class FlashPage extends StatelessWidget {
                 f == null ? '–' : f.isStock ? 'Originalfirmware ${f.stockRelease!.label} vom ${f.stockRelease!.date}, Prüfsumme stimmt' : 'eigene Datei',
                 color: f?.isStock == true ? n8Good : null),
             if (f?.stockRelease != null) KV('Änderungen', f!.stockRelease!.changes),
-            if (f != null && !f.startsLikeOriginal)
+            if (f != null && !f.loaderStarts)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: N8Note('Die Datei beginnt nicht wie die Originalfirmware. Nur schreiben, wenn sie sicher fürs '
-                    'GD-73 gebaut ist.', color: n8Warn, icon: Icons.warning_amber),
+                child: N8Note('Die Datei beginnt nicht mit 2C 11 01 C0. Der Bootloader würde sie nicht starten, das '
+                    'Funkgerät bliebe im Update-Modus. Nur schreiben, wenn sie sicher fürs GD-73 gebaut ist.',
+                    color: n8Warn, icon: Icons.warning_amber),
+              ),
+            if (f != null && f.isSonde)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: N8Note('Das ist die N8-GD-73-Sonde, eine Test-Firmware ohne Display und ohne Funk. Nach dem '
+                    'Schreiben bleibt das Display dunkel; das Funkgerät meldet sich per USB unter Firmware › Sonde. '
+                    'Zurück zur Originalfirmware: PTT halten, einschalten, v1.06 schreiben.',
+                    icon: Icons.science_outlined),
               ),
           ]),
         ),

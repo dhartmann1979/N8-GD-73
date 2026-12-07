@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Die N8schicht
+//
+// Sonde gegen ein simuliertes Gerät, das das Protokoll von firmware/sonde/sonde.c spricht.
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:n8_gd73/n8_gd73.dart';
+import 'package:test/test.dart';
+
+class SimSonde implements SondeLink {
+  final Map<int, int> mem = {};
+  final List<Uint8List> _out = [];
+  int get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
+  List<int> u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+  bool stale = false; // schickt vor jeder Antwort eine alte
+
+  @override
+  Future<void> send(Uint8List d) async {
+    final r = <int>[d[0], d[1], 0, 0];
+    switch (d[0]) {
+      case SondeCmd.info:
+        r.addAll([1, 0, 0, 0, ...u32(0x4F54270A), ...u32(0), ...u32(0x30000), ...'N8-GD-73 Sonde 0.1'.codeUnits, 0]);
+      case SondeCmd.read32:
+        final a = get32(d, 4), n = d[8];
+        if (n < 1 || n > 14) {
+          r[2] = 2;
+        } else {
+          for (var i = 0; i < n; i++) {
+            r.addAll(u32(mem[a + 4 * i] ?? 0));
+          }
+        }
+      case SondeCmd.write32:
+        final a = get32(d, 4), v = get32(d, 8), m = get32(d, 12);
+        final old = mem[a] ?? 0;
+        mem[a] = (old & ~m) | (v & m);
+        r.addAll([...u32(old), ...u32(mem[a]!)]);
+      case SondeCmd.read8:
+        final a = get32(d, 4), n = d[8];
+        for (var i = 0; i < n; i++) {
+          final w = mem[(a + i) & ~3] ?? 0;
+          r.add((w >> (8 * ((a + i) & 3))) & 0xFF);
+        }
+      default:
+        r[2] = 1;
+    }
+    if (stale) _out.add(Uint8List.fromList([d[0], (d[1] - 1) & 0xFF, 0, 0]));
+    _out.add(Uint8List.fromList(r));
+  }
+
+  @override
+  Future<Uint8List> receive({int timeoutMs = 1000}) async => _out.isEmpty ? Uint8List(0) : _out.removeAt(0);
+  @override
+  Future<void> close() async {}
+}
+
+void main() {
+  test('Info, Lesen über mehrere Stücke, Schreiben mit Maske, Bytes', () async {
+    final sim = SimSonde();
+    final s = Sonde(sim);
+    final i = await s.info();
+    expect(i.text, 'N8-GD-73 Sonde 0.1');
+    expect(i.versionText, '0.1');
+    expect(i.usbId, 0x4F54270A);
+    for (var k = 0; k < 20; k++) {
+      sim.mem[0x14100000 + 4 * k] = k * 3;
+    }
+    expect(await s.read32(0x14100000, 20), [for (var k = 0; k < 20; k++) k * 3]);
+    sim.mem[0x14020000] = 0xF0F0;
+    final w = await s.write32(0x14020000, 0x0001, mask: 0x000F);
+    expect(w.old, 0xF0F0);
+    expect(w.now, 0xF0F1);
+    sim.mem[0x0301A000] = 0xC001112C;
+    expect(await s.read8(0x0301A000, 4), [0x2C, 0x11, 0x01, 0xC0]);
+  });
+
+  test('Alte Antworten werden übersprungen', () async {
+    final sim = SimSonde()..stale = true;
+    sim.mem[0x100] = 42;
+    expect(await Sonde(sim).read32(0x100), [42]);
+  });
+
+  test('GPIO: Änderungen mit Pin-Namen und Index', () async {
+    final sim = SimSonde();
+    final s = Sonde(sim);
+    final a = await s.gpio();
+    sim.mem[0x14100000 + 0x50] = 1 << 13; // PTB13 wird high
+    sim.mem[0x14110000 + 0x04] = 1 << 2; // PTC2 wird Ausgang
+    final b = await s.gpio();
+    final ch = b.changes(a);
+    expect(ch, contains('PTB13 (45): 0 → 1, Eingang'));
+    expect(ch, contains('PTC2 (66): 0 → 0, Ausgang, Richtung geändert'));
+    expect(ch.length, 2);
+    expect(b.table(), contains('GPIO B: DR 0x00000000  DDR 0x00000000  Pegel 0x00002000'));
+  });
+
+  test('Zahlen und Schreibschutz', () {
+    expect(parseZahl('0x1410_0000'), 0x14100000);
+    expect(parseZahl('42'), 42);
+    expect(() => parseZahl('x'), throwsFormatException);
+    expect(schreibenErlaubt(0x14100000), isTrue);
+    expect(schreibenErlaubt(0x0301A000), isFalse);
+    expect(schreibenErlaubt(0x00020000), isFalse);
+  });
+
+  test('Sonden-Abbild in der App startet beim Bootloader', () {
+    final f = File('../../app/assets/firmware/n8-gd73-sonde.bin');
+    final b = f.readAsBytesSync();
+    expect(hasLoaderSignature(b), isTrue);
+    expect(b.length, lessThan(16384));
+    expect(startsLikeStock(b), isFalse);
+  });
+}

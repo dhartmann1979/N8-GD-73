@@ -100,6 +100,11 @@ Future<StockFirmware> downloadStock(
   }
 }
 
+/// Startet der Bootloader diese Datei beim Einschalten? Er prüft die ersten 4 Byte auf 2C 11 01 C0, den Anfang der
+/// Originalfirmware („lrw r1, …; mtcr r1, psr“). Fehlen sie, bleibt das Funkgerät im Update-Modus. Die N8-GD-73-Sonde
+/// beginnt genauso.
+bool hasLoaderSignature(Uint8List b) => b.length >= 4 && b[0] == 0x2c && b[1] == 0x11 && b[2] == 0x01 && b[3] == 0xc0;
+
 /// Beginnt die Datei mit dem HR_C7000-Startcode der Originalfirmware? Eigene Abbilder dürfen anders beginnen –
 /// das ist nur ein Hinweis, keine Sperre.
 bool startsLikeStock(Uint8List b) {

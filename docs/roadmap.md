@@ -9,8 +9,8 @@
 | 3 | Funktionskarte gegen DM-32UV | ✅ erste Fassung (168 Funktionen) |
 | 4 | Projekt komplett in Dart: Kern, Kommandozeile, Flutter-App (Windows, Linux, macOS) | ✅ 0.2.0 |
 | 5 | CPS: Betriebsart AFU/Freifunk, Grundeinstellungen, Band-/Frequenzpläne, RepeaterMap, verschlüsselte DB | ✅ 0.3.0 |
-| 6 | Flasher am Gerät: Chip-ID lesen, dann die Originalfirmware neu schreiben | ✅ 0.3.6 (v1.06 → v1.05, 49 min); 0.4.0 schneller |
-| 7 | Hardware: Platinenfotos (RF-Chip, Display, SPI-Flash), Pinbelegung | offen |
+| 6 | Flasher am Gerät: Chip-ID lesen, dann die Originalfirmware neu schreiben | ✅ 0.3.6 (v1.06 → v1.05, 49 min); 0.4.0: 7 min |
+| 7 | Hardware: Platinenfotos (RF-Chip, Display, SPI-Flash), Pinbelegung | 🔶 AT1846S und M25PE16 bekannt; Display offen. Pins mit der [Sonde](sonde.md) messen (0.5.0) |
 | 8 | C-SKY-Disassembler einrichten, Treiber für Display/Tasten/RF im Abbild finden | offen |
 | 9 | Vollständiges Flash-Abbild lesen (Bootloader + Kalibrierung) als Sicherung, über USB | offen |
 | 10 | Firmware-Basis festlegen: Board `gd73` in der N8-GD-88-Codebasis (RadioFoundry `hrc7000`, C) – siehe Hinweis unten | offen |
