@@ -57,7 +57,7 @@ const Map<int, String> sondeStages = {
   1: 'main erreicht',
   2: 'USB-Takt an',
   3: 'USB-Pad eingestellt',
-  4: 'USB-Kern zurückgesetzt',
+  4: 'USB-Kern zurückgesetzt (ab 0.11: übernommen)',
   5: 'am Bus angemeldet',
   6: 'vom Rechner aufgezählt',
   7: 'konfiguriert',
@@ -125,7 +125,7 @@ class SondeTakt {
   /// USB-Takt in kHz aus PLL-Wort und Teiler: VCO / 2 / (n + 1).
   static int usbKhz(int pll, int usb) => vcoKhz(pll) ~/ 2 ~/ ((usb & 0x1F) + 1);
 
-  String get aktionText => switch (action & 0x7F) {
+  String get aktionText => w.length >= 15 ? 'Takt-Suche' : switch (action & 0x7F) {
         0 => 'nichts geändert',
         1 => 'PLL aus dem Quarzbetrieb gestartet',
         2 => 'nur USB-Teiler gesetzt',
@@ -147,6 +147,9 @@ class SondeTakt {
         'USB: DCTL beim Start ${h(w[9])}${w[9] & 0xC != 0 ? ' (globales NAK gesetzt!)' : ''}, globales NAK ${w[10]}× gelöscht, '
             '${w[11]} SETUP-Pakete verarbeitet',
       if (w.length >= 13) 'Selbstdiagnose (ab 0.7): ${morseText(w[12])}',
+      if (w.length >= 15)
+        'Takt-Suche (ab 0.10): Versuch ${w[14] & 0xFF} von ${(w[14] >> 8) & 0xFF}, ${(w[14] >> 16) & 0xFF} gültige Anfragen, '
+            'CPU ${(w[0] & 0x40) != 0 ? 'auf dem Quarz' : 'auf dem PLL'}',
       if (w.length >= 14) 'GGPIO (USB-Pad) beim Start: ${h(w[13])}${(w[13] >> 17) & 3 != 0 ? ' (Pad im Suspend!)' : ''}${w[13] & (1 << 16) != 0 ? ' (Pad abgeschaltet!)' : ''}',
     ].join('\n');
   }
@@ -261,7 +264,7 @@ class Sonde {
   Future<SondeTakt> takt() async {
     final r = await _call(SondeCmd.clocks, const []);
     if (r.length < 36) throw SondeException('Antwort zu kurz');
-    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 14; i++) _get32(r, 4 * i)]);
+    return SondeTakt([for (var i = 0; i < r.length ~/ 4 && i < 15; i++) _get32(r, 4 * i)]);
   }
 
   Future<GpioSnapshot> gpio() async {

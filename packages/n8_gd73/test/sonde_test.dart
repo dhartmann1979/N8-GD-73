@@ -14,7 +14,7 @@ class SimSonde implements SondeLink {
   int get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
   List<int> u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   bool stale = false; // schickt vor jeder Antwort eine alte
-  int version = 9;
+  int version = 11;
   int faults = 0, faultStage = 0, faultVec = 0, faultPc = 0;
 
   @override
@@ -48,7 +48,7 @@ class SimSonde implements SondeLink {
         }
       case SondeCmd.clocks:
         r.addAll([...u32(3), ...u32(0x8000000C), ...u32((1 << 18) | (24 << 6) | 0x12), ...u32(2), ...u32(4), ...u32(0x30000),
-          ...u32(0xC0000000), ...u32((1 << 18) | (28 << 6) | 0x12), ...u32(0x70006), ...u32(0x4), ...u32(1), ...u32(3), ...u32(0x09), ...u32(0x40060000)]);
+          ...u32(0xC0000000), ...u32((1 << 18) | (28 << 6) | 0x12), ...u32(0x70006), ...u32(0x4), ...u32(1), ...u32(3), ...u32(0x09), ...u32(0x40060000), ...u32(0x010502)]);
       default:
         r[2] = 1;
     }
@@ -69,12 +69,12 @@ void main() {
     final sim = SimSonde();
     final s = Sonde(sim);
     final i = await s.info();
-    expect(i.text, 'N8-GD-73 Sonde 0.9');
-    expect(i.versionText, '0.9');
+    expect(i.text, 'N8-GD-73 Sonde 0.11');
+    expect(i.versionText, '0.11');
+    expect(t0(await s.takt()), contains('Takt-Suche (ab 0.10): Versuch 2 von 5, 1 gültige Anfragen'));
     expect(t0(await s.takt()), contains('GGPIO (USB-Pad) beim Start: 0x40060000 (Pad im Suspend!)'));
     expect(t0(await s.takt()), contains('Kern-Reset fertig (PHY-Takt läuft): ja, AHB'));
     final t = await s.takt();
-    expect(t.aktionText, 'PLL neu eingestellt');
     expect(t.text(), contains('USB-Takt 48.0 MHz'));
     expect(t.text(), contains('VCO 576 MHz'));
     expect(t.text(), contains('(globales NAK gesetzt!), globales NAK 1× gelöscht, 3 SETUP-Pakete'));
@@ -162,10 +162,10 @@ void main() {
         contains('Sonde hat sich gemeldet'));
   });
 
-  test('Sonden-Abbild 0.9: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
+  test('Sonden-Abbild 0.11: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
     final b = File('../../app/assets/firmware/n8-gd73-sonde.bin').readAsBytesSync();
     expect(b.sublist(0, 6), [0x2C, 0x11, 0x01, 0xC0, 0x20, 0x64]);
     expect(b.sublist(0xB0, 0xB4), [0x00, 0x01, 0x00, 0x80]);
-    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.9'));
+    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.11'));
   });
 }

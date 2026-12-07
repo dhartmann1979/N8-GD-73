@@ -21,8 +21,8 @@
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0009u // 0.9
-#define SONDE_TEXT "N8-GD-73 Sonde 0.9"
+#define SONDE_VERSION 0x000Bu // 0.11
+#define SONDE_TEXT "N8-GD-73 Sonde 0.11"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -90,6 +90,75 @@ static uint32_t boot_ctrl, boot_pll, boot_div, boot_usb, boot_gates, clock_actio
 static void clock_record(void) {
 	boot_ctrl = CLK_CTRL, boot_pll = CLK_PLL, boot_div = CLK_DIV, boot_usb = CLK_USB, boot_gates = REG(CLK_MGR_GATES);
 	clock_action = 0; // nichts geändert
+}
+
+// ───────────────────────────── USB-Takt suchen (ab 0.10) ─────────────────────────────
+//
+// Der Systemquarz des GD-73 ist unbekannt: Radioddity nennt einen "29.00AN"-Oszillator, auf dem Foto steht 25 oder 26
+// MHz (am AT1846S), RadioFoundry kennt beim HR_C7000 sonst 24 MHz. Sonde 0.5 hat den PLL mit 24 MHz gerechnet und die
+// CPU darauf umgeschaltet: Mit 29 MHz wären das 203 MHz statt 168, das erklärt den Totalausfall. Bei einem anderen
+// Quarz stimmt auch der 48-MHz-USB-Takt (VCO / 2 / (n + 1)) nicht, und genau das passt zu "Gerät da, keine Antwort".
+//
+// 0.10 sucht deshalb den Takt, ohne die CPU je umzuschalten:
+//  - Läuft die CPU auf dem Quarz (der PLL treibt sie nicht): für jeden möglichen Quarz (24, 25, 26, 29 MHz) den PLL auf
+//    672 MHz VCO stellen (refdiv = Quarz in MHz, fbdiv = 672; bei 24 MHz 1 und 28), USB-Teiler 6 = 48 MHz.
+//  - Läuft die CPU auf dem PLL: den PLL nicht anfassen, nur den USB-Teiler durchprobieren, der für einen dieser Quarze
+//    genau 48 MHz ergäbe (Abweichung unter 0,25 %), den vorgefundenen zuerst.
+// Jeder Versuch bleibt einige Sekunden stehen, während der Rechner weiter anfragt. Kommt eine gültige Anfrage
+// (GET_DESCRIPTOR), bleibt die Sonde dabei. Befehl 5 meldet, welcher Versuch es war.
+
+#define MAX_TRY 12
+static const uint32_t xtal_mhz[4] = {24, 25, 26, 29};
+static uint32_t try_kind[MAX_TRY], try_val[MAX_TRY], try_count, try_idx;
+static volatile uint32_t good_setups; // gültige GET_DESCRIPTOR-Anfragen
+static int cpu_on_osc;
+
+static void add_try(uint32_t kind, uint32_t val) {
+	for (uint32_t i = 0; i < try_count; i++)
+		if (try_kind[i] == kind && try_val[i] == val) return;
+	if (try_count < MAX_TRY) try_kind[try_count] = kind, try_val[try_count] = val, try_count++;
+}
+
+static void plan_clock_tries(void) {
+	cpu_on_osc = (boot_ctrl & 0x0Cu) == 0x0Cu;
+	try_count = 0;
+	add_try(0, 0); // zuerst: alles so lassen
+	if (cpu_on_osc) {
+		for (int i = 0; i < 4; i++) add_try(1, i); // PLL für Quarz i
+		return;
+	}
+	uint32_t ref = (boot_pll >> 18) & 0x3Fu, fb = (boot_pll >> 6) & 0xFFFu;
+	if (!ref) return;
+	for (int i = 0; i < 4; i++) {
+		uint32_t half_khz = xtal_mhz[i] * 1000u * fb / ref / 2u;
+		uint32_t k = (half_khz + 24000u) / 48000u; // n + 1
+		if (k < 1 || k > 32) continue;
+		uint32_t err = half_khz > k * 48000u ? half_khz - k * 48000u : k * 48000u - half_khz;
+		if (err * 400u <= half_khz) add_try(2, k - 1); // unter 0,25 %
+	}
+}
+
+static int clk_wait_lock(void) {
+	for (uint32_t i = 0; i < 2000000; i++) {
+		if (CLK_CTRL & (1u << 31)) return 1;
+		if ((i & 0xFFFF) == 0) wdt_feed();
+	}
+	return 0;
+}
+
+static void apply_try(uint32_t i) {
+	uint32_t kind = try_kind[i], v = try_val[i];
+	if (kind == 1) { // CPU auf dem Quarz: PLL neu, CPU bleibt, wo sie ist
+		uint32_t ref = v == 0 ? 1u : xtal_mhz[v], fb = v == 0 ? 28u : 672u;
+		CLK_CTRL &= ~(1u << 1);
+		CLK_PLL = (CLK_PLL & ~0x00FFFFC0u) | (ref << 18) | (fb << 6);
+		CLK_USB = (CLK_USB & ~0x1Fu) | 6u;
+		CLK_CTRL |= 0x3u;
+		clk_wait_lock();
+	} else if (kind == 2) { // CPU auf dem PLL: nur der USB-Teiler
+		CLK_USB = (CLK_USB & ~0x1Fu) | v;
+	}
+	clock_action = i | (cpu_on_osc ? 0x40u : 0) | (try_count << 8);
 }
 
 // Aus fault_entry (entry.S), mit frischem Stapel. Kehrt nicht zurück.
@@ -374,63 +443,42 @@ static void usb_diag(void) {
 	for (i = 0; i < 1000000 && !(GRSTCTL & (1u << 31)); i++) {
 	}
 	if (GRSTCTL & (1u << 31)) d |= DB_AHB_IDLE;
-	GRSTCTL = 1u;
-	for (i = 0; i < 1000000 && (GRSTCTL & 1u); i++) {
-	}
-	if (!(GRSTCTL & 1u)) d |= DB_RESET_OK;
+	if (!(GRSTCTL & 1u)) d |= DB_RESET_OK; // ab 0.11 ohne eigenen Reset: kein Reset hängt
 	diag_bits = d;
 
 }
 
 // careful: nach einer Ausnahme das USB-Pad (GGPIO) nicht anfassen, so wie Sonde 0.1
 static void usb_init(int careful) {
+	(void)careful;
 	REG(CLK_MGR_GATES) |= (1u << 16) | (1u << 17);
-	if (!careful && !faults) {
+	if (!faults) {
 		dctl_boot = DCTL;
 		pcgcctl_boot = PCGCCTL;
 		ggpio_boot = GGPIO;
-		// Das Morsen (0.7/0.8) ist abgeschaltet: Der Rechner bleibt nach der ersten Anmeldung in seinen
-		// Wiederholungen hängen und gibt den Port danach ganz auf. usb_diag() misst nur noch, ohne zu morsen
 		usb_diag();
 	}
 	stage = ST_CLOCK;
-	DCTL |= 1u << 1; // trennen, damit der Rechner neu aufzählt
-	// Pad: Transceiver an (Bit 16 = 0), Full Speed (19), Empfänger an (30), Pull-ups vom Kern gesteuert (29:21 = 0).
-	// Ein Bootloader, der sich vor dem Sprung abmeldet, kann die Pull-ups hier fest abgeschaltet haben: dann sähe der
-	// Rechner nie ein Gerät (hardware-dm32.md 3.11, GGPIO)
-	// Ab 0.9 auch die Suspend-Steuerung des Pads (Bits 18:17) auf 0: Meldet sich der Bootloader vor dem Sprung ab
-	// und schickt dabei das Pad in den Suspend, zieht der Pull-up weiter an (das Gerät erscheint), der Empfänger
-	// aber schläft: Der Kern sieht keine Anfrage, nicht einmal SET_ADDRESS (-62). Genau das Bild am GD-73
-	if (!careful) {
-		GGPIO = (GGPIO & ~((1u << 16) | (3u << 17) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
-	}
-	// Ab 0.4: PHY- und AHB-Takt im Kern freigeben. Ein Bootloader, der sich vor dem Sprung abmeldet, kann den Kern
-	// schlafen gelegt haben (StopPclk). Der Kern-Reset löscht PCGCCTL nicht. Dann zieht der Kern zwar den Pull-up an,
-	// der Rechner sieht ein Gerät, aber ohne PHY-Takt kommt keine Antwort: "device descriptor read/64, error -110"
+	// Ab 0.11: den USB-Kern so übernehmen, wie der Bootloader ihn hinterlässt. Kein Kern-Reset, kein Eingriff ins Pad
+	// (GGPIO), keine Änderung an GUSBCFG und an der Geschwindigkeit in DCFG. Grund: Mit der Originalfirmware gibt es
+	// beim Sprung gar kein "USB disconnect" (dmesg, 07.12.2026). Der Bootloader übergibt USB also laufend, und das
+	// "disconnect" bei allen Sonden war die Sonde selbst. Danach hat sie den Kern zurückgesetzt und neu eingestellt,
+	// und das hat ihn lahmgelegt. Jetzt nur: kurz abmelden (der Rechner soll die Sonde neu aufzählen), Adresse 0,
+	// Slave-Modus ohne Interrupts, eigene FIFO-Aufteilung, wieder anmelden
+	DCTL |= 1u << 1;
 	PCGCCTL = 0;
 	stage = ST_PAD;
 	delay(2000000);
-	wait_ahb_idle();
-	GRSTCTL = 1u; // Kern-Reset
-	for (uint32_t i = 0; i < 1000000 && (GRSTCTL & 1u); i++) {
-	}
-	stage = ST_CORE_RESET;
-	delay(100000);
-	DCTL |= 1u << 1;
-	GAHBCFG = 0;		       // Slave-Modus, keine Interrupts
-	GUSBCFG |= 1u << 30;	       // Gerät
+	stage = ST_CORE_RESET; // Schritt 4 heißt jetzt: Kern übernommen (ohne Reset)
+	GAHBCFG = 0; // Slave-Modus, keine Interrupts
 	GINTMSK = 0;
-	DCFG = (DCFG & ~0x7FFu) | 3u; // Full Speed mit 48-MHz-PHY-Takt
-	// FIFOs in den 122 Worten: RX 64, TX0 16 ab 64, TX1 16 ab 80
+	DCFG &= ~(0x7Fu << 4); // Adresse 0
 	GRXFSIZ = 64;
 	GNPTXFSIZ = (16u << 16) | 64u;
 	DIEPTXF1 = (16u << 16) | 80u;
 	flush_fifos();
 	GINTSTS = 0xFFFFFFFFu;
-	// Verbinden und dabei globales IN- und OUT-NAK löschen (CGINAK Bit 8, CGONAK Bit 10). Ab 0.6: Hat der Bootloader
-	// vor dem Sprung "global IN NAK" gesetzt, beantwortet der Kern jedes IN mit NAK. Der Rechner sieht das Gerät, das
-	// SETUP wird angenommen, die Daten kommen nie: "device descriptor read/64, error -110", genau das Bild am GD-73
-	DCTL = (DCTL & ~(1u << 1)) | (1u << 8) | (1u << 10);
+	DCTL = (DCTL & ~(1u << 1)) | (1u << 8) | (1u << 10); // verbinden, globales NAK löschen
 	stage = ST_CONNECT;
 }
 
@@ -518,7 +566,8 @@ static void handle_cmd(void) {
 		put32(r + 48, setups);
 		put32(r + 52, diag_bits); // ab 0.7
 		put32(r + 56, ggpio_boot); // ab 0.9
-		n = 60;
+		r[60] = (uint8_t)try_idx, r[61] = (uint8_t)try_count, r[62] = (uint8_t)good_setups, r[63] = 0; // ab 0.10
+		n = 64;
 		break;
 	default:
 		r[2] = S_BAD;
@@ -557,6 +606,7 @@ static void usb_poll(void) {
 			break;
 		case 4: // SETUP fertig
 			setups++;
+			if (((const uint8_t *)setup_pkt)[0] == 0x80 && ((const uint8_t *)setup_pkt)[1] == 6) good_setups++;
 			DOEPINT(0) = 0xFF;
 			handle_setup();
 			ep0_arm_out();
@@ -592,11 +642,23 @@ static void usb_poll(void) {
 int main(void) {
 	stage = ST_ENTRY;
 	cmd_ready = 0;
-	if (!faults) clock_record();
+	if (!faults) {
+		clock_record();
+		plan_clock_tries();
+		try_idx = 0;
+	}
 	usb_init(faults != 0);
-	uint32_t tick = 0;
+	uint32_t tick = 0, dwell = 0;
 	for (;;) {
 		usb_poll();
+		// Takt-Suche: ohne gültige Anfrage nach etwa 8 s den nächsten Versuch (eine Runde über alle, dann von vorn)
+		if (!good_setups && !faults && try_count > 1 && ++dwell >= 2000000u) {
+			dwell = 0;
+			try_idx = (try_idx + 1) % try_count;
+			apply_try(try_idx);
+			flush_fifos();
+			ep0_arm_out();
+		}
 		if (cmd_ready) {
 			cmd_ready = 0;
 			if (cmd_len >= 2) handle_cmd();

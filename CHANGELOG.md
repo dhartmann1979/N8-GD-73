@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
-## 0.5.2 – 07.12.2026 – Sonde 0.9: Start aus dem Bootloader, USB-Pad aus dem Suspend, Startbefehl 0x33
+## 0.5.2 – 07.12.2026 – Sonde 0.11: übernimmt den laufenden USB-Kern des Bootloaders, Startbefehl 0x33
 
 Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
 keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
@@ -15,7 +15,18 @@ Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor re
 auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
 sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
 
-**Sonde 0.9 (`n8-gd73-sonde.bin`, 3.496 Byte):** Das Morsen mit 0.8 ging am Gerät nicht: Der Rechner hing nach der
+**Sonde 0.11 (`n8-gd73-sonde.bin`, 3.896 Byte):** Der Test mit der Originalfirmware v1.06 zeigt: Beim Sprung aus dem
+Bootloader gibt es **kein** „USB disconnect“, das Gerät bleibt einfach angemeldet. Der Bootloader übergibt USB also
+laufend. Das „USB disconnect“ bei allen Sonden war die Sonde selbst. Danach hat sie den USB-Kern zurückgesetzt und neu
+eingestellt, und das legte ihn lahm. 0.11 übernimmt den Kern deshalb so, wie er ist: kein Kern-Reset, kein Eingriff
+ins Pad (GGPIO), GUSBCFG und Geschwindigkeit bleiben. Nur kurz abmelden (damit der Rechner die Sonde neu aufzählt),
+Adresse 0, Slave-Modus, eigene FIFOs, wieder anmelden. Bleibt trotzdem jede Anfrage aus, probiert die Sonde nach je
+etwa 8 s USB-Teiler bzw. PLL-Einstellungen für 24, 25, 26 und 29 MHz Quarz durch (Takt-Suche aus 0.10), ohne die
+CPU umzuschalten.
+
+**Sonde 0.10 (Zwischenstand, nur im Branch):** Takt-Suche wie oben, noch mit Kern-Reset.
+
+**Sonde 0.9 (Zwischenstand, nur im Branch):** Das Morsen mit 0.8 ging am Gerät nicht: Der Rechner hing nach der
 ersten Anmeldung 90 s in Wiederholungen (`-110`, nach dem Port-Power-Cycle `-62`), übersah alle weiteren Signale und
 gab den Port dann ganz auf („unable to enumerate USB device“). 0.9 morst deshalb nicht mehr (die Messbits liefert
 Befehl 5, sobald USB läuft) und setzt zusätzlich die **Suspend-Steuerung des USB-Pads** (GGPIO Bits 18:17) auf 0.

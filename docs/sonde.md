@@ -29,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.9“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.11“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -147,6 +147,15 @@ Startfähigkeit, Flash-Tempo, Watchdog, Ausnahmen, PCGCCTL, globales NAK, Pad-Su
 Sonde lahm. **Ab hier wird nicht weiter geraten.** Nächste Schritte: (1) Prüfen, ob die Originalfirmware v1.06 nach
 dem Sprung selbst per USB erscheint (normal einschalten, USB gesteckt, dmesg). (2) Ein echter Diagnosekanal:
 UART- oder JTAG-Pads am HR_C7000 suchen (Platinenfotos), damit die Sonde ihre Messwerte seriell ausgibt.
+
+**Wendepunkt, Originalfirmware v1.06 (dmesg):** Nach dem Schreiben und Einschalten ohne PTT meldet sich das Gerät
+einmal an und bleibt angemeldet, **ohne** „USB disconnect“ beim Sprung in die Firmware. Der Bootloader übergibt USB
+also laufend. Das „USB disconnect“ in allen Sonden-Logs kam von der Sonde selbst (DCTL.SftDiscon in `usb_init`), und
+der anschließende Kern-Reset mit Neueinstellung hat den Kern lahmgelegt.
+
+**Sonde 0.11** übernimmt den Kern ohne Reset und ohne Eingriff in Pad, GUSBCFG und Geschwindigkeit; sie meldet sich nur
+kurz ab und wieder an. Kommt trotzdem keine Anfrage, probiert sie nach je etwa 8 s Taktvarianten für 24, 25, 26 und
+29 MHz Quarz durch (ohne die CPU umzuschalten; Radioddity nennt einen „29.00AN“-Oszillator).
 
 **Zeitablauf beachten:** Im dmesg-Bild blieb der Bootloader nach dem Einschalten ohne PTT etwa 80 s am USB, bevor er
 sich abmeldete und die Sonde startete. Er wartet mit gestecktem USB offenbar eine Weile auf das Update-Programm.
