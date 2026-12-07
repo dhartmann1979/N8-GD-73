@@ -142,6 +142,12 @@ Wiederholungen, übersieht alle weiteren Signale und gibt den Port dann auf („
 Suspend zieht den Pull-up weiter an, der Empfänger schläft: Gerät sichtbar, keine Antwort, auch nicht auf
 SET_ADDRESS. Befehl 5 meldet GGPIO beim Start.
 
+**Ergebnis 0.9:** unverändert (`-110`, nach dem Port-Power-Cycle `-62`). Damit sind ausgeschlossen: Signatur,
+Startfähigkeit, Flash-Tempo, Watchdog, Ausnahmen, PCGCCTL, globales NAK, Pad-Suspend. Eigener Takt (0.5) legt die
+Sonde lahm. **Ab hier wird nicht weiter geraten.** Nächste Schritte: (1) Prüfen, ob die Originalfirmware v1.06 nach
+dem Sprung selbst per USB erscheint (normal einschalten, USB gesteckt, dmesg). (2) Ein echter Diagnosekanal:
+UART- oder JTAG-Pads am HR_C7000 suchen (Platinenfotos), damit die Sonde ihre Messwerte seriell ausgibt.
+
 **Zeitablauf beachten:** Im dmesg-Bild blieb der Bootloader nach dem Einschalten ohne PTT etwa 80 s am USB, bevor er
 sich abmeldete und die Sonde startete. Er wartet mit gestecktem USB offenbar eine Weile auf das Update-Programm.
 Deshalb nach dem Einschalten mindestens 2 Minuten zusehen.
