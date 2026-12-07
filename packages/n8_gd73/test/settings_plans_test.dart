@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Die N8schicht
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:n8_gd73/n8_gd73.dart';
@@ -139,6 +140,45 @@ void main() {
       expect(r[1].mode, Modulation.dmr);
       expect(filterRelais(r, device: gd73a, locator: 'JO41OR', radiusKm: 20).length, 2);
       expect(repeatermapSucheUrl(' jo41or'), 'https://repeatermap.de/search.php?q=JO41OR');
+    });
+
+    test('repeatermap.de: Umkreissuche (aroundme.php), echte Seite um JO41OR', () {
+      final html = File('test/data/repeatermap-umkreis.html').readAsStringSync();
+      final r = parseRelaisDatei(html);
+      // 51 Einträge, davon FM und DMR
+      expect(r.length, 38);
+      final hx = r.firstWhere((x) => x.call == 'DB0HX' && x.mode == Modulation.fm);
+      expect(hx.rxHz, 439287500);
+      expect(hx.txHz, 431687500);
+      expect(hx.locator, 'JO41QS');
+      expect(hx.entfernungKm, 7.3);
+      expect(hx.bemerkung, 'Echolink #438372');
+      expect(hx.position, isNotNull);
+      expect(r.firstWhere((x) => x.call == 'DB0HOL' && x.mode == Modulation.fm).ctcss, '88.5');
+      expect(r.firstWhere((x) => x.call == 'DB0HOL' && x.mode == Modulation.dmr).farbcode, 1);
+      expect(r.firstWhere((x) => x.call == 'DB0PBS' && x.mode == Modulation.fm).ctcss, '136.5');
+      expect(r.firstWhere((x) => x.call == 'DB0TM' && x.mode == Modulation.fm).ctcss, '123.0');
+      expect(r.firstWhere((x) => x.call == 'DB0KB').ctcss, '', reason: 'Rufton 1750 Hz ist kein CTCSS');
+      expect(r.firstWhere((x) => x.call == 'DB0NHM').ctcss, '');
+      expect(r.firstWhere((x) => x.call == 'DB0SHG' && x.rxHz == 438987500).ctcss, '82.5');
+      // Das GD-73A kann nur 70 cm
+      final passend = filterRelais(r, device: gd73a);
+      expect(passend.every((x) => x.rxHz > 400000000), isTrue);
+      expect(passend.length, lessThan(r.length));
+    });
+
+    test('repeatermap.de: Adresse der Umkreissuche, Radius auf die Stufen der Seite', () {
+      final u = repeatermapUmkreisUrl(51.729, 9.458, radiusKm: 60);
+      expect(u, 'https://repeatermap.de/aroundme.php?step=2&lat=51.729000&lon=9.458000&radius_km=100'
+          '&modes%5B%5D=FM&modes%5B%5D=DMR&bands%5B%5D=70cm');
+      expect(Uri.parse(u).queryParametersAll['modes[]'], ['FM', 'DMR']);
+      expect(repeatermapRadius(10), 25);
+      expect(repeatermapRadius(300), 150);
+      expect(ctcssAusText('FM CTCSS 88,5 Hz + FM, 1750Hz  + DMR CC1'), '88.5');
+      expect(ctcssAusText('TX-seitiger Subton von 67 Hz erforderlich'), '67.0');
+      expect(ctcssAusText('ID: 262370 / BM262 mit D+ als TG9262'), '');
+      expect(farbcodeAusText('DMRplus Netz, Color Code CC3'), 3);
+      expect(farbcodeAusText('BM TS2 TG26345'), isNull);
     });
 
     test('Locator und Umkreisfilter', () {

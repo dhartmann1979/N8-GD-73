@@ -20,7 +20,11 @@ Quellen. Gesichert heißt: am Abbild nachgerechnet. **?** heißt: noch offen.
 | Betriebssystem | uC/OS (Texte `QUEUSEMA`, `TMR NONE`, `POOLHEAP` im Abbild), wie DM-32UV |
 | Kennung im Abbild | `HTMicroChip`, `walkie-talkie-C7000` (UTF-16) |
 | Ausführungen | **GD-73A** UHF 406,1–470 MHz, 2 W / 0,5 W · **GD-73E** PMR446, fest 0,5 W (Radioddity). Kein VHF |
-| RF-Chip, Display-Controller, Flash-Größe | **?** – nächster Schritt: Fotos der Platine bzw. FCC-Unterlagen |
+| RF-Chip | **AT1846S** (Foto der Platine, 07.12.2026) – derselbe Chip wie im DM-1701/MD-UV380; RadioFoundry hat dafür `drivers/rf/at1846s` |
+| SPI-Flash | **ST M25PE16** (Aufdruck `25PE16VG`), 16 Mbit = 2 MB (Foto) |
+| Referenzoszillator | TCXO neben dem AT1846S, Aufdruck „…00AN“ (Radioddity nennt 29.00AN); auf dem Foto nicht sicher lesbar |
+| Display | Flachbandstecker rechts auf der Platine; Controller und Auflösung **?** (Display abnehmen und Aufdruck am Flexkabel fotografieren) |
+| Weitere | ein zweiter SOIC-8-Baustein links neben dem HR_C7000 (Aufdruck nicht lesbar), 32,768-kHz-Quarz oben |
 
 ## Ladeadresse 0x0301A000
 

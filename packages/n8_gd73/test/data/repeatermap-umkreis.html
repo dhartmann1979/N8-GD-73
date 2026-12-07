@@ -1,0 +1,997 @@
+
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="">
+    <meta name="author" content="">
+        <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+    <link rel="shortcut icon" href="/img/favicon.svg">
+     <link rel="stylesheet" href="/lib/leaflet/leaflet.css" />
+
+    <title>Repeatermap von DK3ML</title>
+    <link href="/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/layout.css" rel="stylesheet">
+    <script src="lib/leaflet/leaflet.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>
+    <script src="/lib/bootstrap/js/bootstrap.min.js"></script>
+    <script src="/js/hamtools.min.js"></script>
+  </head>
+
+  <body>
+<script type="text/javascript">
+if (top!=self) top.location.href=self.location.href;
+</script>
+
+    <nav class="navbar navbar-inverse site-nav">
+      <div class="container-fluid">
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar" aria-expanded="false" aria-controls="navbar">
+            <span class="sr-only">Toggle navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="/">repeatermap.de</a>
+          <form class="navbar-form site-nav-search site-nav-search-by-brand" method="get" action="search.php" role="search">
+            <div class="input-group input-group-sm">
+              <input type="text" name="q" class="form-control" placeholder="Rufzeichen, QTH, MHz, Locator …" value="" maxlength="128" aria-label="Suche">
+              <span class="input-group-btn">
+                <button type="submit" class="btn btn-default">Suchen</button>
+              </span>
+            </div>
+          </form>
+        </div>
+        <div id="navbar" class="collapse navbar-collapse">
+          <ul class="nav navbar-nav navbar-right">
+            <li><a href="/">Karte</a></li>
+            <li><a href="aroundme.php">Umkreissuche</a></li>
+            <li><a href="new_repeater.php" class="nav-cta-green">Neuer Repeater</a></li>
+            <li><a href="events.php">Events</a></li>
+            <li><a href="news.php">News</a></li>
+            <li><a href="faq.php">Hilfe</a></li>
+            <li><a href="Imprint.php">Kontakt</a></li>
+            <li><a href="privacy.php">Datenschutz</a></li>
+            <li class="dropdown">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
+                <img src="img/de.png" alt="" width="24" height="16">
+                <span class="caret"></span>
+              </a>
+              <ul class="dropdown-menu dropdown-menu-right">
+                <li><a href="/aroundme.php?step=2&amp;lat=51.729&amp;lon=9.458&amp;radius_km=50&amp;lang=de">Deutsch</a></li>
+                <li><a href="/aroundme.php?step=2&amp;lat=51.729&amp;lon=9.458&amp;radius_km=50&amp;lang=en">English</a></li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+
+<div class="container aroundme-page">
+  <div class="page-header">
+    <h1>Relais in der Umgebung</h1>
+    <p class="lead text-muted">Zwei Schritte: 1) Filter und Suchradius wählen, 2) Position in der Karte setzen und Relais anzeigen.</p>
+  </div>
+
+  <form method="get" action="aroundme.php" class="aroundme-main-form">
+    <input type="hidden" name="step" value="2">
+    <input type="hidden" id="aroundme-lat" name="lat" value="51.729000">
+    <input type="hidden" id="aroundme-lon" name="lon" value="9.458000">
+
+    <div class="panel panel-default aroundme-panel">
+      <div class="panel-body">
+        <h3 class="h4">Schritt 1: Filter &amp; Radius</h3>
+        <div class="aroundme-filters-block">
+          <div class="form-group">
+            <label>Modi</label>
+            <div class="aroundme-filter-grid">
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="ATV">
+                  ATV                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="C4FM">
+                  C4FM                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="DMR">
+                  DMR                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="DStar">
+                  DStar                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="FM">
+                  FM                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="M17">
+                  M17                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="NXDN">
+                  NXDN                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="P25">
+                  P25                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="modes[]" value="TETRA">
+                  TETRA                </label>
+                          </div>
+          </div>
+          <div class="form-group">
+            <label>Bänder</label>
+            <div class="aroundme-filter-grid">
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="10m">
+                  10m                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="6m">
+                  6m                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="2m">
+                  2m                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="1.25m">
+                  1.25m                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="70cm">
+                  70cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="23cm">
+                  23cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="33cm">
+                  33cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="13cm">
+                  13cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="9cm">
+                  9cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="6cm">
+                  6cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="3cm">
+                  3cm                </label>
+                              <label class="checkbox-inline">
+                  <input type="checkbox" name="bands[]" value="other">
+                  other                </label>
+                          </div>
+          </div>
+          <div class="form-group">
+            <label for="aroundme-qrg">Frequenz (MHz)</label>
+            <input type="text" class="form-control" id="aroundme-qrg" name="qrg" value="" placeholder="439.4375">
+          </div>
+          <div class="form-group">
+            <label for="aroundme-radius">Radius (km)</label>
+            <select class="form-control" id="aroundme-radius" name="radius_km">
+                              <option value="25">25</option>
+                              <option value="50" selected>50</option>
+                              <option value="100">100</option>
+                              <option value="150">150</option>
+                          </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-default aroundme-panel">
+      <div class="panel-body">
+        <h3 class="h4">Schritt 2: Position wählen</h3>
+        <div class="btn-toolbar aroundme-toolbar" role="toolbar">
+          <div class="btn-group" role="group">
+            <button type="button" class="btn btn-primary" id="aroundme-btn-geo">Mein Standort (GPS)</button>
+          </div>
+        </div>
+        <p class="help-block aroundme-help">
+          <strong>Manuelle Position:</strong>
+          Marker ziehen oder in die Karte klicken, um die Position zu setzen.        </p>
+
+        <div id="aroundme-map" class="aroundme-map" role="application" aria-label="Map"></div>
+        <p id="aroundme-status" class="aroundme-status text-muted" aria-live="polite"></p>
+        <p id="aroundme-selected" class="aroundme-selected text-muted"></p>
+
+        <div class="aroundme-submit-row">
+          <button type="submit" class="btn btn-success btn-lg" id="aroundme-btn-apply">Relais anzeigen</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+      
+    <div class="panel panel-default">
+      <div class="panel-heading"><strong>Ergebnis</strong></div>
+      <div class="panel-body">
+        <p class="text-muted">51 Relais gefunden.</p>
+        <div class="table-responsive">
+          <table class="table table-striped table-bordered aroundme-table">
+            <thead>
+              <tr>
+                <th>Rufzeichen</th>
+                <th>RX (MHz)</th>
+                <th>TX (MHz)</th>
+                <th>Mode</th>
+                <th>Locator</th>
+                <th>QTH</th>
+                <th>Bemerkungen</th>
+                <th>Entfernung (km)</th>
+                <th>Web</th>
+              </tr>
+            </thead>
+            <tbody>
+                                                <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0HX">DB0HX</a>
+                                          </td>
+                    <td>431.6875</td>
+                    <td>439.2875</td>
+                    <td>FM</td>
+                    <td>JO41QS</td>
+                    <td>Höxter</td>
+                    <td>Echolink #438372</td>
+                    <td>7.3</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0HX">DB0HX</a>
+                                          </td>
+                    <td>430.4125</td>
+                    <td>439.8125</td>
+                    <td>DMR</td>
+                    <td>JO41QS</td>
+                    <td>Höxter</td>
+                    <td>262484 Brandmeister IPSC2-DL-RPTR</td>
+                    <td>7.3</td>
+                    <td>
+                                                                    <a href="http://www.darc.de/n05/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0HX">DB0HX</a>
+                                          </td>
+                    <td>430.4125</td>
+                    <td>439.8125</td>
+                    <td>C4FM</td>
+                    <td>JO41QS</td>
+                    <td>Höxter</td>
+                    <td>YSF</td>
+                    <td>7.3</td>
+                    <td>
+                                                                    <a href="http://www.darc.de/n05/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0USD">DB0USD</a>
+                                          </td>
+                    <td>431.8875</td>
+                    <td>439.4875</td>
+                    <td>DMR</td>
+                    <td>JO41TP</td>
+                    <td>Uslar</td>
+                    <td>ID: 262370 / BM262 mit D+ als TG9262 und TG99</td>
+                    <td>15.4</td>
+                    <td>
+                                                                    <a href="Http://db0usd.ralsu.de" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0KB">DB0KB</a>
+                                          </td>
+                    <td>431.825</td>
+                    <td>439.425</td>
+                    <td>FM</td>
+                    <td>JO41PU</td>
+                    <td>Köterberg</td>
+                    <td>Auftasten mit Rufton 1.750 Hz -  Sysop DG8OBS VFDB Z08</td>
+                    <td>16.8</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0YZ">DB0YZ</a>
+                                          </td>
+                    <td>431.025</td>
+                    <td>438.625</td>
+                    <td>FM</td>
+                    <td>JO41VQ</td>
+                    <td>Hardegsen</td>
+                    <td>Multimode Relais</td>
+                    <td>20.6</td>
+                    <td>
+                                                                    <a href="https://z47.vfdb.org/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0YZ">DB0YZ</a>
+                                          </td>
+                    <td>1251</td>
+                    <td>10240</td>
+                    <td>ATV</td>
+                    <td>JO41VQ</td>
+                    <td>Hardegsen</td>
+                    <td>CTCSS: 88,5Hz  DMR-ID: 262303</td>
+                    <td>20.6</td>
+                    <td>
+                                                                    <a href="https://www.db0rvb.de/dmr-repeater-70cm/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0ABB">DB0ABB</a>
+                                          </td>
+                    <td>29.53</td>
+                    <td>29.63</td>
+                    <td>FM</td>
+                    <td>JO41UO</td>
+                    <td>Adelebsen</td>
+                    <td>DL1OA meldet im Nov.2023:  Bis auf weiteres qrt</td>
+                    <td>23.5</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0ABB">DB0ABB</a>
+                                          </td>
+                    <td>145.15</td>
+                    <td>145.75</td>
+                    <td>FM</td>
+                    <td>JO41UO</td>
+                    <td>Adelebsen</td>
+                    <td></td>
+                    <td>23.5</td>
+                    <td>
+                                                                    <a href="http://herzberg-harz.dyndns.org/db0abb/index.html" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0ABB">DB0ABB</a>
+                                          </td>
+                    <td>431.5</td>
+                    <td>439.1</td>
+                    <td>FM</td>
+                    <td>JO41UO</td>
+                    <td>Adelebsen</td>
+                    <td></td>
+                    <td>23.5</td>
+                    <td>
+                                                                    <a href="http://herzberg-harz.dyndns.org/db0abb/index.html" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0HOL">DB0HOL</a>
+                                          </td>
+                    <td>431.3125</td>
+                    <td>438.9125</td>
+                    <td>DMR</td>
+                    <td>JO41QW</td>
+                    <td>Ottenstein</td>
+                    <td>DMRplus Netz, Color Code CC1, Standartreflektor 4020</td>
+                    <td>24.1</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0HOL">DB0HOL</a>
+                                          </td>
+                    <td>431.3125</td>
+                    <td>438.9125</td>
+                    <td>FM</td>
+                    <td>JO41QW</td>
+                    <td>Ottenstein</td>
+                    <td>CTCSS 88,5Hz TX/RX</td>
+                    <td>24.1</td>
+                    <td>
+                                                                    <a href="https://www.darc.de/der-club/distrikte/h/ortsverbaende/16/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0BPY">DB0BPY</a>
+                                          </td>
+                    <td>431.15</td>
+                    <td>438.75</td>
+                    <td>FM</td>
+                    <td>JO41PW</td>
+                    <td>Bad Pyrmont</td>
+                    <td></td>
+                    <td>27.1</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0BPY">DB0BPY</a>
+                                          </td>
+                    <td>1270.3</td>
+                    <td>1298.3</td>
+                    <td>FM</td>
+                    <td>JO41PW</td>
+                    <td>Bad Pyrmont</td>
+                    <td></td>
+                    <td>27.1</td>
+                    <td>
+                                                                    <a href="https://ov-h44.de/DBOBPY/dbobpy.html" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0EIN">DB0EIN</a>
+                                          </td>
+                    <td>430.075</td>
+                    <td>430.075</td>
+                    <td>TETRA</td>
+                    <td>JO41VU</td>
+                    <td>Einbeck</td>
+                    <td></td>
+                    <td>27.7</td>
+                    <td>
+                                                                    <a href="http://www.db0ein.de" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0EIN">DB0EIN</a>
+                                          </td>
+                    <td>431.05</td>
+                    <td>438.65</td>
+                    <td>FM</td>
+                    <td>JO41VU</td>
+                    <td>Einbeck</td>
+                    <td></td>
+                    <td>27.7</td>
+                    <td>
+                                                                    <a href="http://www.db0ein.de" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0EB">DB0EB</a>
+                                          </td>
+                    <td>145.1</td>
+                    <td>145.7</td>
+                    <td>FM</td>
+                    <td>JO41WT</td>
+                    <td>Einbeck</td>
+                    <td>Eochlink #555416</td>
+                    <td>30.6</td>
+                    <td>
+                                                                    <a href="http://www.darc.de/der-club/distrikte/h/ortsverbaende/27/unsere-relais/2m-fm-relais-db0eb/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0EB">DB0EB</a>
+                                          </td>
+                    <td>430.9125</td>
+                    <td>438.5125</td>
+                    <td>DMR</td>
+                    <td>JO41WT</td>
+                    <td>Einbeck</td>
+                    <td>DMR-ID: 262345</td>
+                    <td>30.6</td>
+                    <td>
+                                                                    <a href="http://www.darc.de/der-club/distrikte/h/ortsverbaende/27/unsere-relais/2m-fm-relais-db0eb/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DO0GEZ">DO0GEZ</a>
+                                          </td>
+                    <td>431.0125</td>
+                    <td>438.6125</td>
+                    <td>FM</td>
+                    <td>JO41VX</td>
+                    <td>Alfeld</td>
+                    <td></td>
+                    <td>35.2</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DO0GEZ">DO0GEZ</a>
+                                          </td>
+                    <td>431.0125</td>
+                    <td>438.6125</td>
+                    <td>C4FM</td>
+                    <td>JO41VX</td>
+                    <td>Alfeld</td>
+                    <td>WireX Anbindung</td>
+                    <td>35.2</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DO0GEZ">DO0GEZ</a>
+                                          </td>
+                    <td>145.1125</td>
+                    <td>145.7125</td>
+                    <td>FM</td>
+                    <td>JO41VX</td>
+                    <td>Alfeld</td>
+                    <td></td>
+                    <td>35.2</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DO0GEZ">DO0GEZ</a>
+                                          </td>
+                    <td>145.1125</td>
+                    <td>145.7125</td>
+                    <td>C4FM</td>
+                    <td>JO41VX</td>
+                    <td>Alfeld</td>
+                    <td></td>
+                    <td>35.2</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0SN">DB0SN</a>
+                                          </td>
+                    <td>431.9</td>
+                    <td>439.5</td>
+                    <td>DStar</td>
+                    <td>JO41VL</td>
+                    <td>Dransfeld</td>
+                    <td>ID: 262342 / BM262 mit D+ auf TG99 - D-STAR auf DCS001N (Niedersachsen)</td>
+                    <td>35.5</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0SN">DB0SN</a>
+                                          </td>
+                    <td>431.9</td>
+                    <td>439.5</td>
+                    <td>C4FM</td>
+                    <td>JO41VL</td>
+                    <td>Dransfeld</td>
+                    <td>YSF auf DE Göttingen</td>
+                    <td>35.5</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0SN">DB0SN</a>
+                                          </td>
+                    <td>431.9</td>
+                    <td>439.5</td>
+                    <td>DMR</td>
+                    <td>JO41VL</td>
+                    <td>Dransfeld</td>
+                    <td>DMR-ID: 262342</td>
+                    <td>35.5</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0UG">DB0UG</a>
+                                          </td>
+                    <td>431.425</td>
+                    <td>439.025</td>
+                    <td>FM</td>
+                    <td>JO41LT</td>
+                    <td>Paderborn-Eggegebirge</td>
+                    <td>CTCSS 67Hz</td>
+                    <td>36.5</td>
+                    <td>
+                                                                    <a href="http://db0ug32.ulrich-klute.de/index.php" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0UG">DB0UG</a>
+                                          </td>
+                    <td>431.2375</td>
+                    <td>438.8375</td>
+                    <td>DMR</td>
+                    <td>JO41LT</td>
+                    <td>Paderborn-Eggegebirge</td>
+                    <td>BM TS2 TG26345 mit DB0PBS</td>
+                    <td>36.5</td>
+                    <td>
+                                                                    <a href="http://db0ug32.ulrich-klute.de/index.php" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0GZ">DB0GZ</a>
+                                          </td>
+                    <td>431.75</td>
+                    <td>439.35</td>
+                    <td>FM</td>
+                    <td>JO41VX</td>
+                    <td>Hotel am Schlehberg</td>
+                    <td>FM FunkNetz-Anbindung TG-31061</td>
+                    <td>36.9</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0GOE">DB0GOE</a>
+                                          </td>
+                    <td>431.1</td>
+                    <td>438.7</td>
+                    <td>DMR</td>
+                    <td>JO41XN</td>
+                    <td>Bovenden</td>
+                    <td>ID: 262347 / BM262: TS1, TS2=8,TS2=2623 (seit 12.06.2025 DMR wieder aktiv laut Sysop DL8OAI)</td>
+                    <td>38.0</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0GOE">DB0GOE</a>
+                                          </td>
+                    <td>431.1</td>
+                    <td>438.7</td>
+                    <td>FM</td>
+                    <td>JO41XN</td>
+                    <td>Bovenden</td>
+                    <td>CTCSS 88,5 Hz</td>
+                    <td>38.0</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0NHM">DB0NHM</a>
+                                          </td>
+                    <td>145</td>
+                    <td>145.6</td>
+                    <td>FM</td>
+                    <td>JO51AQ</td>
+                    <td>Northeim</td>
+                    <td>Tone: 1750 Hz DTMF, Echolink Node #643561</td>
+                    <td>38.6</td>
+                    <td>
+                                                                    <a href="http://www.darc.de/der-club/distrikte/h/ortsverbaende/18/relais-db0nhm/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0NHM">DB0NHM</a>
+                                          </td>
+                    <td>145</td>
+                    <td>145.6</td>
+                    <td>C4FM</td>
+                    <td>JO51AQ</td>
+                    <td>Northeim</td>
+                    <td>YSF auf DE-GOETTINGEN</td>
+                    <td>38.6</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0YJ">DB0YJ</a>
+                                          </td>
+                    <td>145.025</td>
+                    <td>145.625</td>
+                    <td>FM</td>
+                    <td>JO41XM</td>
+                    <td>Göttingen</td>
+                    <td></td>
+                    <td>41.9</td>
+                    <td>
+                                                                    <a href="http://www.darc.de/der-club/distrikte/h/ortsverbaende/10/2m-relais-db0yj/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0DEI">DB0DEI</a>
+                                          </td>
+                    <td>431.65</td>
+                    <td>439.25</td>
+                    <td>FM</td>
+                    <td>JO41WK</td>
+                    <td>Deiderode</td>
+                    <td>FM CTCSS 88,5 Hz + FM, 1750Hz  + DMR CC1</td>
+                    <td>43.3</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0XE">DB0XE</a>
+                                          </td>
+                    <td>145.175</td>
+                    <td>145.775</td>
+                    <td>FM</td>
+                    <td>JO41QH</td>
+                    <td>Kassel</td>
+                    <td>CTCSS 67 Hz</td>
+                    <td>44.6</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0XE">DB0XE</a>
+                                          </td>
+                    <td>1270.45</td>
+                    <td>1298.45</td>
+                    <td>FM</td>
+                    <td>JO41QH</td>
+                    <td>Kassel</td>
+                    <td></td>
+                    <td>45.1</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DO0DXE">DO0DXE</a>
+                                          </td>
+                    <td>431.6125</td>
+                    <td>439.2125</td>
+                    <td>C4FM</td>
+                    <td>JO41RH</td>
+                    <td>Kassel</td>
+                    <td></td>
+                    <td>45.9</td>
+                    <td>
+                                                                    <a href="http://www.do0dxe.de" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DO0DXE">DO0DXE</a>
+                                          </td>
+                    <td>430.725</td>
+                    <td>438.325</td>
+                    <td>DMR</td>
+                    <td>JO41RH</td>
+                    <td>Kassel</td>
+                    <td>262666 IPSC2-DL-RPTR</td>
+                    <td>45.9</td>
+                    <td>
+                                                                    <a href="http://www.do0dxe.de" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0KAS">DB0KAS</a>
+                                          </td>
+                    <td>1270.6</td>
+                    <td>1298.6</td>
+                    <td>FM</td>
+                    <td>JO41RH</td>
+                    <td>Kassel</td>
+                    <td></td>
+                    <td>46.0</td>
+                    <td>
+                                                                    <a href="https://ovbaunatal.jimdo.com/db0kas/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0TM">DB0TM</a>
+                                          </td>
+                    <td>431.25</td>
+                    <td>438.85</td>
+                    <td>FM</td>
+                    <td>JO41QH</td>
+                    <td>Fernmeldeturm Essigberg</td>
+                    <td>123 Hz</td>
+                    <td>46.8</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0TM">DB0TM</a>
+                                          </td>
+                    <td>431.25</td>
+                    <td>438.85</td>
+                    <td>C4FM</td>
+                    <td>JO41QH</td>
+                    <td>Fernmeldeturm Essigberg</td>
+                    <td></td>
+                    <td>46.8</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0TM">DB0TM</a>
+                                          </td>
+                    <td>430.5625</td>
+                    <td>439.9625</td>
+                    <td>DMR</td>
+                    <td>JO41QH</td>
+                    <td>Fernmeldeturm Essigberg</td>
+                    <td>262680 IPSC2-DL-RPTR</td>
+                    <td>46.8</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0PBS">DB0PBS</a>
+                                          </td>
+                    <td>430.6125</td>
+                    <td>438.2125</td>
+                    <td>DMR</td>
+                    <td>JO41JR</td>
+                    <td>Paderborn</td>
+                    <td>BM TS2 TG26345 mit DB0UG</td>
+                    <td>47.5</td>
+                    <td>
+                                                                    <a href="http://db0ug32.ulrich-klute.de/index.php" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0PBS">DB0PBS</a>
+                                          </td>
+                    <td>431.7125</td>
+                    <td>439.3125</td>
+                    <td>FM</td>
+                    <td>JO41JR</td>
+                    <td>Paderborn</td>
+                    <td>CTCSS 136,5 Hz</td>
+                    <td>47.5</td>
+                    <td>
+                                                                    <a href="http://db0ug32.ulrich-klute.de/index.php" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0PBS">DB0PBS</a>
+                                          </td>
+                    <td>431.95</td>
+                    <td>439.55</td>
+                    <td>DStar</td>
+                    <td>JO41JR</td>
+                    <td>Paderborn</td>
+                    <td></td>
+                    <td>47.5</td>
+                    <td>
+                                                                    <a href="http://db0ug32.ulrich-klute.de/index.php" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0LIP">DB0LIP</a>
+                                          </td>
+                    <td>145.025</td>
+                    <td>145.625</td>
+                    <td>FM</td>
+                    <td>JO42MB</td>
+                    <td>auf dem Steinberg bei Dörentrup</td>
+                    <td>TX-seitiger Subton von 67 Hz erforderlich - Dez.25: Wartungsarbeiten</td>
+                    <td>47.8</td>
+                    <td>
+                                                                    <a href="https://www.dl0ld.net/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0SHG">DB0SHG</a>
+                                          </td>
+                    <td>431.3875</td>
+                    <td>438.9875</td>
+                    <td>FM</td>
+                    <td>JO42QE</td>
+                    <td>Süntelturm</td>
+                    <td>ctcss 82.5 mit tonruf in FM-N. im FM-Funknetz.</td>
+                    <td>49.5</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0OBO">DB0OBO</a>
+                                          </td>
+                    <td>431.9375</td>
+                    <td>439.5375</td>
+                    <td>DMR</td>
+                    <td>JO42QE</td>
+                    <td>Süntelturm</td>
+                    <td>262301 IPSC2-DL-RPTR</td>
+                    <td>49.5</td>
+                    <td>
+                                                                    <a href="http://db0obo.de" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0SHG">DB0SHG</a>
+                                          </td>
+                    <td>430.75</td>
+                    <td>438.35</td>
+                    <td>FM</td>
+                    <td>JO42QE</td>
+                    <td>Süntelturm</td>
+                    <td></td>
+                    <td>49.5</td>
+                    <td>
+                                                                    <a href="http://www.db0shg.de/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0SHG">DB0SHG</a>
+                                          </td>
+                    <td>430.75</td>
+                    <td>438.35</td>
+                    <td>C4FM</td>
+                    <td>JO42QE</td>
+                    <td>Süntelturm</td>
+                    <td></td>
+                    <td>49.5</td>
+                    <td>
+                                                                    <a href="http://www.db0shg.de/dmr-relais-db0obo/" target="_blank" rel="noopener noreferrer">Link</a>
+                                          </td>
+                  </tr>
+                                  <tr>
+                    <td>
+                                                                    <a href="detail.php?callsign=DB0THL">DB0THL</a>
+                                          </td>
+                    <td>431.025</td>
+                    <td>438.625</td>
+                    <td>C4FM</td>
+                    <td>JO42KA</td>
+                    <td>Lemgo</td>
+                    <td></td>
+                    <td>49.6</td>
+                    <td>
+                                                                </td>
+                  </tr>
+                                          </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<style>
+  .aroundme-page { padding-bottom: 32px; }
+  /* Map stays inside the panel / .container (full width of panel body only) */
+  .aroundme-map {
+    width: 100%;
+    max-width: 100%;
+    height: 420px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    margin-top: 8px;
+  }
+  .aroundme-help { margin-top: 10px; margin-bottom: 8px; }
+  .aroundme-selected { margin-bottom: 0; }
+  .aroundme-main-form .form-group { margin-bottom: 12px; }
+  .aroundme-filters-block { margin-bottom: 0; width: 100%; }
+  .aroundme-filter-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; margin-bottom: 8px; }
+  .aroundme-submit-row { margin-top: 16px; margin-bottom: 4px; }
+</style>
+
+<script>
+window.AROUNDME_STR = {"no_geo":"Geolocation wird von diesem Browser nicht unterstützt.","geo_prompt":"Standort wird abgefragt...","geo_ok":"Standort aktualisiert.","geo_denied":"Standortzugriff wurde verweigert oder ist nicht verfügbar.","moved_hint":"Position geändert.","selected_prefix":"Gewählte Position"};
+window.AROUNDME_INIT = {"lat":51.729,"lon":9.458,"radiusKm":50};
+</script>
+<script src="js/aroundme.js"></script>
+
+ </body>
+</html>
+

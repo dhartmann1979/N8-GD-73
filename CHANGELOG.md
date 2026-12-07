@@ -2,6 +2,27 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.4.2 – 07.12.2026 – RepeaterMap: Umkreissuche mit Bemerkungen, CTCSS und Farbcode
+
+Der Knopf **„RepeaterMap um … laden“** unter *CPS › Relais & RepeaterMap* nutzt jetzt die Umkreissuche von
+repeatermap.de (`aroundme.php`) statt der Textsuche. Auch sie braucht keinen Zugangsschlüssel.
+
+**Neu:**
+- Die App fragt gezielt **FM und DMR auf 70 cm** an, also nur das, was das GD-73 kann. Mittelpunkt ist dein Locator.
+- Der Umkreis wird auf die Stufen der Seite aufgerundet (25, 50, 100 oder 150 km). Danach filtert die App genau auf
+  den eingestellten Umkreis.
+- Die **Bemerkungen** der Einträge werden übernommen und in der Liste gezeigt (Echolink-Node, Netz, Sysop-Hinweise).
+- **CTCSS-Ton aus den Bemerkungen:** „CTCSS 88,5 Hz“, „Subton 67 Hz“ oder „123 Hz“ werden erkannt und als Ton des
+  FM-Kanals übernommen. Nur die 50 üblichen Töne zählen, der Rufton 1750 Hz nicht.
+- **Farbcode aus den Bemerkungen:** „CC1“, „Color Code 3“ oder „Farbcode 7“ setzt den Farbcode des DMR-Kanals. Ohne
+  Angabe bleibt CC 1.
+- Der Parser findet die Spalten über die Kopfzeile. Er liest damit die Such- und die Umkreisseite, auch als
+  gespeicherte Datei (Import nimmt jetzt auch `.html`).
+- Test gegen eine echte Umkreisseite um JO41OR (51 Einträge, 38 davon FM/DMR).
+
+**Hardware:** Ein erstes Platinenfoto zeigt RF-Chip **AT1846S** und SPI-Flash **ST M25PE16** (2 MB). Eingetragen in
+[docs/hardware-gd73.md](docs/hardware-gd73.md).
+
 ## 0.4.1 – 07.12.2026 – Flasher: Wiederholung nach 10 ms
 
 Zweiter vollständiger Lauf am GD-73 mit 0.4.0: v1.06 in **7 Minuten** statt 49 (8241 Pakete in 428 s). Die Firmware

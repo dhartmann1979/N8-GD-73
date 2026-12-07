@@ -646,8 +646,9 @@ class _RelaisPageState extends State<RelaisPage> {
           title: 'Relaisliste laden',
           icon: Icons.cloud_download_outlined,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('RepeaterMap: FM- und DMR-Relais im Umkreis deines Locators von repeatermap.de, nach Entfernung '
-                'sortiert, ohne Zugangsschlüssel. CTCSS und Farbcode nennt die Seite nicht (DMR: CC 1) – im Kanal prüfen.'),
+            const Text('RepeaterMap lädt die FM- und DMR-Relais auf 70 cm im Umkreis deines Locators von repeatermap.de, '
+                'ohne Zugangsschlüssel. CTCSS-Ton und Farbcode übernimmt die App aus den Bemerkungen, wenn sie dort '
+                'stehen. Sonst gilt kein Ton und CC 1, deshalb im Kanal prüfen.'),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -657,14 +658,15 @@ class _RelaisPageState extends State<RelaisPage> {
                 onPressed: s.busy || locatorToLatLon(loc.text) == null
                     ? null
                     : () async {
-                        await s.relaisLaden(repeatermapSucheUrl(loc.text));
+                        s.umkreis(loc.text, km);
+                        await s.repeatermapUmkreis();
                         setState(wahl.clear);
                       },
               ),
             ),
             const SizedBox(height: 16),
-            const Text('Aus einer Datei: gespeicherte Suchseite oder JSON-Export von repeatermap.de, rptrs.json von '
-                'RadioID.net oder CHIRP-CSV.'),
+            const Text('Aus einer Datei: gespeicherte Such- oder Umkreisseite oder JSON-Export von repeatermap.de, '
+                'rptrs.json von RadioID.net oder CHIRP-CSV.'),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -672,7 +674,7 @@ class _RelaisPageState extends State<RelaisPage> {
                 icon: const Icon(Icons.upload_file),
                 label: const Text('Datei importieren …'),
                 onPressed: () async {
-                  final p = await _open('Relaisliste importieren', ['json', 'csv']);
+                  final p = await _open('Relaisliste importieren', ['json', 'csv', 'html', 'htm']);
                   if (p == null || !context.mounted) return;
                   _try(context, s, () => s.relaisAusText(File(p).readAsStringSync(), p.split(RegExp(r'[/\\]')).last));
                   setState(wahl.clear);
@@ -761,7 +763,8 @@ class _RelaisPageState extends State<RelaisPage> {
                       onChanged: (v) => setState(() => v == true ? wahl.add(i) : wahl.remove(i)),
                       title: Text('${r.call}  ${r.qth}${r.locator.isEmpty ? '' : '  (${r.locator})'}'),
                       subtitle: Text('${r.mode == Modulation.dmr ? 'DMR CC${r.farbcode}' : 'FM${r.ctcss.isEmpty ? '' : ' ${r.ctcss} Hz'}'} · '
-                          'RX ${formatMHz(r.rxHz)} · Ablage ${(r.ablageHz / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MHz$dist'),
+                          'RX ${formatMHz(r.rxHz)} · Ablage ${(r.ablageHz / 1e6).toStringAsFixed(1).replaceAll('.', ',')} MHz$dist'
+                          '${r.bemerkung.isEmpty ? '' : '\n${r.bemerkung}'}'),
                     );
                   }(),
                 if (list.length > 300) Text('… und ${list.length - 300} weitere. Filter enger stellen.', style: const TextStyle(color: n8Dim)),

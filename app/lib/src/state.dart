@@ -200,18 +200,30 @@ class AppState extends ChangeNotifier {
     say('${relais.length} Relais aus $quelle gelesen.');
   }
 
-  Future<void> relaisLaden(String url) async {
+  Future<void> relaisLaden(String url, {String? quelle}) async {
     busy = true;
     notifyListeners();
     try {
       final u = Uri.parse(url);
-      relaisAusText(await holeText(url), u.host == 'repeatermap.de' && u.queryParameters['q'] != null ? 'repeatermap.de um ${u.queryParameters['q']}' : u.host);
+      relaisAusText(await holeText(url),
+          quelle ?? (u.host == 'repeatermap.de' && u.queryParameters['q'] != null ? 'repeatermap.de um ${u.queryParameters['q']}' : u.host));
     } catch (e) {
       say('Relaisliste nicht geladen: $e', error: true);
     } finally {
       busy = false;
       notifyListeners();
     }
+  }
+
+  /// Umkreissuche von repeatermap.de um den eigenen Locator: FM und DMR auf 70 cm (das GD-73 kann nur UHF), Radius
+  /// auf die nächste Stufe der Seite (25, 50, 100, 150 km) aufgerundet. Danach filtert die App auf den eingestellten
+  /// Umkreis.
+  Future<void> repeatermapUmkreis() async {
+    final p = locatorToLatLon(locator);
+    if (p == null) return;
+    final km = repeatermapRadius(radiusKm);
+    await relaisLaden(repeatermapUmkreisUrl(p.lat, p.lon, radiusKm: km),
+        quelle: 'repeatermap.de, $km km um $locator');
   }
 
   void umkreis(String loc, double km) {
