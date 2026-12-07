@@ -16,6 +16,9 @@ Diagnosekanal:
   [docs/sonde.md](docs/sonde.md).
 - USB wie 0.12, zusätzlich Interrupt-Maske und globale Freigabe wie in der Originalfirmware (die CPU fragt weiter ab).
 
+**Ergebnis am Gerät (08.12.2026, 00:55): Die Sonde läuft am USB.** Register lesen und Pins beobachten
+funktionieren, Tasten ändern die Eingänge B8–B13 (Pins 40–45).
+
 Die Sonde stellt damit erstmals Pins ein, aber nur die drei Display-Pins. Sender und alle übrigen Pins bleiben
 unberührt.
 

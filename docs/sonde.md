@@ -39,6 +39,14 @@ Windows bindet WinUSB von selbst (MS-OS-Beschreibung in der Sonde), ein Treiber 
 
 ## Fehlersuche: die Sonde meldet sich nicht
 
+### Ergebnis 08.12.2026: Sonde 0.13 läuft am USB
+
+**Sonde 0.13 meldet sich am Rechner, Register lesen und Pins beobachten funktionieren** (Daniel, 08.12.2026, 00:55).
+GPIO B zeigt Ausgang B17 gesetzt, also läuft 0.13. Gegenüber 0.12 kamen die Interrupt-Maske und globale
+Interrupt-Freigabe des USB-Kerns wie im Original sowie die Pin-Funktion für den SPI-Bus (CLK_MGR 0x038/0x03C) hinzu;
+welches davon den Ausschlag gab, ist noch offen. Erste Messung: Tasten ziehen die Eingänge **B8–B13 (Pins 40–45)**
+auf 0 (Pull-up, Taste gegen Masse). Die Zuordnung zu den einzelnen Tasten folgt.
+
 ### Sonde 0.13: Zustand auf dem Display (08.12.2026)
 
 Auch mit 0.12 blieb das Bild am USB unverändert (`-110`). Statt weiter zu raten, zeigt die Sonde ab 0.13 ihren
