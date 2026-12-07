@@ -2,6 +2,21 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.4.1 – 07.12.2026 – Flasher: Wiederholung nach 10 ms
+
+Zweiter vollständiger Lauf am GD-73 mit 0.4.0: v1.06 in **7 Minuten** statt 49 (8241 Pakete in 428 s). Die Firmware
+startet normal.
+
+**Was der Vergleich zeigt:** 2542 Pakete brauchten eine Wiederholung, fast genauso viele wie mit 300 ms (2571). Im
+Mittel waren es 3,0 Wiederholungen je betroffenes Paket, mit 300 ms 3,7. Das Funkgerät braucht also eine Anzahl
+weiterer Sendungen, keine Wartezeit. Von den 428 s waren 389,5 s Warten auf die nächste Wiederholung.
+
+**Geändert:**
+- Ein Paket ohne Bestätigung geht nach **10 ms** noch einmal raus statt nach 50 ms. Bleibt die Zahl der Wiederholungen
+  gleich, sinkt die Laufzeit auf rund 2 Minuten.
+- `n8gd73 write --resend-ms` steht jetzt standardmäßig auf 10.
+- [docs/update-protokoll.md](docs/update-protokoll.md): beide Läufe im Vergleich.
+
 ## 0.4.0 – 07.12.2026 – Flasher am GD-73 bestätigt, Originalfirmware v1.06, schnelleres Schreiben
 
 **Erster vollständiger Lauf am Funkgerät.** Mit 0.3.6 lief das Schreiben am GD-73 durch: v1.05 auf ein Gerät mit
