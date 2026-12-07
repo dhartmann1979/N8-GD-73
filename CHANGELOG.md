@@ -23,6 +23,15 @@ Einzelschritten und Ergebnissen.
 Takt-Suche aus 0.10/0.11 entfällt. Befehl 5 meldet (Byte 63 = 12), ob der Takt umgestellt wurde, ob der PLL
 einrastete und wie viele gültige Anfragen ankamen. App und Kommandozeile zeigen das als Text an.
 
+**Display und Verdrahtung (Schritt 5 und 6 der Analyse):**
+- Display: **128 × 64 Punkte, monochrom**, Controller mit ST7565/UC1701-Befehlssatz an SPI (SSI 0x140E0000),
+  A0 = GPIO C6, Reset = GPIO C2. Einschaltfolge, Seiten- und Spaltenadressierung in eigenen Worten dokumentiert.
+  Startbilder liegen als 1-Bit-BMP im externen SPI-Datenflash.
+- Busse: externer Datenflash an SSI 0x140A0000 (Chip-Select GPIO A18), AT1846S an Software-I2C A7/A8 (Adresse 0x71),
+  ein zweiter Software-I2C an A5/A6 und ein Hardware-I2C (0x14080000) mit einem Baustein an 0x70.
+- Pinliste aller Ein- und Ausgänge mit Funktion, getrennt nach gesichert und Vermutung (Tastenmatrix, PTT,
+  Ein/Aus-Taste, Selbsthaltung, LEDs, Hintergrundlicht). Die Vermutungen bestätigt die Sonde am Gerät.
+
 Doku: Hardware-Seite um den Systemtakt ergänzt, Fahrplan Schritt 8 aktualisiert, Sonden-Doku mit Testanleitung 0.12.
 
 ## 0.5.2 – 07.12.2026 – Sonde 0.11: übernimmt den laufenden USB-Kern des Bootloaders, Startbefehl 0x33

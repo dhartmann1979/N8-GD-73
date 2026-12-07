@@ -101,7 +101,90 @@ Was die Firmware direkt nach dem Sprung aus dem Bootloader tut:
 
 **Sonde 0.12** folgt dem Ablauf der Originalfirmware Schritt für Schritt, in eigenem Code (`firmware/sonde/sonde.c`).
 
+## Schritt 5: Display
+
+**Ergebnis:** ein **monochromes Grafik-LCD mit 128 × 64 Punkten** (8 Seiten zu je 8 Zeilen) und einem Controller
+mit dem Befehlssatz der ST7565/UC1701-Familie, angeschlossen über **SPI**.
+
+| | |
+|---|---|
+| Bus | Hardware-SPI-Controller Nr. 2 der Firmware (DesignWare SSI bei **0x140E0000**), nur Senden, ein Byte je Übertragung, Chip-Select über das SSI-Register „Slave Enable“ Bit 0 |
+| Befehl/Daten (A0, RS) | **GPIO C6 (Pin 70)**: low = Befehl, high = Bilddaten |
+| Reset | **GPIO C2 (Pin 66)**: 10 ms low, dann high, 20 ms warten |
+| Licht | GPIO B17 (Pin 49) wird bei der Display-Einrichtung als Ausgang auf low gesetzt und später in den Funktionen für das Hintergrundlicht geschaltet (**Vermutung: Hintergrundlicht**) |
+
+Einschaltfolge (Befehlsbytes, in dieser Reihenfolge; Bedeutung nach dem öffentlichen ST7565-Datenblatt):
+
+| Byte | Bedeutung |
+|---|---|
+| 0xE3 | NOP (nach dem Reset) |
+| 0xA2 | Bias 1/9 |
+| 0xA0 | Spaltenrichtung normal |
+| 0xC8 | Zeilenrichtung umgekehrt |
+| 0x2C, 0x2E, 0x2F | Spannungsversorgung schrittweise ein (Booster, Regler, Folger) |
+| 0x25 | Widerstandsverhältnis des Reglers 5 |
+| 0x81, 0x1C | Kontrast 28 (zweistufiger Befehl) |
+| 0xAF | Anzeige ein |
+| 0x40 | Startzeile 0 |
+
+Schreiben ins Bild: Seite wählen (0xB0 + Seite 0–7), Spalte wählen (0x10 + oberes Halbbyte, dann unteres Halbbyte),
+danach 128 Datenbytes; jedes Byte sind 8 senkrecht übereinanderliegende Punkte, Bit 0 oben.
+
+Startbilder liegen nicht im Programm, sondern im **externen SPI-Datenflash** als 1-Bit-BMP (62 Byte Kopf + 1.024
+Byte Bild, 128 × 64, Zeilen von unten nach oben). Die Firmware dreht sie beim Laden in das Seitenformat des Displays und
+invertiert sie.
+
+## Schritt 6: Verdrahtung
+
+Pin-Nummern wie in der Sonde: 0–31 = GPIO A (0x14020000), 32–63 = B (0x14100000), 64–95 = C (0x14110000).
+Die Firmware hat eigene Hilfsfunktionen „Pin als Ausgang mit Startwert“, „Pin als Eingang mit Interrupt-Art“,
+„Pin high/low“ und „Pin lesen“; die Liste unten stammt aus allen Aufrufen dieser Funktionen. **Gesichert** heißt:
+aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (Pins beobachten) zu bestätigen.
+
+### Busse
+
+| Bus | Anschluss | Gerät | Stand |
+|---|---|---|---|
+| SPI (SSI 0x140E0000) | Takt/Daten über SSI-Pins, A0 = C6, Reset = C2 | Display | gesichert |
+| SPI (SSI 0x140A0000) | Chip-Select zusätzlich über **GPIO A18 (Pin 18)** | **externer SPI-Datenflash** (Befehl 0x03 „Lesen“ mit 24-Bit-Adresse; Startbilder, Daten). Passt zum zweiten SOIC-8 (GigaDevice) | gesichert |
+| Software-I2C | Takt **A7 (Pin 7)**, Daten **A8 (Pin 8)** | **AT1846S**, Adresse 0x71 (Schreibbyte 0xE2), 16-Bit-Register | gesichert |
+| Software-I2C | Takt **A5 (Pin 5)**, Daten **A6 (Pin 6)** | zweiter Baustein am I2C, noch nicht zugeordnet | offen |
+| Hardware-I2C (DesignWare, 0x14080000, 400 kHz) | Pins über die Pin-Funktion (noch offen) | Baustein an Adresse **0x70**, 8-Bit-Register 0–4 und 12–23 | offen |
+| QSPI (0x04000000) | fest | Programmflash M25PE16 (XIP) | gesichert |
+
+### Ausgänge
+
+| Pin | Funktion | Stand |
+|---|---|---|
+| A5, A6, A7, A8 (5–8) | I2C-Leitungen (Ruhe: high) | gesichert |
+| A18 (18) | Chip-Select des Datenflash | gesichert |
+| B0, B1 (32, 33) | von zwei Zeitzählern geschaltet (Blinken). **Vermutung: LEDs** | Vermutung |
+| B2, B3, B4 (34, 35, 36) | zusammen nach einem Betriebszustand geschaltet (Zustand 1: B2 und B4 an; Zustand 3: B2 und B3 an). **Vermutung: Umschaltung Sende-/Empfangsweg im RF-Teil** | Vermutung |
+| B17 (49) | bei der Display-Einrichtung low, später mit B27 zusammen geschaltet. **Vermutung: Hintergrundlicht Display** | Vermutung |
+| B18 (50) | ein/aus nach Zustand 1. **Vermutung: Audioverstärker** | Vermutung |
+| B20 (52) | wird nach dem Einschalten (Einschalttaste lang genug gehalten, Display an) auf high gesetzt. **Vermutung: Selbsthaltung der Versorgung** | Vermutung |
+| B21, B22 (53, 54) | immer gegensinnig geschaltet. **Vermutung: zweifarbige Status-LED** (rot/grün) | Vermutung |
+| B27 (59) | beim Einschalten low, mit B17 zusammen geschaltet. **Vermutung: Tastenbeleuchtung** | Vermutung |
+| B7, B13, B24, B27 (39, 45, 56, 59) | in der Tastenabfrage als Ausgänge gesetzt. **Vermutung: Spalten der Tastenmatrix** | Vermutung |
+| C2 (66) | Display-Reset | gesichert |
+| C6 (70) | Display A0 (Befehl/Daten) | gesichert |
+
+### Eingänge
+
+| Pin | Funktion | Stand |
+|---|---|---|
+| A29, B8–B10, B14–B16 (29, 40–42, 46–48) | Eingänge mit Pull-up, in der Tastenabfrage gelesen. **Vermutung: Zeilen der Tastenmatrix** | Vermutung |
+| B5–B8 (37–40) | mit wechselnder Interrupt-Flanke abgefragt. **Vermutung: Drehgeber bzw. Seitentasten** | Vermutung |
+| B11 (43) | beim Start gelesen. **Vermutung: PTT (Update-Modus)** | Vermutung |
+| B12 (44) | beim Einschalten bis zu 2 s lang abgefragt, bevor Display und Selbsthaltung angehen. **Vermutung: Ein/Aus-Taste** | Vermutung |
+| A30, A31 (30, 31) | einzeln gelesen | offen |
+| C15, C18 (79, 82) | Eingänge mit Interrupt, beim Einschalten geprüft. **Vermutung: Ladegerät bzw. Kopfhörer erkannt** | Vermutung |
+
+Die Vermutungen prüfen wir mit Sonde 0.12, sobald sie am USB läuft: *Pins beobachten*, dann nacheinander jede Taste,
+PTT, Regler, Kopfhörer und Ladekabel.
+
 ## Noch offen
 
-- Schritt 5: Display (Controller, Bus, Init-Folge, Pixelformat, Auflösung).
-- Schritt 6: Verdrahtung (GPIO-Belegung von Tasten, PTT, LEDs, Hintergrundlicht, Lautsprecher, AT1846S, Akkuspannung).
+- Pin-Funktion (Multiplexer) für SPI und Hardware-I2C, Zuordnung der beiden unbekannten I2C-Bausteine.
+- Initialisierungsfolge des AT1846S (Registerwerte) für FM-Empfang und -Senden.
+- Akkuspannung (ADC) und Tonausgabe.

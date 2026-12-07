@@ -24,8 +24,8 @@ Quellen. Gesichert heißt: am Abbild nachgerechnet. **?** heißt: noch offen.
 | SPI-Flash | **ST M25PE16** (Aufdruck `25PE16VG`), 16 Mbit = 2 MB (Foto) |
 | Systemtakt | **24-MHz-Quarz**, CPU 168 MHz, Peripherie 42 MHz, USB 48 MHz (aus der Originalfirmware, [Analyse](originalfirmware-analyse.md)) |
 | Referenzoszillator | TCXO neben dem AT1846S, Aufdruck „…00AN“ (Radioddity nennt 29.00AN); gehört zum RF-Teil, nicht zum Systemtakt |
-| Display | Flachbandstecker rechts auf der Platine; Controller und Auflösung **?** (Display abnehmen und Aufdruck am Flexkabel fotografieren) |
-| Weitere | ein zweiter SOIC-8-Baustein links neben dem HR_C7000 (Aufdruck nicht lesbar), 32,768-kHz-Quarz oben |
+| Display | **128 × 64 monochrom**, Controller mit ST7565/UC1701-Befehlssatz, SPI (SSI 0x140E0000), A0 = GPIO C6, Reset = GPIO C2 ([Analyse](originalfirmware-analyse.md)) |
+| Weitere | zweiter SOIC-8 (GigaDevice) = externer SPI-Datenflash an SSI 0x140A0000, Chip-Select GPIO A18 (Startbilder, Daten); AT1846S an Software-I2C A7/A8, Adresse 0x71; 32,768-kHz-Quarz oben |
 
 ## Ladeadresse 0x0301A000
 
