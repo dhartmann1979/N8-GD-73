@@ -7,7 +7,7 @@ sich per USB, und der Rechner liest damit Register und Pins des laufenden Funkge
 welche Taste, LED und welcher Baustein an welchem Pin hängt. Das ist die Grundlage für die eigentliche N8-Firmware.
 
 Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in der App und in jedem Release
-(`n8-gd73-sonde.bin`, etwa 2,5 KB).
+(`n8-gd73-sonde.bin`, etwa 2,7 KB).
 
 ![Seite Sonde in der App](screenshots/sonde.png)
 
@@ -18,7 +18,8 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 | Pins | Die Sonde ändert keinen Pin. Alle GPIO bleiben, wie der Bootloader sie hinterlässt. Schreiben tut nur der Rechner, auf Befehl |
 | Sender | Die Sonde schaltet keinen Sender. Pins, die Sender oder Endstufe schalten könnten, erst anfassen, wenn eine Dummy-Last dranhängt |
 | Takt | bleibt, wie der Bootloader ihn einstellt (der Bootloader nutzt USB selbst) |
-| Watchdog | Die Sonde füttert ihn, falls der Bootloader ihn scharf gelassen hat |
+| Watchdog | Die Sonde füttert ihn ab dem ersten Befehl nach der Startsignatur, falls der Bootloader ihn scharf gelassen hat |
+| Ausnahmen | Ab 0.3 eigene Ausnahmetabelle: Eine CPU-Ausnahme startet nur den USB-Teil neu und wird gemeldet (Nummer, Adresse, Startschritt) |
 | Bootloader | bleibt unberührt. Zurück zur Originalfirmware geht es immer: PTT halten, einschalten, v1.06 schreiben |
 | Schreiben | `schreiben` geht ohne `--force` nur in die Peripherie (0x11000000–0x1415FFFF), nie in Flash oder RAM |
 
@@ -28,7 +29,7 @@ Quellcode: [`firmware/sonde`](../firmware/sonde). Das fertige Abbild liegt in de
 2. App: *Firmware › Sonde: am Gerät messen › Sonde wählen › Schreiben*. Kommandozeile:
    `n8gd73 write n8-gd73-sonde.bin`. Das dauert wenige Sekunden.
 3. Funkgerät aus- und **ohne PTT** wieder einschalten. Das Display bleibt dunkel, das ist richtig.
-4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.2“ (USB `1209:0001`, pid.codes-Test-ID).
+4. App: *Verbinden*. Die Sonde meldet sich als „N8-GD-73 Sonde 0.3“ (USB `1209:0001`, pid.codes-Test-ID).
 5. *Pins beobachten › Starten*, dann nacheinander jede Taste drücken, den Regler drehen, Kopfhörer und Ladekabel
    stecken. Jede Änderung erscheint mit Pin, Index und Pegel, etwa `PTB13 (45): 1 → 0, Eingang`.
 6. Die Messwerte kopieren und schicken.
@@ -50,10 +51,64 @@ selbst.
 Seit 0.2 schaltet die Sonde das USB-Pad ausdrücklich ein und überlässt die Pull-ups dem USB-Kern (GGPIO). Ein
 Bootloader, der sich vor dem Sprung in die Anwendung abmeldet, kann sie fest abgeschaltet haben.
 
+### Stand 07.12.2026: Sonde 0.2 meldet sich nicht
+
+Test mit Sonde 0.2 (N8-GD-73 0.5.1): geschrieben, Funkgerät ohne PTT eingeschaltet. `lsusb` zeigte nur den
+Bootloader `1206:0227` („HTMicroChip walkie-talkie-C7000“), keine Sonde. Pull-ups und udev sind es damit nicht.
+Übrig bleiben drei Möglichkeiten, die sich am Gerät unterscheiden lassen:
+
+| # | Vermutung | Was dafür spricht | Wie wir es unterscheiden |
+|---|---|---|---|
+| A | Der Bootloader startet die Sonde beim Einschalten gar nicht (er prüft mehr als die 4 Byte, oder er geht aus einem anderen Grund in den Update-Modus, etwa weil beim Einschalten USB steckt) | Der Bootloader meldet sich beim Einschalten ohne PTT | Einschalten **ohne** USB-Kabel, dann erst anstecken. Und: `n8gd73 start` (Befehl 0x33) |
+| B | Der Bootloader springt, die Sonde stürzt früh ab, und die Ausnahme landet in den Behandlern des Bootloaders | Die Sonde 0.1/0.2 setzt keine eigene Ausnahmetabelle; jeder Fehler läuft in fremden Code | Sonde 0.3 fängt Ausnahmen selbst und meldet sie |
+| C | Der Bootloader springt, aber die Sonde ist zu langsam: Er lässt den Flash-Controller im Einzelbit-Modus ohne Cache (beim DM-32 gemessen, RadioFoundry `hardware-dm32.md` 1.1). Die Sonde 0.2 läuft aus dem Flash und wartet am Anfang in einer Zählschleife, die dann viele Sekunden dauert. Ein scharfer Watchdog (4 s) setzt sie vorher zurück | Ein Watchdog-Reset kann den Bootloader in den Update-Modus schicken | Sonde 0.3 läuft ganz aus dem RAM und füttert den Watchdog sofort |
+
+Was **nicht** in Frage kommt: eine Prüfsumme, Länge oder Endmarke im Abbild. Die Originaldateien v1.05A und v1.06
+haben keinen Kopf, keine Prüfsumme und kein Längenfeld; sie enden einfach auf Nullbytes. Geprüft nur über
+Metadaten (Größe, Anfang, Ende, Prüfsummen über die ganze Datei), ohne den Code zu zerlegen. Die ersten 6 Byte der
+Sonde sind dieselben wie dort (`2C 11 01 C0 20 64`), an `+0xB0` steht derselbe PSR-Wert.
+
+### Sonde 0.3: unabhängig vom Bootloader
+
+| Was | Warum |
+|---|---|
+| Watchdog füttern als erster Befehl nach der Startsignatur | Falls der Bootloader ihn scharf gelassen hat (Vermutung C) |
+| Code, Konstanten und Daten ins SRAM kopieren (ab 0x20000) und dort laufen | Flash-Controller und Cache sind dann egal (C) |
+| Eigene Ausnahmetabelle (VBR auf 0x20C00, 128 Einträge) | Eine Ausnahme landet in der Sonde, nicht im Bootloader (B) |
+| Ausnahme: Nummer (PSR-VEC), Adresse (EPC) und Startschritt merken, USB-Teil neu starten, ab dann ohne Eingriff ins USB-Pad | Die Sonde meldet sich trotzdem, und `n8gd73 sonde info` sagt, wo es klemmte |
+| Startschritt mitzählen (1 main, 2 USB-Takt, 3 USB-Pad, 4 Kern-Reset, 5 angemeldet, 6 aufgezählt, 7 konfiguriert) | Zeigt in der Info, wie weit der Start kam |
+
+Die Startsignatur steht jetzt als echte Befehle in `entry.S` (`lrw r1, [psr_start]; mtcr r1, psr`); der eigene
+Assembler erzeugt daraus genau `2C 11 01 C0 20 64`, `check_image.py` prüft das.
+
+### Messplan
+
+Jeder Schritt dauert wenige Minuten. Bitte die Ausgaben vollständig schicken.
+
+1. **Sonde 0.3 schreiben:** PTT halten, einschalten, USB anstecken, dann
+   `n8gd73 write n8-gd73-sonde.bin --start`. Nach dem Schreiben schickt der Flasher den Startbefehl 0x33 und sieht
+   15 s zu, was am USB passiert (Zeitstempel und Urteil).
+2. **Ohne USB einschalten:** Funkgerät aus, USB-Kabel **ab**, ohne PTT einschalten, 10 s warten. Beobachten: LED
+   (Farbe, an/aus/blinkt), Display (dunkel/hell/Hintergrundlicht). Dann USB anstecken und
+   `lsusb | grep -iE "1209|1206"; sudo dmesg | tail -15`.
+3. **Mit USB einschalten:** Funkgerät aus, USB steckt, ohne PTT einschalten, 10 s warten, dasselbe ansehen.
+4. Hängt danach der Bootloader am USB: `n8gd73 start` (ohne Schreiben, nur 0x33 und 15 s Beobachtung).
+5. Erscheint die Sonde: `n8gd73 sonde info`. Die letzte Zeile zeigt Startschritt und Ausnahmen.
+
+| Ergebnis | Bedeutung | Nächster Schritt |
+|---|---|---|
+| Sonde erscheint in 2 oder 3 | Gelöst: Es war B oder C | Pins messen |
+| Sonde erscheint nur nach 0x33 (1 oder 4), beim Einschalten nie | Abbild gut, der Bootloader startet es beim Einschalten nicht (A) | Mit 2 und 3 vergleichen; prüfen, ob USB beim Einschalten den Update-Modus erzwingt |
+| Nach 0x33 verschwindet der Bootloader, aber keine Sonde | Der Sprung klappt, USB der Sonde kommt nicht hoch | LED/Display beobachten, dann Sonde mit Lebenszeichen über einen Pin (sobald einer bekannt ist) |
+| Bootloader bleibt nach 0x33 | 0x33 wirkt nicht oder braucht einen anderen Zustand | Mitschnitt des Herstellerprogramms nach dem Update ansehen |
+
+Zurück zur Originalfirmware geht es in jedem Fall: PTT halten, einschalten, v1.06 schreiben.
+
 ## Kommandozeile
 
 ```sh
-n8gd73 sonde info                          # Version, USB-Kern, Taktfreigaben
+n8gd73 start                               # Bootloader: Anwendung starten (0x33), 15 s den USB beobachten
+n8gd73 sonde info                          # Version, USB-Kern, Taktfreigaben, ab 0.3 Startschritt und Ausnahmen
 n8gd73 sonde gpio                          # alle 96 GPIO beobachten, Änderungen fortlaufend
 n8gd73 sonde lesen 0x14100000 4            # Worte lesen
 n8gd73 sonde bytes 0x0301A000 64           # Bytes lesen
@@ -71,7 +126,7 @@ USB Full Speed, herstellerspezifische Schnittstelle, Bulk OUT `0x02` und Bulk IN
 
 | cmd | Name | Argumente | Antwort |
 |---|---|---|---|
-| 1 | INFO | – | Version (u16), 0, GSNPSID, DSTS, CLK_MGR 0x02C, ab 0.2 GGPIO, Text |
+| 1 | INFO | – | Version (u16), 0, GSNPSID, DSTS, CLK_MGR 0x02C, ab 0.2 GGPIO, ab 0.3 Ausnahmen (Anzahl u16, Schritt jetzt u8, Schritt bei der letzten u8), Nummer, Adresse; dann Text |
 | 2 | READ32 | Adresse (u32), Anzahl (1–14) | Worte |
 | 3 | WRITE32 | Adresse, Wert, Maske | alter Wert, neuer Wert |
 | 4 | READ8 | Adresse, Anzahl (1–60) | Bytes |
@@ -85,6 +140,10 @@ USB Full Speed, herstellerspezifische Schnittstelle, Bulk OUT `0x02` und Bulk IN
 | GPIO-Bänke A/B/C bei 0x14020000, 0x14100000, 0x14110000 | RadioFoundry, `docs/spec/hardware-dm32.md` 3 und 3.9 |
 | Watchdog bei 0x14010000, Schlüssel und Futterwert | RadioFoundry, `docs/spec/hardware-dm32.md` 3.5 |
 
+| Der DB25-D-Lader startet nach einem Update ohne Prüfung, beim Einschalten nur mit `2C 11 01 C0` | RadioFoundry, `docs/spec/hardware-db25d.md` 2 |
+| Der Baofeng-Bootloader des DM-32 lässt den Flash-Controller im Einzelbit-Modus mit Teiler 4 | RadioFoundry, `docs/spec/hardware-dm32.md` 1.1 |
+| Watchdog: 4 s, ein Watchdog-Reset behält Freigabe und Ladewert | RadioFoundry, `docs/spec/watchdog.md` 2 und 3 |
+
 Der USB-Treiber der Sonde ist eigener Code: ohne Interrupts, im Polling, ohne DMA.
 
 ## Bauen
@@ -96,3 +155,8 @@ cp firmware/sonde/build/n8-gd73-sonde.bin app/assets/firmware/
 
 Den Compiler gibt es fertig im öffentlichen Image `ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b`. Die CI baut
 die Sonde damit und prüft, dass das Abbild in der App dasselbe ist.
+
+Ohne Docker lässt er sich auch selbst bauen, wie RadioFoundry `tools/build-csky-toolchain.sh` (binutils, GCC 14.2.0
+nur C, `--with-cpu=ck803s --with-float=soft --disable-multilib`, `make all-gcc all-target-libgcc`; newlib braucht
+die Sonde nicht). Am 07.12.2026 so gebaut aus dem unveränderten `gcc-14.2.0.tar.xz` (SHA-256 `a7b39bc6…`, steckt in
+Ubuntus Quellpaket `gcc-14_14.2.0.orig.tar.gz`) und binutils 2.42: Die Sonde 0.2 kam bytegleich heraus.

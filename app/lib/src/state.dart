@@ -290,6 +290,12 @@ class AppState extends ChangeNotifier {
 
   Future<bool> readId() => _job();
 
+  /// Bootloader: Anwendung starten (Befehl 0x33), dann 15 s zusehen, was am USB passiert (Linux).
+  Future<bool> startApp() async {
+    say('Sende den Startbefehl 0x33 an den Bootloader …');
+    return _job(start: true);
+  }
+
   Future<bool> flash({bool start = false}) async {
     final f = firmware;
     if (f == null) return false;

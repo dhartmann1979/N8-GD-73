@@ -11,14 +11,18 @@
 // Endpunktrichtungen (EP1 IN, EP2 OUT, EP3 IN, EP4 OUT) und 122 Worten FIFO. Die Fakten stammen aus RadioFoundry,
 // docs/spec/hardware-dm32.md 3.11 (MIT). Der Treiber hier ist eigener Code: ohne Interrupts, im Polling, im
 // Slave-Modus (ohne DMA). Der Bootloader nutzt USB selbst, der 48-MHz-Takt läuft also schon.
+//
+// Ab 0.3 läuft die Sonde ganz aus dem SRAM (entry.S kopiert sie dorthin) und hat eine eigene Ausnahmetabelle. Eine
+// CPU-Ausnahme startet den USB-Teil neu, im vorsichtigen Modus (ohne Eingriff ins USB-Pad). Nummer, Adresse und
+// Startschritt der letzten Ausnahme meldet INFO.
 
 #include <stdint.h>
 #include <stddef.h>
 
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
-#define SONDE_VERSION 0x0002u // 0.2
-#define SONDE_TEXT "N8-GD-73 Sonde 0.2"
+#define SONDE_VERSION 0x0003u // 0.3
+#define SONDE_TEXT "N8-GD-73 Sonde 0.3"
 
 // ───────────────────────────── Takt, Watchdog ─────────────────────────────
 
@@ -38,6 +42,44 @@ static void wdt_feed(void) {
 
 static void delay(volatile uint32_t n) {
 	while (n--) {
+		if ((n & 0xFFFFu) == 0) wdt_feed();
+	}
+}
+
+// ───────────────────────────── Startschritte und Ausnahmen ─────────────────────────────
+//
+// stage zählt mit, wie weit der Start kam. Fällt die CPU in eine Ausnahme, merkt sich sonde_fault Nummer (PSR-VEC),
+// Adresse (EPC) und Schritt; INFO meldet sie. Diese Werte liegen in .bss und überleben den Neustart von main.
+
+enum {
+	ST_ENTRY = 1,	  // main erreicht (Einsprung, Kopie ins RAM, VBR fertig)
+	ST_CLOCK = 2,	  // USB-Taktfreigaben gesetzt
+	ST_PAD = 3,	  // USB-Pad und Pull-ups (GGPIO) eingestellt
+	ST_CORE_RESET = 4, // Kern-Reset fertig
+	ST_CONNECT = 5,	  // am Bus angemeldet
+	ST_ENUM = 6,	  // vom Rechner aufgezählt (Reset und Geschwindigkeit erkannt)
+	ST_CONFIG = 7,	  // konfiguriert, Endpunkte bereit
+};
+
+static volatile uint32_t stage;
+static volatile uint32_t faults, fault_vec, fault_pc, fault_stage;
+
+int main(void);
+void sonde_fault(uint32_t vec, uint32_t pc);
+
+// Aus fault_entry (entry.S), mit frischem Stapel. Kehrt nicht zurück.
+void sonde_fault(uint32_t vec, uint32_t pc) {
+	faults++;
+	fault_vec = vec;
+	fault_pc = pc;
+	fault_stage = stage;
+	wdt_feed();
+	if (faults > 32) // Hört nicht auf: still stehen, Watchdog weiter füttern
+		for (;;) {
+			delay(100000);
+		}
+	main();
+	for (;;) {
 	}
 }
 
@@ -204,6 +246,7 @@ static void configure_eps(void) {
 	DOEPCTL(EP_OUT) = EP_USBACT | MPS | (2u << 18) | EP_SD0PID;
 	ep_out_arm();
 	configured = 1;
+	stage = ST_CONFIG;
 }
 
 static void handle_setup(void) {
@@ -273,18 +316,22 @@ static void usb_reset(void) {
 	ep0_arm_out();
 }
 
-static void usb_init(void) {
+// careful: nach einer Ausnahme das USB-Pad (GGPIO) nicht anfassen, so wie Sonde 0.1
+static void usb_init(int careful) {
 	REG(CLK_MGR_GATES) |= (1u << 16) | (1u << 17);
+	stage = ST_CLOCK;
 	DCTL |= 1u << 1; // trennen, damit der Rechner neu aufzählt
 	// Pad: Transceiver an (Bit 16 = 0), Full Speed (19), Empfänger an (30), Pull-ups vom Kern gesteuert (29:21 = 0).
 	// Ein Bootloader, der sich vor dem Sprung abmeldet, kann die Pull-ups hier fest abgeschaltet haben: dann sähe der
 	// Rechner nie ein Gerät (hardware-dm32.md 3.11, GGPIO)
-	GGPIO = (GGPIO & ~((1u << 16) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
+	if (!careful) GGPIO = (GGPIO & ~((1u << 16) | (0x1FFu << 21))) | (1u << 19) | (1u << 30);
+	stage = ST_PAD;
 	delay(2000000);
 	wait_ahb_idle();
 	GRSTCTL = 1u; // Kern-Reset
 	for (uint32_t i = 0; i < 1000000 && (GRSTCTL & 1u); i++) {
 	}
+	stage = ST_CORE_RESET;
 	delay(100000);
 	DCTL |= 1u << 1;
 	GAHBCFG = 0;		       // Slave-Modus, keine Interrupts
@@ -298,6 +345,7 @@ static void usb_init(void) {
 	flush_fifos();
 	GINTSTS = 0xFFFFFFFFu;
 	DCTL &= ~(1u << 1); // verbinden
+	stage = ST_CONNECT;
 }
 
 // ───────────────────────────── Befehle ─────────────────────────────
@@ -326,7 +374,11 @@ static void handle_cmd(void) {
 		put32(r + 12, DSTS);
 		put32(r + 16, REG(CLK_MGR_GATES));
 		put32(r + 20, GGPIO);
-		n = 24;
+		// ab 0.3: Ausnahmen (Anzahl | Schritt jetzt << 16 | Schritt bei der letzten << 24), Nummer, Adresse
+		put32(r + 24, (faults & 0xFFFFu) | (stage & 0xFFu) << 16 | (fault_stage & 0xFFu) << 24);
+		put32(r + 28, fault_vec);
+		put32(r + 32, fault_pc);
+		n = 36;
 		for (const char *s = SONDE_TEXT; *s && n < 63; s++) r[n++] = (uint8_t)*s;
 		r[n++] = 0;
 		break;
@@ -378,6 +430,7 @@ static void usb_poll(void) {
 	}
 	if (st & GINT_ENUMDNE) {
 		GINTSTS = GINT_ENUMDNE;
+		if (stage < ST_ENUM) stage = ST_ENUM;
 		DIEPCTL(0) &= ~3u; // EP0: 64 Byte
 		ep0_arm_out();
 	}
@@ -423,7 +476,9 @@ static void usb_poll(void) {
 }
 
 int main(void) {
-	usb_init();
+	stage = ST_ENTRY;
+	cmd_ready = 0;
+	usb_init(faults != 0);
 	uint32_t tick = 0;
 	for (;;) {
 		usb_poll();

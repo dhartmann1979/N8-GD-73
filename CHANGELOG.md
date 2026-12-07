@@ -2,6 +2,50 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.2 – 07.12.2026 – Sonde 0.3: Start unabhängig vom Bootloader, Startbefehl 0x33
+
+Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
+keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
+welchem Zustand der Bootloader das Funkgerät übergibt, und bringt ein Werkzeug, mit dem sich am Gerät klären lässt,
+ob der Bootloader die Sonde überhaupt startet.
+
+**Sonde 0.3 (`n8-gd73-sonde.bin`, 2.784 Byte):**
+- **Läuft ganz aus dem RAM.** Im Flash steht nur noch der Einsprung; er kopiert Code, Konstanten und Daten ins SRAM
+  (ab 0x20000) und springt dorthin. Lässt der Bootloader den Flash-Controller langsam (Einzelbit-Modus, ohne Cache,
+  so beim DM-32 gemessen), brauchte die Wartezeit am Anfang der Sonde 0.2 viele Sekunden.
+- **Watchdog sofort füttern**, als ersten Befehl nach der Startsignatur, und in jeder Wartezeit. Ein scharf
+  gelassener Watchdog (4 s) hätte die langsame Sonde 0.2 sonst vorher zurückgesetzt.
+- **Eigene Ausnahmetabelle** (VBR, 128 Einträge). Eine CPU-Ausnahme landet nicht mehr in fremdem Code, sondern in
+  der Sonde: Sie merkt sich Nummer, Adresse und Startschritt, startet ihren USB-Teil neu (danach ohne Eingriff ins
+  USB-Pad) und meldet sich trotzdem.
+- **Startschritte:** Die Sonde zählt mit, wie weit der Start kam (main, USB-Takt, USB-Pad, Kern-Reset, angemeldet,
+  aufgezählt, konfiguriert). `n8gd73 sonde info` und die App zeigen Schritt und Ausnahmen.
+- Die Startsignatur steht jetzt als echte Befehle im Quelltext (`lrw r1, [psr_start]; mtcr r1, psr`) statt als
+  Zahlen; der Assembler erzeugt genau `2C 11 01 C0 20 64`, `check_image.py` prüft alle 6 Byte.
+
+**Startbefehl 0x33:**
+- Neuer Befehl `n8gd73 start`: Bootloader im Update-Modus bitten, die Anwendung zu starten. Er liest die Chip-ID
+  (zeigt, dass der Bootloader antwortet), sendet 0x33, liest 300 ms mögliche Antworten und sieht danach unter Linux
+  15 s zu, was am USB passiert: mit Zeitstempeln („Bootloader 1206:0227 weg“, „Sonde 1209:0001 am USB“) und einem
+  Urteil. `n8gd73 write <datei> --start` macht dasselbe nach dem Schreiben.
+- App, *Firmware › Sonde*: Knopf **Starten (0x33)**, Ergebnis im Protokoll. Nach dem Schreiben mit Start gibt
+  auch die App die USB-Beobachtung aus.
+
+**Fehlersuche:**
+- [docs/sonde.md](docs/sonde.md): Stand des Tests, drei Vermutungen (Bootloader startet nicht, früher Absturz,
+  zu langsam und Watchdog), was sie unterscheidet, Messplan mit Ergebnistabelle.
+- Die Originaldateien v1.05A und v1.06 haben keinen Kopf, keine Prüfsumme und kein Längenfeld und enden auf
+  Nullbytes. Geprüft nur über Metadaten, ohne den Code zu zerlegen. Eine Prüfsumme oder Endmarke fehlt der Sonde
+  also nicht.
+
+**Werkzeuge:** Der C-SKY-Compiler (GCC 14.2.0) lässt sich ohne Docker aus dem unveränderten GCC-Quellarchiv bauen;
+so gebaut kam die Sonde 0.2 bytegleich heraus (Anleitung in docs/sonde.md, Bauen). Die CI baut weiter mit dem
+RadioFoundry-Image.
+
+**Messen (Daniel):** siehe [docs/sonde.md](docs/sonde.md), Messplan. Kurz: Sonde 0.3 mit
+`n8gd73 write n8-gd73-sonde.bin --start` schreiben, dann einmal ohne und einmal mit USB-Kabel ohne PTT einschalten,
+LED und Display beobachten, `lsusb` und `dmesg` schicken.
+
 ## 0.5.1 – 07.12.2026 – Sonde 0.2: USB-Pad einschalten, Fehlersuche
 
 Erster Test der Sonde am GD-73: Sie hat sich nicht gemeldet.

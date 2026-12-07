@@ -13,4 +13,4 @@ export 'src/settings.dart';
 export 'src/sonde.dart';
 export 'src/stock.dart';
 
-const String n8Gd73Version = '0.5.1';
+const String n8Gd73Version = '0.5.2';

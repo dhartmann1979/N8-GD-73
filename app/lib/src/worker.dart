@@ -35,7 +35,7 @@ class WError extends WorkerEvent {
 
 class _Job {
   final SendPort port;
-  final Uint8List? image; // null: nur Chip-ID lesen
+  final Uint8List? image; // null: nur Chip-ID lesen (mit start: Anwendung starten)
   final bool start;
   _Job(this.port, this.image, this.start);
 }
@@ -65,10 +65,20 @@ Future<void> _run(_Job j) async {
         }
       });
       p.send(WLog('Firmware geschrieben.'));
-      if (j.start) {
-        await f.runApp();
-        p.send(WLog('Startbefehl gesendet.'));
-      }
+    }
+    if (j.start) {
+      final r = await f.runApp();
+      p.send(WLog(r.isEmpty
+          ? 'Startbefehl 0x33 gesendet, keine Antwort.'
+          : 'Startbefehl 0x33 gesendet, Antwort: ${r.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}'));
+    }
+    await t.close();
+    t = null;
+    if (j.start) {
+      // Zusehen, was am USB passiert (Linux): springt der Bootloader, kommt die Sonde?
+      final v = await beobachteUsb(const Duration(seconds: 15),
+          onEvent: (at, what) => p.send(WLog('USB nach ${(at.inMilliseconds / 1000).toStringAsFixed(1)} s: $what')));
+      if (v != null) p.send(WLog(v.urteil));
     }
     p.send(WDone(id));
   } catch (e) {

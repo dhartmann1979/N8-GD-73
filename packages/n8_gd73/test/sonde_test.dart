@@ -14,7 +14,8 @@ class SimSonde implements SondeLink {
   int get32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
   List<int> u32(int v) => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   bool stale = false; // schickt vor jeder Antwort eine alte
-  int version = 2;
+  int version = 3;
+  int faults = 0, faultStage = 0, faultVec = 0, faultPc = 0;
 
   @override
   Future<void> send(Uint8List d) async {
@@ -22,6 +23,7 @@ class SimSonde implements SondeLink {
     switch (d[0]) {
       case SondeCmd.info:
         r.addAll([version, 0, 0, 0, ...u32(0x4F54270A), ...u32(0), ...u32(0x30000), if (version >= 2) ...u32(0x40080000),
+          if (version >= 3) ...[...u32(faults | 7 << 16 | faultStage << 24), ...u32(faultVec), ...u32(faultPc)],
           ...'N8-GD-73 Sonde 0.$version'.codeUnits, 0]);
       case SondeCmd.read32:
         final a = get32(d, 4), n = d[8];
@@ -61,13 +63,29 @@ void main() {
     final sim = SimSonde();
     final s = Sonde(sim);
     final i = await s.info();
-    expect(i.text, 'N8-GD-73 Sonde 0.2');
-    expect(i.versionText, '0.2');
+    expect(i.text, 'N8-GD-73 Sonde 0.3');
+    expect(i.versionText, '0.3');
     expect(i.usbId, 0x4F54270A);
     expect(i.pad, 0x40080000);
+    expect(i.stage, 7);
+    expect(i.faults, 0);
+    expect(i.faultText, 'Keine CPU-Ausnahme seit dem Start.');
     final alt = await Sonde(SimSonde()..version = 1).info();
     expect(alt.text, 'N8-GD-73 Sonde 0.1');
     expect(alt.pad, 0);
+    expect(alt.faultText, '');
+    final v2 = await Sonde(SimSonde()..version = 2).info();
+    expect(v2.text, 'N8-GD-73 Sonde 0.2');
+    expect(v2.pad, 0x40080000);
+    final kaputt = await Sonde(SimSonde()
+          ..faults = 2
+          ..faultStage = 3
+          ..faultVec = 2
+          ..faultPc = 0x00020134)
+        .info();
+    expect(kaputt.faults, 2);
+    expect(kaputt.faultPc, 0x00020134);
+    expect(kaputt.faultText, contains('Nummer 2 bei 0x00020134 (Schritt 3: USB-Pad eingestellt)'));
     for (var k = 0; k < 20; k++) {
       sim.mem[0x14100000 + 4 * k] = k * 3;
     }
@@ -115,5 +133,22 @@ void main() {
     expect(hasLoaderSignature(b), isTrue);
     expect(b.length, lessThan(16384));
     expect(startsLikeStock(b), isFalse);
+  });
+
+  test('Urteil der USB-Beobachtung nach dem Start', () {
+    expect(UsbVerlauf().urteil, contains('blieb am USB'));
+    expect((UsbVerlauf()..loaderGone = true).urteil, contains('Der Sprung fand statt'));
+    expect((UsbVerlauf()
+              ..loaderGone = true
+              ..sondeSeen = true)
+            .urteil,
+        contains('Sonde hat sich gemeldet'));
+  });
+
+  test('Sonden-Abbild 0.3: Einsprung wie gefordert, Rest läuft aus dem RAM', () {
+    final b = File('../../app/assets/firmware/n8-gd73-sonde.bin').readAsBytesSync();
+    expect(b.sublist(0, 6), [0x2C, 0x11, 0x01, 0xC0, 0x20, 0x64]);
+    expect(b.sublist(0xB0, 0xB4), [0x00, 0x01, 0x00, 0x80]);
+    expect(String.fromCharCodes(b), contains('N8-GD-73 Sonde 0.3'));
   });
 }

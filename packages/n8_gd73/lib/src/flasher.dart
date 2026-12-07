@@ -222,6 +222,21 @@ class Gd73Flasher {
     }
   }
 
-  /// Firmware starten (Befehl 0x33, ungetestet).
-  Future<void> runApp() => t.send([Cmd.executeApp]);
+  /// Anwendung starten (Befehl 0x33, am Gerät noch ungetestet). Liefert, was das Funkgerät binnen [listenMs]
+  /// antwortet (Nullpakete und leere Lesungen weggelassen); meist nichts, weil der Bootloader sofort springt und
+  /// USB verschwindet. Ein USB-Fehler beim Lesen heißt dasselbe und wird nicht weitergereicht.
+  Future<Uint8List> runApp({int listenMs = 300}) async {
+    await t.send([Cmd.executeApp]);
+    final b = BytesBuilder();
+    final sw = Stopwatch()..start();
+    while (sw.elapsedMilliseconds < listenMs) {
+      try {
+        final r = await t.receive(timeoutMs: 50);
+        if (r.isNotEmpty && r.any((x) => x != 0)) b.add(r);
+      } on Exception {
+        break;
+      }
+    }
+    return b.toBytes();
+  }
 }

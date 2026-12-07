@@ -51,11 +51,37 @@ class UsbSondeLink implements SondeLink {
   Future<void> close() async => _dev.close();
 }
 
+/// Startschritte der Sonde (ab 0.3), wie `stage` in firmware/sonde/sonde.c.
+const Map<int, String> sondeStages = {
+  0: 'vor main',
+  1: 'main erreicht',
+  2: 'USB-Takt an',
+  3: 'USB-Pad eingestellt',
+  4: 'USB-Kern zurückgesetzt',
+  5: 'am Bus angemeldet',
+  6: 'vom Rechner aufgezählt',
+  7: 'konfiguriert',
+};
+
 class SondeInfo {
   final int version, usbId, devStatus, clockGates, pad;
   final String text;
-  SondeInfo(this.version, this.usbId, this.devStatus, this.clockGates, this.pad, this.text);
+
+  /// Ab 0.3: Zahl der CPU-Ausnahmen seit dem Einschalten, Startschritt jetzt und bei der letzten Ausnahme, deren
+  /// Nummer (PSR-VEC) und Adresse (EPC). Vor 0.3 alles 0.
+  final int faults, stage, faultStage, faultVector, faultPc;
+  SondeInfo(this.version, this.usbId, this.devStatus, this.clockGates, this.pad, this.text,
+      {this.faults = 0, this.stage = 0, this.faultStage = 0, this.faultVector = 0, this.faultPc = 0});
   String get versionText => '${version >> 8}.${version & 0xFF}';
+
+  /// Eine Zeile zu den Ausnahmen, leer vor 0.3.
+  String get faultText {
+    if (version < 3) return '';
+    if (faults == 0) return 'Keine CPU-Ausnahme seit dem Start.';
+    String h(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+    return '$faults CPU-Ausnahme(n), zuletzt Nummer $faultVector bei ${h(faultPc)} '
+        '(Schritt $faultStage: ${sondeStages[faultStage] ?? '?'}). USB läuft seither im vorsichtigen Modus.';
+  }
 }
 
 /// GPIO-Bänke des HR_C7000 (DesignWare APB GPIO): Pin-Index 0–31 Bank A, 32–63 B, 64–95 C.
@@ -119,12 +145,19 @@ class Sonde {
     final r = await _call(SondeCmd.info, const []);
     if (r.length < 16) throw SondeException('Antwort zu kurz');
     final version = r[0] | r[1] << 8;
-    // Ab Version 0.2 steht GGPIO (USB-Pad) vor dem Text
-    final textAt = version >= 2 ? 20 : 16;
+    // Ab Version 0.2 steht GGPIO (USB-Pad) vor dem Text, ab 0.3 zusätzlich drei Worte zu Ausnahmen
+    final textAt = version >= 3 ? 32 : version >= 2 ? 20 : 16;
+    if (r.length < textAt) throw SondeException('Antwort zu kurz');
     final t = r.sublist(textAt);
     final z = t.indexOf(0);
+    final f = version >= 3 ? _get32(r, 20) : 0;
     return SondeInfo(version, _get32(r, 4), _get32(r, 8), _get32(r, 12), version >= 2 ? _get32(r, 16) : 0,
-        ascii.decode(z < 0 ? t : t.sublist(0, z), allowInvalid: true));
+        ascii.decode(z < 0 ? t : t.sublist(0, z), allowInvalid: true),
+        faults: f & 0xFFFF,
+        stage: (f >> 16) & 0xFF,
+        faultStage: (f >> 24) & 0xFF,
+        faultVector: version >= 3 ? _get32(r, 24) : 0,
+        faultPc: version >= 3 ? _get32(r, 28) : 0);
   }
 
   /// [count] Worte ab [addr] lesen (beliebig viele, in Stücken zu 14).
@@ -214,3 +247,56 @@ int parseZahl(String s) {
 /// Bereiche, in die `schreiben` ohne --force darf: die Peripherie des HR_C7000 (0x11000000–0x1415FFFF). Der
 /// Programm-Flash und das RAM der Sonde sind tabu.
 bool schreibenErlaubt(int addr) => addr >= 0x11000000 && addr < 0x14160000;
+
+/// Was nach einem Startversuch (Befehl 0x33 oder Einschalten) am USB passiert, aus wiederholten Blicken auf
+/// /sys/bus/usb (nur Linux). Jeder Eintrag: Zeit seit dem Start der Beobachtung und was sich geändert hat.
+class UsbVerlauf {
+  final List<({Duration at, String what})> events = [];
+  bool loaderGone = false, sondeSeen = false;
+
+  /// Kurzurteil für Mensch und Protokoll.
+  String get urteil {
+    if (sondeSeen) {
+      return 'Die Sonde hat sich gemeldet (1209:0001): Das Abbild im Flash ist gut, der Bootloader springt hinein.';
+    }
+    if (loaderGone) {
+      return 'Der Bootloader ist vom USB verschwunden, die Sonde kam aber nicht. Der Sprung fand statt; die Sonde '
+          'läuft dann nicht an oder bringt USB nicht hoch.';
+    }
+    return 'Der Bootloader blieb am USB (1206:0227). Er hat den Startbefehl nicht ausgeführt.';
+  }
+}
+
+/// Beobachtet [dauer] lang alle [schritt], ob Bootloader (1206:0227) und Sonde (1209:0001) am USB hängen.
+/// Null auf Systemen ohne /sys/bus/usb.
+Future<UsbVerlauf?> beobachteUsb(
+  Duration dauer, {
+  Duration schritt = const Duration(milliseconds: 100),
+  void Function(Duration at, String what)? onEvent,
+}) async {
+  if (usbPresent(0x1206, 0x0227) == null) return null;
+  final v = UsbVerlauf();
+  final sw = Stopwatch()..start();
+  bool? loader, sonde;
+  while (sw.elapsed < dauer) {
+    final l = usbPresent(0x1206, 0x0227) ?? false, s = usbPresent(sondeVid, sondePid) ?? false;
+    void ev(String what) {
+      v.events.add((at: sw.elapsed, what: what));
+      onEvent?.call(sw.elapsed, what);
+    }
+
+    if (l != loader) {
+      ev(l ? 'Bootloader 1206:0227 am USB' : 'Bootloader 1206:0227 weg');
+      if (!l && loader == true) v.loaderGone = true;
+      loader = l;
+    }
+    if (s != sonde) {
+      ev(s ? 'Sonde 1209:0001 am USB' : 'Sonde 1209:0001 nicht (mehr) am USB');
+      if (s) v.sondeSeen = true;
+      sonde = s;
+    }
+    if (v.sondeSeen) break;
+    await Future<void>.delayed(schritt);
+  }
+  return v;
+}

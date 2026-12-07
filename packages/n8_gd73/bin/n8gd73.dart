@@ -4,6 +4,7 @@
 // N8-GD-73 auf der Kommandozeile.
 //   n8gd73 id                               Chip-ID lesen (schreibt nichts)
 //   n8gd73 write <datei> [--start]          Firmware schreiben (--resend-ms, --gap-ms zum Feinabstimmen)
+//   n8gd73 start [--sekunden 15]            Bootloader: Anwendung starten (0x33) und zusehen, was am USB passiert
 //   n8gd73 packets <datei> [-o pakete.bin]  Pakete ohne Gerät bauen
 //   n8gd73 fetch [-o stock/] [--version v]  Originalfirmware von Radioddity laden (Standard: neueste)
 //   n8gd73 analyze <datei> [--dm32re dir] [-o karte.json]
@@ -25,7 +26,8 @@ Future<void> main(List<String> argv) async {
     ..addFlag('help', abbr: 'h', negatable: false)
     ..addOption('libusb', help: 'Pfad zur libusb-Bibliothek');
   p.addCommand('id');
-  p.addCommand('write', ArgParser()..addFlag('start', help: 'danach starten (0x33, ungetestet)', negatable: false)
+  p.addCommand('start', ArgParser()..addOption('sekunden', help: 'so lange den USB beobachten (Linux)', defaultsTo: '15'));
+  p.addCommand('write', ArgParser()..addFlag('start', help: 'danach starten (0x33) und den USB beobachten', negatable: false)
     ..addFlag('force', help: 'auch ohne Startsignatur 2C 11 01 C0 schreiben', negatable: false)
     ..addOption('resend-ms', help: 'Paket ohne Bestätigung nach so vielen ms erneut senden', defaultsTo: '10')
     ..addOption('gap-ms', help: 'Pause nach jeder Bestätigung in ms', defaultsTo: '3'));
@@ -51,13 +53,19 @@ Future<void> main(List<String> argv) async {
   final c = a.command;
   if (a['help'] == true || c == null) {
     stdout.writeln('N8-GD-73 $n8Gd73Version – Flasher und Werkzeuge für das Radioddity GD-73\n');
-    stdout.writeln('Befehle: id, write <datei>, packets <datei>, fetch, analyze <datei>, sonde …\n${p.usage}\n$updateHint');
+    stdout.writeln('Befehle: id, write <datei>, start, packets <datei>, fetch, analyze <datei>, sonde …\n${p.usage}\n$updateHint');
     return;
   }
   try {
     switch (c.name) {
       case 'id':
         await _withRadio(a['libusb'] as String?, (f) async => stdout.writeln(await f.readId()));
+      case 'start':
+        await _withRadio(a['libusb'] as String?, (f) async {
+          stdout.writeln('Bootloader antwortet, Chip-ID ${await f.readId()}');
+          await _start(f);
+        });
+        await _beobachten(int.parse(c['sekunden'] as String));
       case 'write':
         final img = _readArg(c);
         if (!hasLoaderSignature(img) && c['force'] != true) {
@@ -72,8 +80,9 @@ Future<void> main(List<String> argv) async {
           await f.enterUpgrade();
           await f.writeImage(img, debug: (m) => stderr.writeln('\n$m'), progress: (i, n) => stdout.write('\r${(i * 100 ~/ n).toString().padLeft(3)} % ($i/$n)'));
           stdout.writeln('\nFertig.');
-          if (c['start'] == true) await f.runApp();
+          if (c['start'] == true) await _start(f);
         });
+        if (c['start'] == true) await _beobachten(15);
       case 'packets':
         final img = _readArg(c);
         final pk = buildAllPackets(img);
@@ -131,6 +140,27 @@ Future<void> _withRadio(String? lib, Future<void> Function(Gd73Flasher) body,
   }
 }
 
+Future<void> _start(Gd73Flasher f) async {
+  stdout.writeln('Sende 0x33 (Anwendung starten) …');
+  final r = await f.runApp();
+  stdout.writeln(r.isEmpty
+      ? 'Keine Antwort auf 0x33 (erwartet, wenn der Bootloader sofort springt).'
+      : 'Antwort auf 0x33: ${r.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}');
+}
+
+// Nach dem Startbefehl zusehen, wer am USB hängt (Linux), und ein Urteil sagen. Ergebnis bitte schicken.
+Future<void> _beobachten(int sekunden) async {
+  stdout.writeln('Beobachte den USB $sekunden s …');
+  final v = await beobachteUsb(Duration(seconds: sekunden),
+      onEvent: (at, what) => stdout.writeln('  ${(at.inMilliseconds / 1000).toStringAsFixed(1).padLeft(5)} s  $what'));
+  if (v == null) {
+    stdout.writeln('USB-Beobachtung gibt es nur unter Linux. Bitte selbst nachsehen, ob „N8-GD-73 Sonde“ erscheint.');
+    return;
+  }
+  stdout.writeln(v.urteil);
+  if (v.sondeSeen) stdout.writeln('Weiter mit: n8gd73 sonde info');
+}
+
 String _hex(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
 Future<void> _sonde(String? lib, ArgResults c) async {
@@ -155,6 +185,7 @@ Future<void> _sonde(String? lib, ArgResults c) async {
         stdout.writeln('${i.text} (Version ${i.versionText})');
         stdout.writeln('USB-Kern ${_hex(i.usbId)}, DSTS ${_hex(i.devStatus)}, Taktfreigaben ${_hex(i.clockGates)}, '
             'USB-Pad ${_hex(i.pad)}');
+        if (i.version >= 3) stdout.writeln('Startschritt ${i.stage}: ${sondeStages[i.stage] ?? '?'}. ${i.faultText}');
       case 'lesen':
         final a = parseZahl(args[1]);
         final n = args.length > 2 ? parseZahl(args[2]) : 1;

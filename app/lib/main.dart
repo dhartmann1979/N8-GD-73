@@ -16,7 +16,7 @@ import 'ui/sonde_page.dart';
 import 'ui/pages.dart';
 import 'ui/theme.dart';
 
-const appVersion = '0.5.1';
+const appVersion = '0.5.2';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
