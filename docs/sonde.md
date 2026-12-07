@@ -148,10 +148,10 @@ Sonde lahm. **Ab hier wird nicht weiter geraten.** Nächste Schritte: (1) Prüfe
 dem Sprung selbst per USB erscheint (normal einschalten, USB gesteckt, dmesg). (2) Ein echter Diagnosekanal:
 UART- oder JTAG-Pads am HR_C7000 suchen (Platinenfotos), damit die Sonde ihre Messwerte seriell ausgibt.
 
-**Wendepunkt, Originalfirmware v1.06 (dmesg):** Nach dem Schreiben und Einschalten ohne PTT meldet sich das Gerät
-einmal an und bleibt angemeldet, **ohne** „USB disconnect“ beim Sprung in die Firmware. Der Bootloader übergibt USB
-also laufend. Das „USB disconnect“ in allen Sonden-Logs kam von der Sonde selbst (DCTL.SftDiscon in `usb_init`), und
-der anschließende Kern-Reset mit Neueinstellung hat den Kern lahmgelegt.
+**Originalfirmware v1.06 (dmesg, noch offen):** Nach dem Einschalten ohne PTT meldet sich der Bootloader an
+(1206:0227); der Screenshot endet 0,02 s später. Ob beim Sprung in v1.06 ein „USB disconnect“ folgt, ist noch zu
+messen (2 Minuten zusehen). Kommt keins, übergibt der Bootloader USB laufend, und das „disconnect“ in den
+Sonden-Logs war die Sonde selbst (DCTL.SftDiscon), gefolgt von einem Kern-Reset, der den Kern lahmlegt.
 
 **Sonde 0.11** übernimmt den Kern ohne Reset und ohne Eingriff in Pad, GUSBCFG und Geschwindigkeit; sie meldet sich nur
 kurz ab und wieder an. Kommt trotzdem keine Anfrage, probiert sie nach je etwa 8 s Taktvarianten für 24, 25, 26 und

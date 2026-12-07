@@ -15,10 +15,9 @@ Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor re
 auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
 sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
 
-**Sonde 0.11 (`n8-gd73-sonde.bin`, 3.896 Byte):** Der Test mit der Originalfirmware v1.06 zeigt: Beim Sprung aus dem
-Bootloader gibt es **kein** „USB disconnect“, das Gerät bleibt einfach angemeldet. Der Bootloader übergibt USB also
-laufend. Das „USB disconnect“ bei allen Sonden war die Sonde selbst. Danach hat sie den USB-Kern zurückgesetzt und neu
-eingestellt, und das legte ihn lahm. 0.11 übernimmt den Kern deshalb so, wie er ist: kein Kern-Reset, kein Eingriff
+**Sonde 0.11 (`n8-gd73-sonde.bin`, 3.896 Byte):** Verdacht: Der Bootloader übergibt USB laufend, und erst der
+Kern-Reset der Sonde legt den Kern lahm (ob die Originalfirmware beim Sprung ohne „USB disconnect“ auskommt, ist
+noch zu messen). 0.11 übernimmt den Kern deshalb so, wie er ist: kein Kern-Reset, kein Eingriff
 ins Pad (GGPIO), GUSBCFG und Geschwindigkeit bleiben. Nur kurz abmelden (damit der Rechner die Sonde neu aufzählt),
 Adresse 0, Slave-Modus, eigene FIFOs, wieder anmelden. Bleibt trotzdem jede Anfrage aus, probiert die Sonde nach je
 etwa 8 s USB-Teiler bzw. PLL-Einstellungen für 24, 25, 26 und 29 MHz Quarz durch (Takt-Suche aus 0.10), ohne die
