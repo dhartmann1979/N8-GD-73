@@ -57,7 +57,7 @@ jobs:
   # Die Sonde (firmware/sonde) mit dem C-SKY-Compiler aus dem öffentlichen RadioFoundry-Image bauen (dasselbe wie beim
   # N8-GD-88, GCC 14.2). Das Abbild liegt auch in app/assets/firmware; beide müssen gleich sein.
   sonde:
-    name: Sonde (Firmware)
+    name: Sonde und N8-Firmware
     runs-on: ubuntu-latest
     container: ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b
     steps:
@@ -66,18 +66,23 @@ jobs:
         run: |
           export PATH=/opt/csky-elf/bin:$PATH
           make -C firmware/sonde
+          make -C firmware/n8
       - name: Abbild in der App aktuell?
         run: |
           if ! cmp firmware/sonde/build/n8-gd73-sonde.bin app/assets/firmware/n8-gd73-sonde.bin; then
             echo "::error::app/assets/firmware/n8-gd73-sonde.bin ist nicht das gebaute Abbild: make -C firmware/sonde und kopieren"
             exit 1
           fi
-          mkdir -p dist && cp firmware/sonde/build/n8-gd73-sonde.bin dist/
-          sha256sum dist/n8-gd73-sonde.bin >> "$GITHUB_STEP_SUMMARY"
+          if ! cmp firmware/n8/build/n8-gd73.bin app/assets/firmware/n8-gd73.bin; then
+            echo "::error::app/assets/firmware/n8-gd73.bin ist nicht das gebaute Abbild: make -C firmware/n8 und kopieren"
+            exit 1
+          fi
+          mkdir -p dist && cp firmware/sonde/build/n8-gd73-sonde.bin firmware/n8/build/n8-gd73.bin dist/
+          sha256sum dist/*.bin >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: N8-GD-73-Sonde
-          path: dist/n8-gd73-sonde.bin
+          path: dist/*.bin
 
   app:
     needs: core

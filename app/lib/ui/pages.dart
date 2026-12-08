@@ -257,6 +257,11 @@ class FlashPage extends StatelessWidget {
                   label: Text(s.stocks[r.version] == null ? 'Originalfirmware ${r.label} laden' : 'Originalfirmware ${r.label}'),
                   onPressed: s.busy ? null : () => s.stocks[r.version] == null ? s.fetchStock(r) : s.useStock(r),
                 ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.nightlight_round),
+                label: const Text('N8-Firmware 0.1 (Test)'),
+                onPressed: s.busy ? null : s.useN8,
+              ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.folder_open),
                 label: const Text('Datei wählen …'),
@@ -277,6 +282,15 @@ class FlashPage extends StatelessWidget {
                 child: N8Note('Die Datei beginnt nicht mit 2C 11 01 C0. Der Bootloader würde sie nicht starten, das '
                     'Funkgerät bliebe im Update-Modus. Nur schreiben, wenn sie sicher fürs GD-73 gebaut ist.',
                     color: n8Warn, icon: Icons.warning_amber),
+              ),
+            if (f != null && f.isN8)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: N8Note('Das ist die eigene N8-GD-73-Firmware (erster Stand): Startbild, Kanal und Frequenz, '
+                    'Menü, Tastentest, Kontrast und Licht, Info. Sie funkt noch nicht, PTT zeigt „Senden gesperrt“. '
+                    'Per USB meldet sie sich wie die Sonde, die App kann also weiter Register und Pins lesen. '
+                    'Zurück zur Originalfirmware: PTT halten, einschalten, v1.06 schreiben.',
+                    icon: Icons.nightlight_round),
               ),
             if (f != null && f.isSonde)
               const Padding(

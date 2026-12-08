@@ -21,7 +21,8 @@ cat <<TXT
 | Windows (64 Bit) | [N8-GD-73-windows-x64.zip]($DL/N8-GD-73-windows-x64.zip) |
 | Linux (x64) | [N8-GD-73-linux-x64.tar.gz]($DL/N8-GD-73-linux-x64.tar.gz) |
 | macOS | [N8-GD-73-macos.zip]($DL/N8-GD-73-macos.zip) |
-| Sonde (Test-Firmware fürs GD-73) | [n8-gd73-sonde.bin]($DL/n8-gd73-sonde.bin) |
+| N8-Firmware fürs GD-73 (ohne Funk) | [n8-gd73.bin]($DL/n8-gd73.bin) |
+| Sonde (Messwerkzeug fürs GD-73) | [n8-gd73-sonde.bin]($DL/n8-gd73-sonde.bin) |
 | Prüfsummen | [SHA256SUMS]($DL/SHA256SUMS) |
 
 Installation und Treiber: [README › Installieren](https://github.com/$REPO#installieren)
@@ -36,6 +37,8 @@ echo "## Screenshots"
 echo
 shot() { printf '<img src="%s/%s.png" width="420" alt="%s"> ' "$RAW" "$1" "$2"; }
 echo '<p align="center">'
+FW="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/firmware"
+for f in 02-afu 05-menue 06-tastentest; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
 shot tasten "Tasten-Assistent"; shot sonde "Sonde: am Gerät messen"; echo
 shot flash "Firmware flashen"; shot analyse "Firmware-Analyse"; echo
 shot betriebsart "Betriebsart AFU / Freifunk"; shot kanaele "Kanäle"; echo
@@ -45,6 +48,6 @@ echo
 cat <<'TXT'
 ---
 **Hinweis.** Der Flasher ist am GD-73 getestet (Originalfirmware v1.05 und v1.06). Vor dem Schreiben den Codeplug
-sichern. `n8-gd73-sonde.bin` ist eine Test-Firmware zum Messen am Gerät: Sie zeigt eine Statusseite auf dem Display,
-funkt aber nicht. Zurück geht es jederzeit über den Update-Modus (PTT halten und einschalten, v1.06 schreiben).
+sichern. `n8-gd73.bin` ist die eigene Firmware, noch ohne Funk; `n8-gd73-sonde.bin` ist das Messwerkzeug. Beide funken
+nicht. Zurück geht es jederzeit über den Update-Modus (PTT halten und einschalten, v1.06 schreiben).
 TXT

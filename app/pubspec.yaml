@@ -3,7 +3,7 @@
 name: n8_gd73_app
 description: "N8-GD-73 – Flasher für das Radioddity GD-73 im N8-Design (Windows, Linux, macOS)"
 publish_to: 'none'
-version: 0.5.7+20
+version: 0.6.0+21
 
 environment:
   sdk: ^3.9.0
@@ -31,6 +31,7 @@ flutter:
     - assets/n8_logo.png
     - assets/app_icon.png
     - assets/firmware/n8-gd73-sonde.bin
+    - assets/firmware/n8-gd73.bin
 
 hooks:
   user_defines:

@@ -2,6 +2,30 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.0 – 08.12.2026 – Erste eigene Firmware: N8-GD-73 Firmware 0.1
+
+Mit der gemessenen Tastenbelegung und dem in Sonde 0.13 erprobten Start entsteht die eigene Firmware
+([docs/firmware.md](docs/firmware.md), Quelltext `firmware/n8`). **Stand 0.1 funkt noch nicht.**
+
+- **Start:** Signatur, Kopie ins SRAM, eigene Ausnahmetabelle, Takt wie die Originalfirmware (168 MHz, USB 48 MHz).
+- **Display:** eigener Treiber mit Bildspeicher (128 × 64), eigene Schrift in 1- bis 4-facher Größe, N8-Startbild.
+- **Tasten:** alle 11 Tasten, direkt (B8–B12) und als Matrix (B13/B24 × B14–B16), entprellt, mit „lang drücken“ und
+  Wiederholung.
+- **Hauptanzeige nach Daniels Vorgabe:** kein DualWatch, nur Simplex, eine große Anzeige wie der Haupt-VFO beim
+  N8-GD-88: Kanalname, Frequenz in dreifacher Größe, Live-S-Meter mit Spitzenwert-Marke (füllt sich, sobald der
+  RF-Teil dazukommt), Fußzeile mit Modulation, Leistung und „SIMPLEX“. Flüssig: bis 40 Bilder je Sekunde, gesendet
+  werden nur geänderte Display-Seiten.
+- **Oberfläche:** Statuszeile mit Betriebsart, Kanal und Frequenz sind noch reine Anzeige, P1 schaltet
+  AFU/Freifunk (PMR446), PTT zeigt „Senden gesperrt“, Menü mit Tastentest, Display (Kontrast, Licht), Info und
+  Ausschalten (Ein/Aus 3 s, prüft die vermutete Selbsthaltung B20).
+- **USB-Diagnose:** meldet sich wie die Sonde (1209:0001, „N8-GD-73 Firmware 0.1“), die App liest weiter Register und
+  Pins; neuer Befehl 6 liefert den Tastenzustand.
+- **Simulator:** `make -C firmware/n8 sim` spielt die Oberfläche auf dem PC durch und erzeugt die Bildschirmfotos
+  in `docs/screenshots/firmware/`.
+- **App:** Firmware › Firmware flashen hat den Knopf „N8-Firmware 0.1 (Test)“.
+- **CI:** baut die Firmware mit, prüft das Abbild in der App und hängt `n8-gd73.bin` ans Release.
+
+
 ## 0.5.7 – 08.12.2026 – Tastenbelegung gemessen
 
 Daniel hat mit dem Tasten-Assistenten und der Pin-Beobachtung alle Tasten gemessen. Ergebnis

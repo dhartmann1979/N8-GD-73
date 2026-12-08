@@ -14,9 +14,15 @@
 > [!WARNING]
 > **Phase 2: eigene Firmware im Aufbau.** Der Flasher ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05
 > lassen sich laden und schreiben, auch als Downgrade. Die erste eigene Firmware ist die [Sonde](docs/sonde.md), ein
-> Messwerkzeug für die Pinbelegung. Die N8-Firmware mit Display und Funk folgt danach. Das CPS bereitet Betriebsart,
+> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) gibt es seit 0.6.0 mit Display, Tasten
+> und Menü, noch ohne Funk und am Gerät noch ungetestet. Das CPS bereitet Betriebsart,
 > Grundeinstellungen und Kanäle dafür vor.
 
+<p align="center">
+  <img src="docs/screenshots/firmware/02-afu.png" width="276" alt="N8-Firmware: Hauptanzeige">
+  <img src="docs/screenshots/firmware/05-menue.png" width="276" alt="N8-Firmware: Menü">
+  <img src="docs/screenshots/firmware/06-tastentest.png" width="276" alt="N8-Firmware: Tastentest">
+</p>
 <p align="center">
   <img src="docs/screenshots/betriebsart.png" width="420" alt="Betriebsart AFU / Freifunk">
   <img src="docs/screenshots/kanaele.png" width="420" alt="Kanäle mit Sendeprüfung">
@@ -82,14 +88,15 @@ Bisher gesichert (Details: [docs/hardware-gd73.md](docs/hardware-gd73.md)):
 
 Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://github.com/dhartmann1979/N8-GD-73/releases). Jede neue Version in `VERSION` erscheint dort automatisch als Release, mit Download-Tabelle, Änderungen und Screenshots.
 
-Direkt zur aktuellen Version **0.5.7**:
+Direkt zur aktuellen Version **0.6.0**:
 
 | System | Download |
 |---|---|
-| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.7/N8-GD-73-windows-x64.zip) |
-| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.7/N8-GD-73-linux-x64.tar.gz) |
-| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.7/N8-GD-73-macos.zip) |
-| Sonde (Test-Firmware) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.7/n8-gd73-sonde.bin) |
+| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.0/N8-GD-73-windows-x64.zip) |
+| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.0/N8-GD-73-linux-x64.tar.gz) |
+| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.0/N8-GD-73-macos.zip) |
+| N8-Firmware fürs GD-73 (ohne Funk) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.0/n8-gd73.bin) |
+| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.0/n8-gd73-sonde.bin) |
 
 | System | Was zusätzlich nötig ist |
 |---|---|

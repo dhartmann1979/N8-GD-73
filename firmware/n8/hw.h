@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Die N8schicht
+//
+// Register und Pins des GD-73 (HR_C7000), wie wir sie gemessen bzw. in der Originalfirmware nachgesehen haben
+// (docs/hardware-gd73.md, docs/originalfirmware-analyse.md). Nur Adressen, kein fremder Code.
+#pragma once
+#include <stdint.h>
+
+#define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
+
+// Systemsteuerung (Takt, Pin-Funktionen)
+#define SYS 0x11000000u
+#define CLK_CTRL REG(SYS + 0x004) // 1:0 PLL an, 3:2 Taktquelle (11 = Quarz), 30 umgeschaltet, 31 eingerastet
+#define CLK_PLL REG(SYS + 0x010)
+#define CLK_DIV REG(SYS + 0x024)
+#define CLK_USB REG(SYS + 0x028)
+#define CLK_GATES REG(SYS + 0x02C)
+#define CLK_030 REG(SYS + 0x030)
+#define PINMUX_038 REG(SYS + 0x038)
+#define PINMUX_03C REG(SYS + 0x03C)
+
+// Watchdog
+#define WDT_BASE 0x14010000u
+#define WDT_KEY 0x5ADA7200u
+#define WDT_FEED 0x55AADD22u
+
+// GPIO: DR (Ausgangswert) +0, DDR (1 = Ausgang) +4, EXT (gelesener Pegel) +0x50
+#define GPIO_A 0x14020000u
+#define GPIO_B 0x14100000u
+#define GPIO_C 0x14110000u
+#define GPIO_DR(b) REG((b) + 0x00)
+#define GPIO_DDR(b) REG((b) + 0x04)
+#define GPIO_EXT(b) REG((b) + 0x50)
+
+// Display: SPI-Controller (DesignWare SSI) 0x140E0000, A0 an C6, Reset an C2, Licht (vermutlich) an B17
+#define SSI2 0x140E0000u
+#define LCD_A0 6u
+#define LCD_RST 2u
+#define LCD_LIGHT 17u
+
+// Tasten (gemessen 08.12.2026): direkt an GPIO B, gedrückt = 0
+#define KEY_PIN_SIDE 8u
+#define KEY_PIN_VOLUP 9u
+#define KEY_PIN_VOLDN 10u
+#define KEY_PIN_PTT 11u
+#define KEY_PIN_POWER 12u
+// Matrix: Spalten B13, B24 (Ausgang 0 zum Abfragen), Zeilen B14, B15, B16 (Eingang, Pull-up)
+#define KEY_COL0 13u
+#define KEY_COL1 24u
+#define KEY_ROW0 14u
+
+// Vermutete Selbsthaltung der Versorgung (Originalfirmware setzt B20 nach dem Einschalten auf 1)
+#define POWER_HOLD 20u
+
+// CK803-Kerntimer (CORET), 24-Bit-Abwärtszähler mit dem CPU-Takt
+#define CORET_CTRL REG(0xE000E010u)
+#define CORET_LOAD REG(0xE000E014u)
+#define CORET_VAL REG(0xE000E018u)

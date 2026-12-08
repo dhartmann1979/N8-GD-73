@@ -24,6 +24,8 @@ class FirmwareFile {
   bool get startsLikeOriginal => startsLikeStock(bytes);
   bool get loaderStarts => hasLoaderSignature(bytes);
   bool get isSonde => !isStock && loaderStarts && bytes.length < 65536 && name.toLowerCase().contains('sonde');
+  /// Die eigene N8-GD-73-Firmware aus der App (firmware/n8).
+  bool get isN8 => !isStock && loaderStarts && name.toLowerCase().startsWith('n8-gd73') && !isSonde;
   BaseResult get base => findBase(bytes);
 }
 
@@ -358,6 +360,18 @@ class AppState extends ChangeNotifier {
       say('N8-GD-73-Sonde gewählt (${firmware!.bytes.length} Byte).');
     } catch (e) {
       say('Sonde nicht in der App enthalten: $e', error: true);
+    }
+  }
+
+  /// Die eigene N8-GD-73-Firmware aus der App laden und zum Schreiben wählen.
+  Future<void> useN8() async {
+    try {
+      final d = await rootBundle.load('assets/firmware/n8-gd73.bin');
+      firmware = FirmwareFile('n8-gd73.bin', d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
+      say('N8-GD-73-Firmware gewählt (${firmware!.bytes.length} Byte).');
+      notifyListeners();
+    } catch (e) {
+      say('N8-Firmware nicht in der App enthalten: $e', error: true);
     }
   }
 
