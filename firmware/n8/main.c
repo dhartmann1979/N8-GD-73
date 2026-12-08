@@ -257,7 +257,10 @@ int main(void) {
 			codec_auth_run(&a);
 			struct ui_codec r = {(int)codec_status(), a.runs, {a.ret[0], a.ret[1], a.ret[2]}, a.ms, a.chip_ack, a.flag,
 					     a.key, codec_slot_addr(), *(const volatile uint32_t *)(uintptr_t)codec_slot_addr(),
-					     -1, 0, 0};
+					     -1, 0, 0, 0, 0, 0, 0, 0};
+			const struct codec_diag *dg = codec_diag();
+			r.reason = dg->reason, r.blocks = dg->blocks, r.first_bad = dg->first_bad, r.bad = dg->bad;
+			r.code_crc = dg->code_crc;
 			// Decoder probeweise: Stille-Rahmen (DMR-AMBE, 9 Byte) zehnmal dekodieren, Zeit und Spitzenwert zeigen
 			if (!voice_active() && codec_dec_init()) {
 				static const uint8_t sil[9] = {0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B};

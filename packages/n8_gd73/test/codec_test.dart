@@ -37,7 +37,8 @@ void main() {
     final out = withCodecSlot(img, donor!);
     expect(findCodecSlot(out), 0x8000);
     expect(out.sublist(0, img.length), img);
-    expect(out.length, 0x8000 + codecSlotHeader + 81040 + 11492);
+    // Kopf, Code, Tabellen, dann die Blockliste ("N8BLK1", Anzahl, 91 × CRC-32)
+    expect(out.length, 0x8000 + codecSlotHeader + 81040 + 11492 + 8 + 4 * 91);
     // zweimal einhängen ergibt dasselbe
     expect(withCodecSlot(out, donor), out);
     expect(stripCodecSlot(out).length, 0x8000);

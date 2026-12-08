@@ -908,7 +908,28 @@ static void draw_codectest(void) {
 		*q++ = ' ';
 		gfx_fmt_hex(q, r->word0, 8);
 		line(21, "ADR", t);
-		gfx_text_center(33, r->word0 == 0xFFFFFFFFu ? "NICHTS MITGESCHRIEBEN" : "SLOT BESCH\x01" "DIGT", 1);
+		if (r->slot == 1) { // FALSCH: Grund, Prüfsumme, erster schlechter 1-KB-Block
+			static const char *const why[4] = {"?", "KOPF", "CRC CODE", "CRC TABELLEN"};
+			line(30, "GRUND", why[r->reason & 3]);
+			gfx_fmt_hex(t, r->code_crc, 8);
+			line(39, "CRC CODE", t);
+			if (r->blocks) {
+				char *q = t;
+				gfx_fmt_uint(q, (uint32_t)r->first_bad);
+				while (*q) q++;
+				*q++ = '/';
+				gfx_fmt_uint(q, (uint32_t)r->blocks);
+				while (*q) q++;
+				*q++ = ' ', *q++ = 'X';
+				gfx_fmt_uint(q, (uint32_t)r->bad);
+				line(48, "1.BLOCK", t);
+			} else {
+				line(48, "1.BLOCK", "APP 1.4.1+");
+			}
+			gfx_text_center(57, "BITTE FOTO SCHICKEN", 1);
+			return;
+		}
+		gfx_text_center(33, "NICHTS MITGESCHRIEBEN", 1);
 		gfx_text_center(43, "APP 1.3.1+: FLASHEN", 1);
 		gfx_text_center(53, "HOLT V1.06 SELBST", 1);
 		return;

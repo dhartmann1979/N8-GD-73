@@ -15,6 +15,13 @@ enum codec_status {
 };
 
 enum codec_status codec_load(void);
+// Warum FALSCH: reason 1 = Kopf, 2 = CRC Code, 3 = CRC Tabellen; mit Blockliste der App: Zahl der Blöcke (1 KB),
+// erster schlechter Block (ab 1) und Zahl der schlechten Blöcke.
+struct codec_diag {
+	int reason, blocks, first_bad, bad;
+	uint32_t code_crc, data_crc;
+};
+const struct codec_diag *codec_diag(void);
 enum codec_status codec_status(void);
 uint32_t codec_slot_addr(void);
 

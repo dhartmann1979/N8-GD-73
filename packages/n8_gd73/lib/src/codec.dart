@@ -46,7 +46,11 @@ Uint8List buildCodecSlot(Uint8List donor) {
   if (getCrc32(code) != CodecSource.codeCrc || getCrc32(data) != CodecSource.dataCrc) {
     throw CodecException('Codec-Teil der v1.06 hat eine andere Prüfsumme');
   }
-  final out = Uint8List(codecSlotHeader + _pad4(code.length) + _pad4(data.length));
+  final payload = _pad4(code.length) + _pad4(data.length);
+  final nBlocks = (payload + 1023) ~/ 1024;
+  // Hinter den Tabellen: CRC-32 jedes 1-KB-Blocks des Nutzteils ("N8BLK1", Anzahl, Werte). Die Firmware zeigt
+  // damit im CODEC-TEST, ab welchem Block der Flash anders aussieht (ab 1.4.1).
+  final out = Uint8List(codecSlotHeader + payload + 8 + 4 * nBlocks);
   final h = ByteData.sublistView(out);
   out.setRange(0, 8, ascii.encode('N8CODEC1'));
   h.setUint32(8, code.length, Endian.little);
@@ -57,6 +61,14 @@ Uint8List buildCodecSlot(Uint8List donor) {
   h.setUint32(28, CodecSource.dataAddr, Endian.little);
   out.setRange(codecSlotHeader, codecSlotHeader + code.length, code);
   out.setRange(codecSlotHeader + _pad4(code.length), codecSlotHeader + _pad4(code.length) + data.length, data);
+  final t = codecSlotHeader + payload;
+  out.setRange(t, t + 6, ascii.encode('N8BLK1'));
+  h.setUint16(t + 6, nBlocks, Endian.little);
+  for (var b = 0; b < nBlocks; b++) {
+    final from = codecSlotHeader + 1024 * b;
+    final to = b + 1 < nBlocks ? from + 1024 : codecSlotHeader + payload;
+    h.setUint32(t + 8 + 4 * b, getCrc32(Uint8List.sublistView(out, from, to)), Endian.little);
+  }
   return out;
 }
 

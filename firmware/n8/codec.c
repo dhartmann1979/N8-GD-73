@@ -138,17 +138,52 @@ static void put_insn(uint32_t a, uint32_t v) {
 	h[1] = (uint16_t)v;
 }
 
+// Fehlersuche bei FALSCH: Die App hängt hinter die Tabellen eine Liste mit der CRC-32 jedes 1-KB-Blocks des
+// Nutzteils (Code + Tabellen, je auf 4 Byte aufgefüllt): "N8BLK1", Anzahl (16 Bit), dann die Werte. Damit zeigt
+// der CODEC-TEST, ab welchem Block der Flash anders aussieht (einzelner Fehler oder Verschiebung ab dort).
+static struct codec_diag diag;
+const struct codec_diag *codec_diag(void) { return &diag; }
+
+static void blocks_check(const uint8_t *payload) {
+	uint32_t len = ((CODEC_LEN + 3u) & ~3u) + ((CODEC_DATA_LEN + 3u) & ~3u);
+	const uint8_t *t = payload + len;
+	static const char m[6] = {'N', '8', 'B', 'L', 'K', '1'};
+	for (int i = 0; i < 6; i++)
+		if (t[i] != m[i]) return;
+	uint32_t n = (uint32_t)t[6] | (uint32_t)t[7] << 8;
+	if (n != (len + 1023u) / 1024u) return;
+	diag.blocks = (int)n;
+	const uint8_t *c = t + 8;
+	for (uint32_t b = 0; b < n; b++) {
+		uint32_t want = (uint32_t)c[4 * b] | (uint32_t)c[4 * b + 1] << 8 | (uint32_t)c[4 * b + 2] << 16 |
+				(uint32_t)c[4 * b + 3] << 24;
+		uint32_t sz = b + 1 < n ? 1024u : len - 1024u * b;
+		if (crc32(payload + 1024u * b, sz) != want) {
+			if (!diag.bad) diag.first_bad = (int)b + 1;
+			diag.bad++;
+		}
+	}
+}
+
 enum codec_status codec_load(void) {
 	const struct slot_head *h = (const struct slot_head *)(uintptr_t)codec_slot_addr();
 	static const char magic[8] = {'N', '8', 'C', 'O', 'D', 'E', 'C', '1'};
 	for (int i = 0; i < 8; i++)
 		if (h->magic[i] != magic[i]) return status = CODEC_MISSING;
+	diag = (struct codec_diag){0};
 	if (h->code_len != CODEC_LEN || h->data_len != CODEC_DATA_LEN || h->code_crc != CODEC_CRC ||
-	    h->data_crc != CODEC_DATA_CRC || h->code_orig != CODEC_ORIG || h->data_addr != CODEC_DATA)
+	    h->data_crc != CODEC_DATA_CRC || h->code_orig != CODEC_ORIG || h->data_addr != CODEC_DATA) {
+		diag.reason = 1;
 		return status = CODEC_BAD;
+	}
 	const uint8_t *code = (const uint8_t *)(h + 1), *data = code + CODEC_LEN;
-	if (crc32(code, CODEC_LEN) != CODEC_CRC || crc32(data, CODEC_DATA_LEN) != CODEC_DATA_CRC)
+	diag.code_crc = crc32(code, CODEC_LEN);
+	diag.data_crc = crc32(data, CODEC_DATA_LEN);
+	if (diag.code_crc != CODEC_CRC || diag.data_crc != CODEC_DATA_CRC) {
+		diag.reason = diag.code_crc != CODEC_CRC ? 2 : 3;
+		blocks_check(code);
 		return status = CODEC_BAD;
+	}
 
 	volatile uint32_t *dst = (volatile uint32_t *)(uintptr_t)CODEC_RAM;
 	const uint32_t *src = (const uint32_t *)code;

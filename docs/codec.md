@@ -113,7 +113,7 @@ Beim Start (`codec_load`, Schritt ST_CODEC):
 
 | Zeile | Bedeutung |
 |---|---|
-| SLOT V1.06 | FEHLT (ohne Spender geflasht), FALSCH (Prüfsumme), ANSCHLUSS? (Stelle anders als erwartet), BEREIT |
+| SLOT V1.06 | FEHLT (ohne Spender geflasht), FALSCH (Prüfsumme), ANSCHLUSS? (Stelle anders als erwartet), BEREIT. Bei FALSCH ab 1.4.1: GRUND (KOPF / CRC CODE / CRC TABELLEN), im Gerät gerechnete CRC und erster schlechter 1-KB-Block („erster/alle X schlecht“) aus der Blockliste, die die App hinter den Slot hängt (\"N8BLK1\", Anzahl, CRC-32 je Block) |
 | CHIP 0X7A | ANTWORTET, wenn der Sicherheitschip seine Adresse bestätigt, sonst STUMM |
 | PRÜFUNG | Anzahl Durchläufe der Echtheitsprüfung und letzter Rückgabewert (hex) |
 | MERKER | Merker des Codecs nach der Prüfung und die vier Byte, die er ablegt (hex) |

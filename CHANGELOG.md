@@ -2,6 +2,20 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.4.1 – 09.12.2026 – Fehlersuche Codec-Slot „FALSCH“
+
+Daniels Foto vom CODEC-TEST (Firmware 1.3.1): SLOT V1.06 **FALSCH**, Kopf „N8CODEC1“ an 0x3022000 ist da, aber die
+Prüfung schlägt fehl. Am PC gegengeprüft: Der Slot, den die App aus v1.06 baut, ist richtig (Kopf, beide CRC-32).
+Also kommt im Flash des Geräts etwas anderes an. Um die Stelle zu finden:
+
+- **App:** hängt hinter den Codec eine Liste mit der CRC-32 jedes 1-KB-Blocks (91 Blöcke, „N8BLK1“). Der Slot
+  bleibt sonst gleich, ältere Firmware stört die Liste nicht.
+- **CODEC-TEST bei FALSCH:** zeigt jetzt den **Grund** (KOPF / CRC CODE / CRC TABELLEN), die im Gerät gerechnete
+  CRC des Codes und den **ersten schlechten Block** samt Zahl der schlechten Blöcke (z. B. „17/91 X75“). Ein
+  einzelner Block deutet auf einen Schreibfehler, alle Blöcke ab einer Stelle auf eine Verschiebung (doppelt oder
+  gar nicht geschriebenes Paket beim Flashen).
+- **Bitte:** App auf 1.4.1 aktualisieren, Firmware neu flashen, CODEC-TEST fotografieren.
+
 ## 1.4.0 – 08.12.2026 – DMR-Sprache mit dem Codec aus v1.06
 
 Daniel: „Reste auch alles abarbeiten“. Erster großer Rest: die Dekodierkette für DMR-Sprache. Alles in der

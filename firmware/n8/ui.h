@@ -74,6 +74,8 @@ struct ui_codec {
 	int dec_err;	  // Decoder-Probe: Fehlerzahl des letzten Rahmens, -1 = nicht gelaufen
 	uint32_t dec_ms10; // Zeit für 10 Rahmen (200 ms Sprache) in ms
 	int dec_peak;	  // größter Betrag der Samples
+	int reason, blocks, first_bad, bad; // bei FALSCH (codec_diag)
+	uint32_t code_crc;
 };
 void ui_codec_result(const struct ui_codec *r);
 int ui_channel_cc(void);			   // Farbcode des DMR-Kanals
