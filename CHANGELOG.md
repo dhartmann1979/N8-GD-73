@@ -2,6 +2,36 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.5 – 08.12.2026 – N8-Firmware 0.6: Squelch, Lautstärke, NF-Weg wie das Original, Senden zum Testen
+
+Über Nacht weiter in der Originalfirmware nachgesehen (nur gelesen, alles selbst neu gebaut; Abläufe in eigenen Worten
+in [docs/originalfirmware-analyse.md](docs/originalfirmware-analyse.md#nf-weg-nachgesehen-am-08122026) und
+[docs/at1846s.md](docs/at1846s.md)):
+
+- **NF-Weg:** Der NF-Verstärker B18 ist bei **0 an**; Firmware 0.5 hatte ihn mit 1 also eher ausgeschaltet. Dazu
+  kommen der Audioschalter B21 und die Stummschaltung B22 (mit 60 ms Pause gegen Knacken, bisher als LEDs vermutet)
+  und die Einschaltfolge des Codecs im HR_C7000.
+- **Fehler in 0.5:** Register 0x05 des AT1846S stand fest auf 0x8543; richtig ist normal 0x8763 (0x8543 nur auf
+  wenigen festen Frequenzen).
+- **Antennenweg:** B2–B4 bekommen wie beim Original die GPIO-Funktion (SYS 0x038 Bits 27–29).
+- **Senden:** Reihenfolge der Umschaltung, AT1846S 0x30 = 0x4046, Leistung über DAC-Kanal 2 mit weicher Rampe, Zielwert
+  aus dem Geräteabgleich im Datenflash (Adresse 0, zwei Tabellen mit 7 Stützstellen).
+
+Firmware 0.6 (am Gerät noch ungetestet):
+- **Squelch** über den gemittelten RSSI, Menü › Squelch 0–9 (0 = aus, 4 = Schwelle des Originals). Bei offenem
+  Squelch zeigt die Fußzeile „FM RX“ und der Lautsprecher geht an.
+- **Lautstärke** mit + / − (Stufe 0–8, Vorgabe 4), kurz als Balken in der Fußzeile.
+- **Senden zum Testen**, mit festen Grenzen:
+  - nach jedem Einschalten **aus**, einschalten unter Menü › Senden;
+  - nur **PMR446** (Freifunk) bzw. die **70-cm-Simplex-Kanäle** (AFU); Relaiskanäle nur Empfang;
+  - immer die **kleinste Leistung** aus dem Abgleich des Geräts; ohne lesbaren Abgleich wird nicht gesendet;
+  - höchstens **180 s** am Stück, danach erst PTT loslassen;
+  - beim Senden Rahmen oben und „SENDEN 173S“ mit Restzeit, bei Sperre der Grund in der Fußzeile.
+- **Info:** Abgleich gelesen? DAC-Wert der kleinen Leistung für den gewählten Kanal.
+- Menü › Lautsprecher entfällt (Lautstärke 0 = stumm).
+- App: Knopf „N8-Firmware 0.6 (Test)“. Screenshots der Firmware neu.
+
+
 ## 0.6.4 – 08.12.2026 – N8-Firmware 0.5: Empfang mit Live-S-Meter
 
 Weiter aus der Originalfirmware nachgesehen ([docs/at1846s.md](docs/at1846s.md)): I2C-Ablauf zum AT1846S,

@@ -38,7 +38,7 @@ echo
 shot() { printf '<img src="%s/%s.png" width="420" alt="%s"> ' "$RAW" "$1" "$2"; }
 echo '<p align="center">'
 FW="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/firmware"
-for f in 02-afu 05-menue 06-tastentest; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
+for f in 02-afu 05-lautstaerke 06-menue 07-senden 10-info 08-tastentest; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
 shot tasten "Tasten-Assistent"; shot sonde "Sonde: am Gerät messen"; echo
 shot flash "Firmware flashen"; shot analyse "Firmware-Analyse"; echo
 shot betriebsart "Betriebsart AFU / Freifunk"; shot kanaele "Kanäle"; echo
@@ -48,6 +48,8 @@ echo
 cat <<'TXT'
 ---
 **Hinweis.** Der Flasher ist am GD-73 getestet (Originalfirmware v1.05 und v1.06). Vor dem Schreiben den Codeplug
-sichern. `n8-gd73.bin` ist die eigene Firmware, noch ohne Funk; `n8-gd73-sonde.bin` ist das Messwerkzeug. Beide funken
-nicht. Zurück geht es jederzeit über den Update-Modus (PTT halten und einschalten, v1.06 schreiben).
+sichern. `n8-gd73.bin` ist die eigene Firmware im Test: FM-Empfang, Senden nur nach Einschalten im Menü (PMR446 bzw.
+70-cm-Simplex, kleinste Leistung, höchstens 180 s). Erste Sendeversuche bitte nur in eine Dummy-Last.
+`n8-gd73-sonde.bin` ist das Messwerkzeug und funkt nicht. Zurück geht es jederzeit über den Update-Modus (PTT halten
+und einschalten, v1.06 schreiben).
 TXT

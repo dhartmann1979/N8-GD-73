@@ -16,7 +16,12 @@ struct ui_status {
 	int rssi_raw;
 };
 
-enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_SPEAKER };
+enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME };
+
+// Sendezustand für die Fußzeile (main.c entscheidet, ui.c zeigt an)
+enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF };
+#define UI_VOL_MAX 8
+#define UI_TX_LIMIT_S 180u // Freifunk: höchstens 180 s am Stück
 
 void ui_init(uint32_t now);
 void ui_event(enum key k, enum key_event e, uint32_t now);
@@ -28,7 +33,14 @@ enum ui_request ui_take_request(void);
 uint8_t ui_contrast(void);
 int ui_light(void);
 int ui_inverted(void);
-int ui_speaker(void);
+int ui_volume(void);	      // 0..8
+int ui_squelch(void);	      // 0 = aus (immer offen), 1..9
+int ui_tx_enabled(void);      // Menü SENDEN (nach dem Einschalten immer AUS)
+int ui_tx_channel_ok(void);   // gewählter Kanal darf senden
+int ui_ptt(void);	      // PTT gedrückt und Hauptanzeige sichtbar
+void ui_tx(enum ui_tx s, uint32_t secs); // secs: verbleibende Sendezeit
+void ui_squelch_open(int open);
+void ui_cal(int ok, int dac);	      // Abgleich gelesen, DAC-Wert kleine Leistung für den Kanal
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz
 
 // Für Simulator und Tests: Bildschirm direkt wählen

@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Die N8schicht
 //
-// Erste Oberfläche der N8-GD-73-Firmware. Sie funkt noch nicht: Die Frequenzanzeige zeigt nur den gewählten Kanal
-// aus einer festen Liste, PTT zeigt "Senden gesperrt". Aufbau wie beim N8-GD-88: Statuszeile oben (invertiert),
-// darunter Kanal und Frequenz groß, unten Hinweise. MENU öffnet das Menü, ESC geht zurück.
+// Oberfläche der N8-GD-73-Firmware. Aufbau wie beim N8-GD-88: Statuszeile oben (invertiert), darunter Kanal und
+// Frequenz groß, S-Meter, unten Betriebsart oder Sendezustand. MENU öffnet das Menü, ESC geht zurück.
+// Lautstärke mit den Seitentasten + und -. Senden ist nach jedem Einschalten AUS (Menü SENDEN).
 #include "ui.h"
 #include "gfx.h"
 #include "version.h"
 
 static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
-static int menu_pos, afu = 1, channel, tx_blocked;
+static int menu_pos, afu = 1, channel;
+static int volume = 4, squelch = 4, tx_enabled;
+static uint32_t vol_shown_at;
+static int vol_shown;
+static enum ui_tx tx_state = UI_TX_IDLE;
+static uint32_t tx_secs;
+static int sq_open, cal_ok_, pa_dac;
 static uint8_t contrast = 26; // am GD-73 ausprobiert (Daniel, 08.12.2026); Originalfirmware: 28 (0x1C)
-static int light = 1, inverted, speaker = 1;
+static int light = 1, inverted;
 static enum ui_request request;
 static enum key last_key = K_COUNT;
 static enum key_event last_ev;
@@ -20,10 +26,12 @@ static enum key_event last_ev;
 // Kanallisten nur zur Anzeige (kein Funk in 0.1). Frequenzen in kHz.
 static const uint32_t afu_ch[] = {433500, 433400, 433600, 438400, 439100};
 static const char *const afu_name[] = {"ANRUF 70CM", "SIMPLEX", "SIMPLEX", "RELAIS", "RELAIS DMR"};
+static const uint8_t afu_tx[] = {1, 1, 1, 0, 0}; // Relaisausgaben: nur hören
 #define AFU_N (int)(sizeof afu_ch / sizeof afu_ch[0])
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"TASTENTEST", "DISPLAY", "LAUTSPRECHER", "INFO", "AUSSCHALTEN"};
+static const char *const menu_items[] = {"TASTENTEST", "DISPLAY", "SQUELCH", "SENDEN", "INFO", "AUSSCHALTEN"};
+enum { M_KEYS, M_DISPLAY, M_SQUELCH, M_TX, M_INFO, M_OFF };
 #define MENU_N (int)(sizeof menu_items / sizeof menu_items[0])
 
 void ui_show(enum ui_screen s) { screen = s; }
@@ -35,7 +43,20 @@ enum ui_request ui_take_request(void) {
 uint8_t ui_contrast(void) { return contrast; }
 int ui_light(void) { return light; }
 int ui_inverted(void) { return inverted; }
-int ui_speaker(void) { return speaker; }
+int ui_volume(void) { return volume; }
+int ui_squelch(void) { return squelch; }
+int ui_tx_enabled(void) { return tx_enabled; }
+int ui_ptt(void) { return screen == SCR_MAIN && (keys_state() & (1u << K_PTT)); }
+void ui_tx(enum ui_tx s, uint32_t secs) { tx_state = s, tx_secs = secs; }
+void ui_squelch_open(int open) { sq_open = open; }
+void ui_cal(int ok, int dac) { cal_ok_ = ok, pa_dac = dac; }
+
+// Senden nur auf erlaubten Frequenzen: Freifunk = PMR446 (446,0-446,2 MHz), AFU = Simplex-Kanäle im 70-cm-Band
+int ui_tx_channel_ok(void) {
+	uint32_t hz = ui_freq_hz();
+	if (!afu) return hz > 446000000u && hz < 446200000u;
+	return afu_tx[channel] && hz >= 430000000u && hz <= 440000000u;
+}
 
 void ui_init(uint32_t now) {
 	boot_at = now;
@@ -60,8 +81,15 @@ void ui_tick(uint32_t now) {
 
 void ui_event(enum key k, enum key_event e, uint32_t now) {
 	last_key = k, last_ev = e;
-	if (k == K_PTT) tx_blocked = e != KE_RELEASE;
 	if (screen == SCR_BOOT && e == KE_PRESS) screen = SCR_MAIN;
+	if ((k == K_VOLUP || k == K_VOLDN) && screen != SCR_KEYTEST && (e == KE_PRESS || e == KE_REPEAT)) {
+		if (k == K_VOLUP && volume < UI_VOL_MAX) volume++;
+		if (k == K_VOLDN && volume > 0) volume--;
+		request = UI_REQ_VOLUME;
+		vol_shown = 1, vol_shown_at = now;
+		return;
+	}
+	if (tx_state == UI_TX_ON && k != K_PTT) return; // beim Senden keine Kanalwechsel
 	if (screen == SCR_KEYTEST && k == K_ESC && e == KE_LONG) { // ESC lang: zurück (kurz bleibt testbar)
 		screen = SCR_MENU;
 		return;
@@ -81,11 +109,12 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_DOWN) menu_pos = (menu_pos + 1) % MENU_N;
 		if (k == K_ESC) screen = SCR_MAIN;
 		if (k == K_MENU && e == KE_PRESS) {
-			if (menu_pos == 0) screen = SCR_KEYTEST;
-			if (menu_pos == 1) screen = SCR_DISPLAY;
-			if (menu_pos == 2) speaker = !speaker, request = UI_REQ_SPEAKER;
-			if (menu_pos == 3) screen = SCR_INFO;
-			if (menu_pos == 4) power_off(now);
+			if (menu_pos == M_KEYS) screen = SCR_KEYTEST;
+			if (menu_pos == M_DISPLAY) screen = SCR_DISPLAY;
+			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
+			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
+			if (menu_pos == M_INFO) screen = SCR_INFO;
+			if (menu_pos == M_OFF) power_off(now);
 		}
 		break;
 	case SCR_KEYTEST: // ESC lang drücken beendet, damit ESC selbst testbar bleibt
@@ -196,15 +225,37 @@ static void draw_main(uint32_t now) {
 	// S-Meter, Spitzenwert hält 1,5 s
 	if (rssi_now > rssi_peak || now - peak_at > 1500) rssi_peak = rssi_now, peak_at = now;
 	s_meter(45, rssi_now, rssi_peak);
-	// Fußzeile
+	// Fußzeile: Sendezustand, sonst Lautstärke (nach + / -) oder Betriebsart
 	gfx_hline(0, 54, 128);
-	if (tx_blocked) {
-		gfx_text_center(56, "SENDEN GESPERRT", 1);
+	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
+	if (tx_state == UI_TX_ON) {
+		char s[16] = "SENDEN ";
+		gfx_fmt_uint(s + 7, tx_secs);
+		int k = 0;
+		while (s[k]) k++;
+		s[k++] = 'S', s[k] = 0;
+		gfx_text_center(56, s, 1);
 		gfx_invert(0, 55, 128, 9);
+		gfx_fill(0, 10, 128, 1, 1); // Rahmen oben: sendet
+	} else if (tx_state > UI_TX_ON) {
+		static const char *const why[] = {"", "", "SENDEN AUS: MENU", "KEIN SENDEKANAL", "ABGLEICH FEHLT",
+						  "ZEIT UM: PTT LOS", "RF FEHLT"};
+		gfx_text_center(56, why[tx_state], 1);
+		gfx_invert(0, 55, 128, 9);
+	} else if (vol_shown) {
+		gfx_text(1, 56, "LAUT", 1);
+		for (int i = 0; i < UI_VOL_MAX; i++) {
+			int x = 30 + i * 10;
+			if (i < volume)
+				gfx_fill(x, 63 - (3 + i), 8, 3 + i, 1);
+			else
+				gfx_fill(x, 62, 8, 1, 1);
+		}
 	} else {
-		gfx_text(1, 56, "FM 12.5K", 1);
-		gfx_text(56, 56, afu ? "2W" : "0.5W", 1);
-		gfx_text(128 - 1 - gfx_text_width("SIMPLEX", 1), 56, "SIMPLEX", 1);
+		gfx_text(1, 56, sq_open ? "FM RX" : "FM 12.5K", 1);
+		gfx_text(56, 56, "0.5W", 1);
+		const char *r = tx_enabled ? (ui_tx_channel_ok() ? "TX AN" : "NUR RX") : "SIMPLEX";
+		gfx_text(128 - 1 - gfx_text_width(r, 1), 56, r, 1);
 	}
 }
 
@@ -217,15 +268,16 @@ uint32_t ui_freq_hz(void) {
 static void draw_menu(void) {
 	bar("MENU", "N8");
 	for (int i = 0; i < MENU_N; i++) {
-		int y = 11 + i * 9;
+		int y = 10 + i * 9;
+		char d[2] = {(char)('0' + squelch), 0};
+		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_TX ? (tx_enabled ? "AN" : "AUS") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
-		if (i == 2) gfx_text(128 - 2 - gfx_text_width(speaker ? "AN" : "AUS", 1), y + 1, speaker ? "AN" : "AUS", 1);
+		if (v) gfx_text(128 - 2 - gfx_text_width(v, 1), y + 1, v, 1);
 		if (i == menu_pos) {
 			gfx_text(2, y + 1, "\x06", 1);
 			gfx_invert(0, y, 128, 9);
 		}
 	}
-	gfx_text(2, 56, "\x04\x05 WAHL  MENU OK  ESC", 1);
 }
 
 static void draw_keytest(uint32_t now) {
@@ -274,8 +326,9 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 	bar("INFO", "N8");
 	line(12, "FIRMWARE", FW_VERSION);
 	gfx_fmt_hex(t, st->clock_action, 3);
-	line(21, "TAKT", (st->clock_action & 0xC0) ? "FEHLER" : (st->clock_action & 1) ? "GESTELLT" : "OK 168MHZ");
-	line(30, "ZEIT", st->timer ? "KERNTIMER" : "GESCH\x01TZT");
+	line(21, st->timer ? "TAKT" : "TAKT (GESCH.)",
+	     (st->clock_action & 0xC0) ? "FEHLER" : (st->clock_action & 1) ? "GESTELLT" : "OK 168MHZ");
+
 	line(30 + 9, "USB", st->usb ? "VERBUNDEN" : "-");
 	if (st->rf) {
 		char r[16] = "AT";
@@ -286,6 +339,11 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 		line(48, "RF", r);
 	} else {
 		line(48, "RF", "KEINE ANTWORT");
+	}
+	{
+		char c[16] = "OK DAC ";
+		gfx_fmt_uint(c + 7, (uint32_t)pa_dac);
+		line(30, "ABGLEICH", cal_ok_ ? c : "FEHLT");
 	}
 	char u[16] = "LAUF ", v[16] = "AUSN. ";
 	gfx_fmt_uint(u + 5, now / 1000);

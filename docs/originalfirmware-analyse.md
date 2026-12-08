@@ -163,7 +163,7 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 | B17 (49) | **Hintergrundlicht**, zusammen mit B27: an = 1, bei der Display-Einrichtung 0, die Licht-Zeitschaltung legt beide gemeinsam auf 1 bzw. 0 (und schickt beim Abschalten 0xAE ans Display) | gesichert (Originalfirmware) |
 | B18 (50) | ein/aus nach Zustand 1. **Vermutung: Audioverstärker** | Vermutung |
 | B20 (52) | **Selbsthaltung der Versorgung**: gleich nach dem Start als Ausgang auf 1 | gesichert (Firmware 0.1: ohne B20 bleibt das Gerät nur an, solange Ein/Aus gedrückt ist) |
-| B21, B22 (53, 54) | immer gegensinnig geschaltet. **Vermutung: zweifarbige Status-LED** (rot/grün) | Vermutung |
+| B21, B22 (53, 54) | immer gegensinnig geschaltet, bei belegtem Kanal B21 = 1, 60 ms, B22 = 0. **Vermutung (neu): Audioschalter und Stummschaltung**, siehe „NF-Weg“ | Vermutung |
 | B27 (59) | **Hintergrundlicht** (zweiter Zweig, vermutlich Tasten), immer gemeinsam mit B17, an = 1 | gesichert (Originalfirmware) |
 | B13, B24 (45, 56) | **Spalten der Tastenmatrix** (am Gerät gemessen, siehe Tastenbelegung unten) | gemessen |
 | B7, B27 (39, 59) | in der Tastenabfrage ebenfalls als Ausgänge gesetzt, am GD-73 aber ohne Taste (vermutlich Rest einer größeren Tastatur aus derselben Codebasis; B27 evtl. Tastenbeleuchtung) | offen |
@@ -224,6 +224,40 @@ B17 und B27 schaltet die Originalfirmware später immer gemeinsam ein und aus (a
 Kontrast stellt sie nur beim Start ein (0x81, 0x1C); invertiert (0xA7) wird nie. Der SPI-Treiber für das Display ist ein einfacher DesignWare-SSI-Ablauf (SSIENR 0, CTRLR0 = 7, SSIENR 1,
 SER Bit 0, je Byte: warten bis Sendepuffer frei, schreiben, warten bis leer und nicht beschäftigt, lesen); die
 Tabelle der SPI-Controller ist 0x140A0000, 0x140B0000, 0x140E0000 (Display), 0x14150000, 0x04000000.
+
+## NF-Weg (nachgesehen am 08.12.2026)
+
+In eigenen Worten, nur Abläufe und Registerwerte:
+
+- **Codec im HR_C7000** (Byte-Register ab 0x16000900), einmal beim Start: 0xD2 Bits 0/1 setzen (Analogteil aus),
+  SYS 0x000 Bit 4 löschen, 2 ms; 0xD2 Bit 0 löschen, 100 ms; 0xD2 Bit 1 löschen; 0xD3 = 0x40, 0xCB = 0x00, 0xCC Bit 6
+  setzen, 0xC9 = 0xC0, 0xCF Bit 4 löschen, 100 ms; 0xCF Bit 7 löschen; 0xC8 = 0xC0, 0xCD Bit 4 löschen; warten, bis
+  SYS 0x088 Bit 31 = 0 (Abfrage alle 10 ms); 0xCD Bit 7 löschen, 100 ms; 0xDF = 0xAB, 0xE5 = 0x8B, SYS 0x088 = 1, dann
+  Lautstärke setzen. Andere Stellen setzen beim Schlafen Bits in 0xC8/0xC9/0xCD/0xCF/0xD2 wieder (Strom sparen).
+- **Lautstärke** (Stufe 0–8): SYS 0x080 Bit 7 setzen; SYS 0x088 = 0 bei Stufe 0, sonst 1; Codec 0xDF = Tabellenwert |
+  0x80 (0x8E, 0x88, 0x82, 0xBC, 0xB7, 0xB4, 0xB0, 0xAE, 0xAA); AT1846S 0x44 = 0x0700 | (0x00 … 0xEE, siehe
+  [at1846s.md](at1846s.md)); SYS 0x080 Bit 7 wieder löschen. In der digitalen Betriebsart nur der Codec-Pegel.
+- **Lautsprecher bei belegtem Kanal:** B21 = 1, 60 ms warten, B22 = 0; zum Stummschalten B22 = 1, B21 = 0. Beim Start
+  B22 = 1, B21 = 0. Der **NF-Verstärker B18 ist bei 0 an** (Funktion „Lautsprecher an“ legt B18 auf 0).
+  B21/B22 sind damit **vermutlich keine LEDs**, sondern Audioschalter und Stummschaltung (die 60 ms Pause dazwischen
+  passt zu einem Schutz gegen Knacken). Leuchtet am Gerät beim Empfang stattdessen eine LED, sind es doch LEDs.
+
+## Senden (nachgesehen am 08.12.2026)
+
+- **Antennenweg:** Beim Start setzt die Originalfirmware SYS 0x038 Bits 27–29 (GPIO-Funktion für B2–B4), legt B2/B3
+  auf 0 und B4 auf 1 (Empfang).
+- **DAC 0x140F0000:** beim Start SYS 0x03C Bits 28/29 löschen, +4 = 1, Kanäle +8/+0x0C/+0x10 = 0, +0 = 1, dann
+  +0x10 = 1950. Kanal 2 (+0x0C) ist die Sendeleistung.
+- **Sender an:** B4 = 0, kurz warten, AT1846S auf Senden (siehe [at1846s.md](at1846s.md#senden)), B3 = 1, warten,
+  B2 = 1, dann die Leistung in 180 Schritten weich auf den Zielwert (Rampe in Kosinusform). **Aus:** umgekehrt.
+- **Leistung:** Beim Start liest die Originalfirmware 154 Byte ab Adresse 0 aus dem Datenflash (SPI-Controller 0 bei
+  0x140A0000, Chip-Select A18 von Hand; erst Status 0x05 abfragen, bis nicht mehr beschäftigt, dann 0x03 mit 24-Bit-
+  Adresse). Darin stehen zwei Leistungstabellen mit je 7 Stützstellen (16 Bit, Low-Byte zuerst) für 405,025 …
+  465,025 MHz im Abstand von 10 MHz: ab Byte 0x46 und ab Byte 0x57. Der DAC-Wert wird zwischen den beiden
+  benachbarten Stützstellen linear eingeteilt. Welche Tabelle „hoch“ und welche „niedrig“ ist, steht nicht fest;
+  unsere Firmware nimmt immer den kleineren Wert.
+- **Pinfunktionen der SPI-Controller:** Display und Datenflash teilen sich die Einstellung SYS 0x038 Bits 3–8 = 0
+  und 0x03C Bits 3, 5, 11 (siehe Schritt 5).
 
 ## Noch offen
 

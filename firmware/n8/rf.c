@@ -97,6 +97,12 @@ static uint8_t i2c_read(int ack) {
 	return b;
 }
 
+static int present;
+static void wr(uint8_t reg, uint16_t v);
+void rf_write(uint8_t reg, uint16_t v) {
+	if (present) wr(reg, v);
+}
+
 static void wr(uint8_t reg, uint16_t v) {
 	i2c_start();
 	i2c_write(ADDR);
@@ -126,9 +132,10 @@ static int rd(uint8_t reg) {
 
 static void ms(uint32_t n) { delay(40000u * n); } // etwa 1 ms je 40.000 Durchläufe bei 168 MHz
 
-static int present;
 static uint16_t chip_id;
-static int speaker;
+static int muted = 1;
+static uint32_t tx_on_hz;
+static uint16_t tx_dac;
 
 // Einschaltfolge wie die Originalfirmware (Werte: docs/at1846s.md)
 static const uint8_t init_reg[] = {0x04, 0x0A, 0x1F, 0x31, 0x33, 0x34, 0x41, 0x42, 0x43, 0x44, 0x3A, 0x59, 0x47,
@@ -144,13 +151,40 @@ static const uint16_t band_val[] = {0x1100, 0x4495, 0x00C3, 0x0407, 0x28D0, 0x27
 				    0x0324, 0x0344, 0x1344, 0x1B44, 0x3F44, 0xE0EB, 0x0000};
 
 static void path_rx(void) {
-	pin_out(GPIO_B, 2, 0); // B2: Sendeweg aus
-	pin_out(GPIO_B, 3, 0); // B3: Sendeweg aus
-	pin_out(GPIO_B, 4, 1); // B4: Empfangsweg an
+	PINMUX_038 |= PATH_MUX; // B2..B4 als GPIO (wie die Originalfirmware beim Start)
+	pin_out(GPIO_B, 2, 0);	// B2: Sendeweg aus
+	pin_out(GPIO_B, 3, 0);	// B3: Sendeweg aus
+	pin_out(GPIO_B, 4, 1);	// B4: Empfangsweg an
+}
+
+// Register 0x05 hängt von der Frequenz ab: an Vielfachen von 11,375 MHz (409,5 ... 511,875 MHz) schaltet die
+// Originalfirmware um, sonst 0x8763.
+static uint16_t reg05(uint32_t hz) {
+	if (hz == 455000000u) return 0x8643;
+	if (hz >= 409500000u && hz <= 511875000u && (hz - 409500000u) % 11375000u == 0) return 0x8543;
+	return 0x8763;
+}
+
+static void tune(uint32_t hz) {
+	uint32_t f = (hz * 2u / 125u) & 0x3FFFFFFFu; // Hz / 62,5 (hz * 2 passt bis 2,1 GHz in 32 Bit)
+	wr(0x05, reg05(hz));
+	wr(0x29, (uint16_t)(f >> 16));
+	wr(0x2A, (uint16_t)f);
+}
+
+static void dac_init(void) {
+	PINMUX_03C &= ~((1u << 28) | (1u << 29));
+	REG(DAC + 0x04) = 1;
+	REG(DAC + 0x08) = 0;
+	DAC_PA = 0;
+	REG(DAC + 0x10) = 0;
+	REG(DAC + 0x00) = 1;
+	REG(DAC + 0x10) = 1950;
 }
 
 int rf_init(void) {
-	path_rx(); // zuerst: Sendeweg sicher aus
+	dac_init(); // Leistungs-DAC auf 0
+	path_rx();  // zuerst: Sendeweg sicher aus
 	GPIO_DDR(GPIO_A) |= (1u << SCL) | (1u << SDA);
 	scl(1);
 	sda(1);
@@ -171,24 +205,74 @@ int rf_init(void) {
 	ms(100);
 	wr(0x40, 0x0031);
 	for (unsigned i = 0; i < sizeof band_reg; i++) wr(band_reg[i], band_val[i]);
-	rf_speaker(1);
 	return 1;
 }
 
 uint16_t rf_id(void) { return chip_id; }
 
+static uint16_t rx_word(void) { return muted ? 0x4026 : 0x40A6; } // Bit 5 Empfang, Bit 7 NF frei
+
 void rf_rx(uint32_t hz) {
-	if (!present) return;
+	if (!present || tx_on_hz) return;
 	path_rx();
-	uint32_t f = (hz * 2u / 125u) & 0x3FFFFFFFu; // Hz / 62,5 (hz * 2 passt bis 2,1 GHz in 32 Bit)
-	wr(0x05, 0x8543);
-	wr(0x29, (uint16_t)(f >> 16));
-	wr(0x2A, (uint16_t)f);
+	tune(hz);
 	wr(0x30, 0x4006);
 	for (unsigned i = 0; i < sizeof band_reg; i++) wr(band_reg[i], band_val[i]);
 	ms(2);
-	wr(0x30, 0x40A6); // Empfang an (Bit 5), Sender bleibt aus (Bit 6 = 0)
+	wr(0x30, rx_word()); // Empfang an, Sender bleibt aus (Bit 6 = 0)
 }
+
+void rf_mute(int m) {
+	muted = m;
+	if (present && !tx_on_hz) wr(0x30, rx_word());
+}
+
+// Leistungsrampe wie das Original: weich hoch und runter (Kosinusform, 32 Schritte, zusammen etwa 2 ms)
+static const uint16_t ramp[33] = {0,    5,    20,   44,   78,   120,  171,  229,  293,  363,  438,
+				  517,  599,  682,  767,  852,  936,  1018, 1098, 1173, 1244, 1310,
+				  1370, 1424, 1470, 1510, 1542, 1567, 1584, 1594, 1599, 1600, 1600};
+
+static void pa_ramp(uint16_t target, int up) {
+	for (int i = 0; i <= 32; i++) {
+		uint32_t k = ramp[up ? i : 32 - i];
+		DAC_PA = (uint16_t)((target * k + 800u) / 1600u);
+		delay(2500); // etwa 60 µs
+	}
+}
+
+int rf_tx_on(uint32_t hz, uint16_t dac) {
+	if (!present || tx_on_hz || !dac) return 0;
+	tx_on_hz = hz;
+	tx_dac = dac;
+	DAC_PA = 0;
+	pin_out(GPIO_B, 4, 0); // Empfangsweg aus
+	ms(1);
+	tune(hz);
+	wr(0x30, 0x4006);
+	wr(0x30, 0x4046); // Sender an (Bit 6)
+	pin_out(GPIO_B, 3, 1);
+	ms(4);
+	pin_out(GPIO_B, 2, 1);
+	pa_ramp(dac, 1);
+	return 1;
+}
+
+void rf_tx_off(uint32_t rx_hz) {
+	if (!tx_on_hz) {
+		DAC_PA = 0;
+		return;
+	}
+	pa_ramp(tx_dac, 0);
+	DAC_PA = 0;
+	pin_out(GPIO_B, 2, 0);
+	pin_out(GPIO_B, 3, 0);
+	ms(6);
+	tx_on_hz = 0;
+	rf_rx(rx_hz); // schaltet 0x30 zurück auf Empfang und B4 wieder an
+	ms(4);
+}
+
+int rf_tx_active(void) { return tx_on_hz != 0; }
 
 int rf_rssi_raw(void) {
 	if (!present) return -1;
@@ -200,10 +284,3 @@ int rf_rssi_dbm(void) {
 	int r = rf_rssi_raw();
 	return r < 0 ? -999 : r - 135;
 }
-
-void rf_speaker(int on) {
-	speaker = on;
-	pin_out(GPIO_B, 18, on); // B18: NF-Verstärker (Pegel für "an" noch am Gerät zu bestätigen)
-}
-
-int rf_speaker_on(void) { return speaker; }

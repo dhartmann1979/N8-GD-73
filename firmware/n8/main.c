@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Die N8schicht
 //
-// N8-GD-73-Firmware: Hauptschleife. Stand 0.1: Display, Tasten, Oberfläche, USB-Diagnose. Kein Funk: Der RF-Chip
-// (AT1846S) und die Sende-/Empfangsumschaltung werden nicht angefasst.
+// N8-GD-73-Firmware: Hauptschleife. Stand 0.6: Display, Tasten, Oberfläche, USB-Diagnose, FM-Empfang mit Squelch
+// und Lautstärke, Senden (nur wenn im Menü eingeschaltet, nur erlaubte Kanäle, kleine Leistung, höchstens 180 s).
 #include <stdint.h>
+#include "audio.h"
 #include "board.h"
+#include "cal.h"
 #include "gfx.h"
 #include "hw.h"
 #include "keys.h"
@@ -13,7 +15,7 @@
 #include "ui.h"
 #include "usb.h"
 
-enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5 };
+enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5, ST_AUDIO = 7, ST_CAL = 8 };
 
 volatile uint32_t fw_faults, fw_fault_vec, fw_fault_pc, fw_fault_stage;
 static volatile uint32_t stage;
@@ -53,8 +55,21 @@ int main(void) {
 	if (!skip(ST_USB)) usb_init();
 	stage = ST_RF;
 	int rf = !skip(ST_RF) && rf_init();
+	stage = ST_AUDIO;
+	int audio = rf && !skip(ST_AUDIO);
+	if (audio) audio_init();
+	stage = ST_CAL;
+	if (!skip(ST_CAL)) cal_load();
 	uint32_t rx_hz = 0;
 	stage = ST_RUN;
+
+	// Squelch: Mittel über 4 Messungen, öffnet ab Schwelle, schließt 3 Stufen darunter und erst nach 150 ms
+	int rs[4] = {0}, rsi = 0, sq_open = 0;
+	uint32_t sq_below_at = 0;
+	// Senden
+	enum ui_tx tx = UI_TX_IDLE;
+	uint32_t tx_start = 0;
+	int ptt_prev = 0;
 
 	uint32_t next_keys = 0, next_draw = 0, next_rssi = 0, power_off_at = 0;
 	struct ui_status st = {0};
@@ -76,8 +91,8 @@ int main(void) {
 			case UI_REQ_LIGHT:
 				if (lcd) lcd_light(ui_light());
 				break;
-			case UI_REQ_SPEAKER:
-				if (rf) rf_speaker(ui_speaker());
+			case UI_REQ_VOLUME:
+				if (audio) audio_volume(ui_volume());
 				break;
 			case UI_REQ_INVERT:
 				if (lcd) lcd_invert(ui_inverted());
@@ -93,14 +108,59 @@ int main(void) {
 				power_off();
 			}
 		}
-		if (rf && ui_freq_hz() != rx_hz) {
-			rx_hz = ui_freq_hz();
-			rf_rx(rx_hz); // nur Empfang
+		// ── Senden: nur bei gedrückter PTT, Menü SENDEN = AN, erlaubter Kanal, Abgleich vorhanden, 180 s ──
+		int ptt = ui_ptt();
+		if (tx == UI_TX_ON) {
+			uint32_t on_ms = now - tx_start;
+			if (!ptt || on_ms >= UI_TX_LIMIT_S * 1000u) {
+				rf_tx_off(rx_hz);
+				tx = ptt ? UI_TX_TIMEOUT : UI_TX_IDLE; // nach Ablauf erst PTT loslassen
+			}
+		} else if (ptt && !ptt_prev) {
+			uint16_t dac = cal_pa_low(ui_freq_hz());
+			if (!ui_tx_enabled())
+				tx = UI_TX_OFF_MENU;
+			else if (!ui_tx_channel_ok())
+				tx = UI_TX_BAND;
+			else if (!rf)
+				tx = UI_TX_NO_RF;
+			else if (!dac)
+				tx = UI_TX_NO_CAL;
+			else {
+				if (audio) audio_open(0);
+				sq_open = 0;
+				rx_hz = ui_freq_hz();
+				tx = rf_tx_on(rx_hz, dac) ? UI_TX_ON : UI_TX_NO_RF;
+				tx_start = now;
+			}
+		} else if (!ptt) {
+			tx = UI_TX_IDLE;
 		}
-		if (rf && (int32_t)(now - next_rssi) >= 0) {
+		ptt_prev = ptt;
+		ui_tx(tx, tx == UI_TX_ON ? UI_TX_LIMIT_S - (now - tx_start) / 1000u : 0);
+
+		if (rf && tx != UI_TX_ON && ui_freq_hz() != rx_hz) {
+			rx_hz = ui_freq_hz();
+			rf_rx(rx_hz);
+			ui_cal(cal_ok(), cal_pa_low(rx_hz));
+		}
+		if (rf && tx != UI_TX_ON && (int32_t)(now - next_rssi) >= 0) {
 			next_rssi = now + 50; // S-Meter 20-mal je Sekunde
 			st.rssi_raw = rf_rssi_raw();
 			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - 135);
+			rs[rsi++ & 3] = st.rssi_raw < 0 ? 0 : st.rssi_raw;
+			int avg = (rs[0] + rs[1] + rs[2] + rs[3]) / 4, sq = ui_squelch();
+			int thr = 25 + 5 * sq; // Stufe 4 = 45 (Schwelle der Originalfirmware)
+			if (!sq || avg >= thr) {
+				sq_open = 1, sq_below_at = 0;
+			} else if (avg >= thr - 3) {
+				sq_below_at = 0;
+			} else if (sq_open) {
+				if (!sq_below_at) sq_below_at = now;
+				if (now - sq_below_at >= 150) sq_open = 0;
+			}
+			if (audio) audio_open(sq_open);
+			ui_squelch_open(sq_open);
 		}
 		if (lcd && (int32_t)(now - next_draw) >= 0) {
 			next_draw = now + 25; // bis 40 Bilder je Sekunde, gesendet werden nur geänderte Seiten

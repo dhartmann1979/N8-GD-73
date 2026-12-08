@@ -7,9 +7,11 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!IMPORTANT]
-> **Stand 0.5: nur Empfang (FM).** Der AT1846S wird eingeschaltet und empfängt auf dem gewählten Kanal, das
-> S-Meter zeigt den Pegel. Gesendet wird nie: Sendeweg (B2, B3) bleibt aus, PTT zeigt „Senden gesperrt“. Zurück zur Originalfirmware geht es jederzeit:
-> PTT halten, einschalten, v1.06 schreiben.
+> **Stand 0.6: FM-Empfang mit Squelch und Lautstärke, Senden zum Testen.** Senden ist nach jedem Einschalten
+> **aus** und geht nur, wenn es unter Menü › Senden eingeschaltet ist, nur auf PMR446 (Freifunk) bzw. den
+> 70-cm-Simplex-Kanälen (AFU), immer mit der **kleinsten Leistung** aus dem Abgleich des Geräts und höchstens
+> **180 s** am Stück. Fehlt der Abgleich, sendet die Firmware nicht. Erste Sendeversuche nur in eine Dummy-Last.
+> Zurück zur Originalfirmware geht es jederzeit: PTT halten, einschalten, v1.06 schreiben.
 
 ## Leitlinie (Daniel, 08.12.2026)
 
@@ -21,7 +23,9 @@ N8-GD-88, im N8-Design, mit **Live-S-Meter**, und alles butterweich und schnell.
   klein dahinter).
 - S-Meter mit 23 Segmenten (S1–S9 in halben Stufen, dann bis +40 dB), Spitzenwert-Marke hält 1,5 s, Wert rechts
   (S0–S9 bzw. +10 … +40). Ohne RF-Teil bleibt es leer („-“); den Pegel liefert später der AT1846S.
-- Fußzeile: Modulation und Raster, Leistung, „SIMPLEX“; bei PTT „Senden gesperrt“.
+- Fußzeile: Modulation und Raster („FM RX“ bei offenem Squelch), Leistung, Sendebereitschaft; beim Senden
+  invertiert „SENDEN 173S“ mit der verbleibenden Zeit, bei gesperrtem Senden der Grund; nach + / − kurz die
+  Lautstärke als Balken.
 - Schnell: bis 40 Bilder je Sekunde, das Display bekommt nur die geänderten Seiten (8 Zeilen hoch) geschickt.
 
 ## Bildschirme
@@ -31,11 +35,13 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | | | |
 |---|---|---|
 | ![Start](screenshots/firmware/01-start.png) | ![AFU](screenshots/firmware/02-afu.png) | ![PTT](screenshots/firmware/03-ptt-gesperrt.png) |
-| Startbild (1,5 s oder bis eine Taste kommt) | Hauptanzeige AFU: Kanal, Name, Frequenz groß, S-Meter (Beispielpegel im Simulator) | PTT: „Senden gesperrt“ |
-| ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Menü](screenshots/firmware/05-menue.png) | ![Tastentest](screenshots/firmware/06-tastentest.png) |
-| P1 schaltet AFU/Freifunk (PMR446-Kanäle) | MENU: Menü | Tastentest: jede Taste leuchtet beim Drücken |
-| ![Display](screenshots/firmware/07-display.png) | ![Info](screenshots/firmware/08-info.png) | ![Aus](screenshots/firmware/09-aus.png) |
-| Kontrast (▲▼, Vorgabe 26), Licht (MENU) | Version, Takt, Zeitquelle, USB, Laufzeit, Ausnahmen | Ein/Aus 3 s: Ausschalten |
+| Startbild (1,5 s oder bis eine Taste kommt) | Hauptanzeige AFU: Kanal, Name, Frequenz groß, S-Meter, „FM RX“ bei offenem Squelch (Beispielpegel im Simulator) | PTT bei Menü › Senden = AUS |
+| ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Lautstärke](screenshots/firmware/05-lautstaerke.png) | ![Menü](screenshots/firmware/06-menue.png) |
+| P1 schaltet AFU/Freifunk (PMR446-Kanäle) | + / −: Lautstärke 0–8, 1,5 s eingeblendet | Menü: Squelch 0–9 (0 = aus), Senden AN/AUS |
+| ![Senden](screenshots/firmware/07-senden.png) | ![Tastentest](screenshots/firmware/08-tastentest.png) | ![Display](screenshots/firmware/09-display.png) |
+| Senden: Rahmen oben, Fußzeile mit Restzeit (180 s) | Tastentest: jede Taste leuchtet beim Drücken | Kontrast (▲▼, Vorgabe 26), Licht (MENU) |
+| ![Info](screenshots/firmware/10-info.png) | ![Aus](screenshots/firmware/11-aus.png) | |
+| Version, Takt, Abgleich (DAC-Wert kleine Leistung für den Kanal), USB, RF, Laufzeit | Ein/Aus 3 s: Ausschalten | |
 
 ## Bedienung
 
@@ -45,7 +51,8 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | MENU | Menü öffnen | Eintrag öffnen |
 | ESC | – | zurück |
 | P1 | Betriebsart AFU ↔ Freifunk | – |
-| PTT | „Senden gesperrt“ | – |
+| PTT | Senden (nur mit Menü › Senden = AN, sonst Grund in der Fußzeile) | – |
+| + / − (Seite) | Lautstärke 0–8 | Lautstärke 0–8 |
 | Ein/Aus 3 s | Ausschalten | Ausschalten |
 
 Im Tastentest bleibt ESC selbst testbar: **ESC lang** drücken führt zurück.
@@ -61,7 +68,9 @@ Im Tastentest bleibt ESC selbst testbar: **ESC lang** drücken führt zurück.
 | `keys_hw.c` | Tasten abfragen: direkte Tasten B8–B12, Matrix B13/B24 × B14–B16 |
 | `keys.c` | Entprellen (30 ms), Ereignisse Drücken, Lang (0,8 s), Wiederholen (▲▼ und Lautstärke), Loslassen |
 | `ui.c` | Oberfläche: Statuszeile, Hauptanzeige, Menü, Tastentest, Display, Info, Aus |
-| `rf.c` | AT1846S: Software-I2C (A7/A8), Einschaltfolge, Empfang, RSSI, Antennenweg, NF-Verstärker |
+| `rf.c` | AT1846S: Software-I2C (A7/A8), Einschaltfolge, Empfang, RSSI, Stummschaltung, Senden mit Leistungsrampe, Antennenweg |
+| `audio.c` | NF-Weg: Codec des HR_C7000 einschalten, Lautstärke, Lautsprecher bei offenem Squelch (B18/B21/B22) |
+| `cal.c` | Abgleichdaten aus dem Datenflash (Adresse 0, 154 Byte), DAC-Wert kleine Leistung je Frequenz |
 | `usb.c` | USB-Diagnose wie die Sonde (1209:0001), zusätzlich Befehl 6 „Tasten“ |
 | `sim/sim.c` | Simulator: spielt Tasten durch und schreibt die Bildschirme als Bilder |
 
@@ -88,12 +97,29 @@ Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8
 - **0.5:** Empfang: eigener AT1846S-Treiber (docs/at1846s.md), Frequenz je Kanal, Live-S-Meter aus dem RSSI (20-mal
   je Sekunde), Menü › Lautsprecher schaltet den NF-Verstärker (B18), Info zeigt Chip-Kennung und RSSI-Rohwert.
 
+- **0.5 (08.12.2026, nachts):** noch nicht am Gerät gemeldet.
+- **0.6:** weiter in der Originalfirmware nachgesehen ([originalfirmware-analyse.md](originalfirmware-analyse.md#nf-weg-nachgesehen-am-08122026)):
+  - NF-Weg: Der NF-Verstärker B18 ist bei **0 an** (0.5 hatte ihn mit 1 eingeschaltet, also eher aus). Dazu
+    gehören der Audioschalter B21 und die Stummschaltung B22 (60 ms Pause gegen Knacken) und die Einschaltfolge des
+    Codecs im HR_C7000. 0.6 macht das wie das Original.
+  - Lautstärke 0–8 mit + / − (Codec-Pegel und AT1846S 0x44, Tabellen wie das Original), Vorgabe 4.
+  - Squelch über den gemittelten RSSI, Stufe 4 entspricht der Schwelle des Originals (45), Menü › Squelch 0–9.
+  - Register 0x05 des AT1846S hängt von der Frequenz ab; normal 0x8763. 0.5 schrieb fest 0x8543 (Fehler).
+  - Antennenweg: Pins B2–B4 bekommen die GPIO-Funktion (SYS 0x038 Bits 27–29) wie beim Original.
+  - Senden wie das Original (Reihenfolge B4 aus, AT1846S senden, B3, B2, Leistung über eine Rampe am DAC), Leistung
+    aus dem Geräteabgleich, immer die kleinere der beiden Tabellen. Grenzen siehe oben.
+
 ## Was am Gerät noch zu prüfen ist
 
-1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.5“, danach die Hauptanzeige.
+1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.6“, danach die Hauptanzeige.
 2. **Tasten:** Menü › Tastentest, jede Taste einmal drücken. Jede Taste muss ihr Feld füllen.
 3. **Zeitquelle:** Menü › Info › „Zeit“. „Kerntimer“ heißt, der CK803-Zeitgeber zählt und alle Zeiten stimmen.
    „Geschätzt“ heißt, die Firmware zählt Schleifendurchläufe; dann sind Entprellen und „lang drücken“ nur ungefähr.
 4. **Kontrast und Licht:** Menü › Display. Bleibt das Licht bei „Aus“ an, ist B17 nicht das Hintergrundlicht.
 5. **Ausschalten:** Ein/Aus 3 s halten. Das Gerät muss ausgehen (mit gestecktem USB kann es an bleiben).
-6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.5“.
+6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.6“.
+7. **Hören:** Kanal mit Signal wählen (z. B. ein zweites Funkgerät auf PMR 1). Bei Signal zeigt die Fußzeile „FM RX“
+   und der Lautsprecher spielt; + / − ändern die Lautstärke. Ohne Signal muss es still sein (Squelch 4).
+8. **Info › Abgleich:** „OK DAC …“ heißt, die Abgleichdaten wurden gelesen. „FEHLT“: Senden bleibt gesperrt.
+9. **Senden (Dummy-Last oder zweites Gerät daneben):** Menü › Senden = AN, PMR-Kanal, PTT. Fußzeile „SENDEN 180S“
+   zählt herunter; das zweite Gerät muss den Träger hören. Nach dem Loslassen wieder Empfang.

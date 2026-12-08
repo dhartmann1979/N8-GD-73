@@ -57,3 +57,25 @@
 #define CORET_CTRL REG(0xE000E010u)
 #define CORET_LOAD REG(0xE000E014u)
 #define CORET_VAL REG(0xE000E018u)
+
+// NF-Weg (Originalfirmware nachgesehen 08.12.2026, docs/originalfirmware-analyse.md "NF-Weg"):
+// Codec-Register des HR_C7000 (Byte-Zugriffe), NF-Verstärker B18 (0 = an), Audioschalter B21 (1 = an) und
+// Stummschaltung B22 (1 = stumm), dazwischen 60 ms gegen Knacken.
+#define CODEC 0x16000900u
+#define CODEC_B(o) (*(volatile uint8_t *)(uintptr_t)(CODEC + (o)))
+#define SYS_AUDIO REG(SYS + 0x088) // Bit 0: NF-Ausgang an (Lautstärke > 0); Bit 31: Codec noch nicht bereit
+#define SYS_080 REG(SYS + 0x080)
+#define AMP_PIN 18u
+#define AUDIO_PIN 21u
+#define MUTE_PIN 22u
+
+// Antennenweg (Pins B2/B3/B4 brauchen die GPIO-Funktion: SYS 0x038 Bits 27..29)
+#define PATH_MUX (7u << 27)
+
+// DAC 0x140F0000: +0 an, +4 an, Kanal 1 +8, Kanal 2 +0x0C (Sendeleistung), Kanal 4 +0x10 (Ruhewert 1950)
+#define DAC 0x140F0000u
+#define DAC_PA REG(DAC + 0x0C)
+
+// Datenflash: SPI-Controller 0 (0x140A0000), Chip-Select A18 von Hand. Abgleichdaten ab Adresse 0, 154 Byte.
+#define SSI0 0x140A0000u
+#define FLASH_CS 18u

@@ -53,43 +53,67 @@ static void shot(const char *name) {
 
 int main(void) {
 	ui_init(now);
+	ui_cal(1, 812); // Beispielwert für die Info-Seite
 	run(100);
 	shot("01-start");
 	run(1600);
 	ui_rssi(-80); // S9+10 zum Zeigen
 	run(100);
 	ui_rssi(-105); // fällt, die Spitzenwert-Marke bleibt stehen
+	ui_squelch_open(1);
 	shot("02-afu");
 	ui_rssi(-999);
+	ui_squelch_open(0);
 	press(K_PTT);
+	ui_tx(UI_TX_OFF_MENU, 0); // so meldet main.c PTT bei Menü SENDEN = AUS
 	shot("03-ptt-gesperrt");
 	release(K_PTT);
+	ui_tx(UI_TX_IDLE, 0);
 	tap(K_P1);
 	tap(K_UP);
 	tap(K_UP);
 	shot("04-freifunk-pmr3");
+	tap(K_VOLUP);
+	shot("05-lautstaerke");
+	run(1600);
 	tap(K_MENU);
-	shot("05-menue");
+	tap(K_DOWN);
+	tap(K_DOWN);
+	tap(K_DOWN);
+	tap(K_MENU); // SENDEN: AN
+	shot("06-menue");
+	tap(K_ESC);
+	press(K_PTT);
+	ui_tx(UI_TX_ON, 173);
+	ui_rssi(-999);
+	shot("07-senden");
+	release(K_PTT);
+	ui_tx(UI_TX_IDLE, 0);
+	tap(K_MENU);
+	tap(K_UP);
+	tap(K_UP);
+	tap(K_UP);
 	tap(K_MENU);
 	press(K_MENU);
-	shot("06-tastentest");
+	shot("08-tastentest");
 	release(K_MENU);
 	press(K_ESC);
 	run(1000);
 	release(K_ESC);
 	tap(K_DOWN);
 	tap(K_MENU);
-	shot("07-display");
+	shot("09-display");
 	tap(K_ESC);
+	tap(K_DOWN);
 	tap(K_DOWN);
 	tap(K_DOWN);
 	tap(K_MENU);
 	run(61000);
-	shot("08-info");
+	shot("10-info");
 	tap(K_ESC);
 	tap(K_ESC);
 	press(K_POWER);
 	run(3100);
-	shot("09-aus");
+	shot("11-aus");
 	return 0;
 }
