@@ -2,6 +2,27 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.2.0 – 08.12.2026 – NF-Weg, S-Meter und Sendeleistung wie im Original
+
+Daniels Befunde von 1.1.x: kein Ton aus dem Lautsprecher, man wird nicht gehört, S-Meter immer voll, die Spur
+darunter in Ruhe leer. Alles noch einmal im Original nachgesehen (Erkenntnisse in eigenen Worten in
+docs/originalfirmware-analyse.md, Abschnitt „Grundeinstellung vor dem Codec und S-Meter“).
+
+- **NF-Weg:** Das Original stellt beim Start, **vor** dem Codec, den Basisband-/Audioteil des HR_C7000 grundsätzlich
+  ein (SYS 0x000, 0x070, 0x074, 0x084), egal ob FM oder DMR. Die eigene Firmware tat das bisher nur beim Wechsel auf
+  DMR. Jetzt im Audio-Start wie im Original. Außerdem wie im Original: beim FM-Kanal AT1846S 0x44 = 0x0AD1 und
+  0x3A = 0x40C3, beim DMR-Kanal 0x4E = 0x20C2, und bei offenem Squelch wird die Lautstärke neu gesetzt.
+  **Am Gerät noch zu prüfen.**
+- **S-Meter wie das Original:** Das Original zeigt fünf Balken ab den Rohwerten 21/31/45/55/64. Die Firmware rechnet
+  jetzt dBm = Rohwert − 157 (vorher − 135), damit der oberste Balken des Originals bei S9 liegt. INFO zeigt in der
+  RF-Zeile beide Bytes von Register 0x1B (R hoch / niedrig) zum Vergleich am Gerät.
+- **Rauschpegel-Spur (Daniel):** zeigt in Ruhe jetzt den Pegel am Empfänger live, volle Breite = Squelch-Schwelle.
+  Vorher zeigte sie den Abstand zum gemerkten Grundrauschen und blieb bei gleichmäßigem Rauschen leer.
+- **Sendeleistung (Daniel):** neuer Menüpunkt **LEISTUNG** mit 0.5W, 0.8W, 1W, 1.5W und 2W. Das Original kennt nur
+  zwei Stufen aus dem Abgleich des Geräts (Tabellen ab 0x46 und 0x57); die kleinere ist 0,5 W, die größere 2 W, die
+  drei Zwischenstufen sind gerechnet. **Im Freifunk immer 0,5 W** (Menü zeigt „0.5W FEST“). Das Badge auf der
+  Hauptanzeige zeigt die gewählte Leistung. Erste Tests weiter nur in eine Dummy-Last.
+
 ## 1.1.3 – 08.12.2026 – Mikrofonpegel beim Senden
 
 - **S-Meter wird beim Senden zum Mikrofonpegel (Daniels Wunsch):** Feld „M“ statt „S“, Überschrift „MIKROFON“,

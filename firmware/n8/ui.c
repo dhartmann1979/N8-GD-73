@@ -10,6 +10,7 @@
 #include "dmr_hw.h"
 #include "vocoder/voc.h"
 #include "bat.h"
+#include "rf.h"
 #include "gfx.h"
 #include "version.h"
 
@@ -55,9 +56,9 @@ static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Tei
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "SENDEN", "DISPLAY",
+static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "LEISTUNG", "SENDEN", "DISPLAY",
 					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_POWER, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
 static int voc_state;	      // 0 = noch nicht gemessen, 1 = läuft, 2 = Ergebnis da
 static uint32_t voc_ms, voc_hash;
 static int voc_tone;
@@ -77,6 +78,11 @@ int ui_inverted(void) { return inverted; }
 int ui_volume(void) { return volume; }
 int ui_squelch(void) { return squelch; }
 int ui_mic(void) { return mic; }
+// Sendeleistung: Stufen zwischen den beiden Abgleich-Tabellen des Geräts (0,5 W und 2 W); Freifunk immer Stufe 0
+static int power;
+static const char *const power_names[UI_POWER_N] = {"0.5W", "0.8W", "1W", "1.5W", "2W"};
+int ui_power(void) { return afu ? power : 0; }
+static const char *power_text(void) { return power_names[ui_power()]; }
 int ui_battery_percent(void) { return bat_percent(bat_raw); }
 int ui_charging(void) { return bat_chg; }
 void ui_battery(int raw, int charging) {
@@ -201,6 +207,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_DISPLAY) screen = SCR_DISPLAY;
 			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
 			if (menu_pos == M_MIC) mic = mic % UI_MIC_MAX + 1;
+			if (menu_pos == M_POWER && afu) power = (power + 1) % UI_POWER_N; // Freifunk: fest 0,5 W
 			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
 			if (menu_pos == M_MODE) next_mode();
 			if (menu_pos == M_INFO) screen = SCR_INFO;
@@ -431,7 +438,10 @@ static void s_meter(int y, uint32_t now) {
 		return;
 	}
 	if (sq_open || (ui_channel_dmr() && dmr_now && dmr_now->active)) return; // Empfang: leer
-	int sv = snr_v, sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
+	// Ruhe: Rauschpegel live (Daniel, 08.12. abends), volle Breite = Squelch-Schwelle (Rohwert 25 + 5 × Stufe)
+	(void)snr_v;
+	int thr = 25 + 5 * (squelch ? squelch : 4), raw = rssi_now <= -200 ? 0 : rssi_now + RF_RSSI_OFFSET;
+	int sw = raw <= 0 ? 0 : raw >= thr ? w : w * raw / thr;
 	gfx_fill(x0, ty, sw, 2, 1);
 }
 
@@ -581,7 +591,7 @@ static void draw_main(uint32_t now) {
 		f[0] = '\x13', f[1] = 'T', f[2] = 'G', f[3] = ' ';
 		gfx_fmt_uint(f + 4, c->tg);
 		gfx_text(0, 32, f, 1);
-		int cx = chip(128, 32, "0.5W");
+		int cx = chip(128, 32, power_text());
 		cx = chip(cx - 2, 32, c->cc ? "CC1" : "CC0");
 		chip(cx - 2, 32, ts_text());
 	} else {
@@ -593,7 +603,7 @@ static void draw_main(uint32_t now) {
 		}
 		f[0] = '\x13';
 		gfx_text(0, 32, f, 1);
-		int cx = chip(128, 32, "0.5W");
+		int cx = chip(128, 32, power_text());
 		cx = chip(cx - 2, 32, is_dmr ? "CC1" : "12.5K");
 		if (is_dmr) chip(cx - 2, 32, ts_text());
 	}
@@ -715,7 +725,7 @@ static void draw_menu(void) {
 	for (int i = top; i < MENU_N && i < top + MENU_ROWS; i++) {
 		int y = 10 + (i - top) * 9;
 		char d[2] = {(char)('0' + squelch), 0}, m[2] = {(char)('0' + mic), 0};
-		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_TX ? (tx_enabled ? "AN" : "AUS")
+		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_POWER ? (afu ? power_text() : "0.5W FEST") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
 				: i == M_MODE ? (afu ? "AFU" : pmr_dmr ? "FREI DMR" : "FREI FM") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
 		if (v) gfx_text(128 - 3 - gfx_text_width(v, 1), y + 1, v, 1); // 1 Pixel Luft zur Bildlaufleiste
@@ -800,6 +810,9 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 		int n = 6;
 		r[n++] = ' ', r[n++] = 'R';
 		gfx_fmt_uint(r + n, st->rssi_raw < 0 ? 0 : (uint32_t)st->rssi_raw);
+		while (r[n]) n++;
+		r[n++] = '/';
+		gfx_fmt_uint(r + n, st->rssi_reg < 0 ? 0 : (uint32_t)(st->rssi_reg & 0xFF));
 		line(48, "RF", r);
 	} else {
 		line(48, "RF", "KEINE ANTWORT");

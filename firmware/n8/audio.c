@@ -16,6 +16,14 @@ void audio_init(void) {
 	pin_out(GPIO_B, AMP_PIN, 1);
 	pin_out(GPIO_B, AUDIO_PIN, 0);
 	pin_out(GPIO_B, MUTE_PIN, 1);
+	// Grundeinstellung des Basisband-/Audioteils, wie die Originalfirmware sie beim Start VOR dem Codec setzt
+	// (unabhängig von FM/DMR; nachgesehen 08.12. abends): SYS 0x000 = 0x190, 0x070 Bit 31 an / Bit 5 und 2 aus,
+	// 0x074 |= 0x41C3, 0x084 = 3 (Ton- und Aufnahmeweg). Bisher setzte die eigene Firmware das nur für DMR.
+	REG(SYS + 0x000) = 0x190;
+	REG(SYS + 0x070) |= 1u << 31;
+	REG(SYS + 0x070) &= ~((1u << 5) | (1u << 2));
+	REG(SYS + 0x074) |= 0x41C3u;
+	REG(SYS + 0x084) = 3;
 	CODEC_B(0xD2) |= 3u; // Analogteil aus, dann der Reihe nach an
 	REG(SYS) &= ~(1u << 4);
 	ms(2);
@@ -61,6 +69,7 @@ void audio_open(int on) {
 	if (on == open_) return;
 	open_ = on;
 	if (on) {
+		audio_volume(level); // Original: bei offenem Squelch Lautstärke (Codec 0xDF, AT1846S 0x44) neu setzen
 		rf_mute(0);
 		pin_out(GPIO_B, AMP_PIN, 0); // Verstärker an
 		pin_out(GPIO_B, AUDIO_PIN, 1);
@@ -84,8 +93,7 @@ void audio_pcm_start(void) {
 }
 
 void audio_pcm_stop(void) {
-	SYS_080 &= ~(1u << 4);
-	REG(SYS + 0x084) &= ~1u;
+	SYS_080 &= ~(1u << 4); // SYS 0x084 bleibt 3 wie im Original
 }
 
 int audio_pcm_write(const int16_t *s, int n) {
@@ -112,8 +120,8 @@ void audio_test(unsigned bits) {
 	pin_out(GPIO_B, AUDIO_PIN, (bits & AT_SWITCH) ? 1 : 0);
 	pin_out(GPIO_B, MUTE_PIN, (bits & AT_UNMUTE) ? 0 : 1);
 	rf_mute(!(bits & AT_RFAF));
-	if (bits & AT_REC) REG(SYS + 0x084) |= 2u, SYS_080 |= 1u << 5;
-	else REG(SYS + 0x084) &= ~2u, SYS_080 &= ~(1u << 5);
+	if (bits & AT_REC) SYS_080 |= 1u << 5; // SYS 0x084 bleibt 3 (Grundeinstellung)
+	else SYS_080 &= ~(1u << 5);
 	if (bits & AT_TONE) audio_pcm_start();
 	else audio_pcm_stop();
 	CODEC_B(0xDF) = (uint8_t)((CODEC_B(0xDF) & 0x7Fu) | ((bits & AT_ANALOG) ? 0x80u : 0u));

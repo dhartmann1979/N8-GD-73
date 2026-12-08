@@ -55,7 +55,7 @@ Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles fl
 | 33–41 | Ziel und Chips (TS, CC, Leistung) | Pfeil + Frequenz, Chips „12.5K“ und Leistung mit Balken |
 | – | Mittelbereich „letzter Ruf“ | entfällt (kein Platz; bei FM gibt es keine Rufkennung) |
 | 44–53 | S-Meter mit Skala | Feld „S“, Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen, 4 × 10 dB), Wert rechts; beim Senden Feld „M“: Mikrofonpegel (AT1846S 0x1A Bits 15:8, Rohwert über dem Balken, 8 je Kästchen angenommen), Spur darunter = Restzeit, rechts Sekunden |
-| 55–56 | schmaler Balken darunter | **Rauschabstand** 0–40 dB, live nur in Ruhe (zeigt schwache Signale unter der Squelch-Schwelle); bei Empfang und Senden ausgeblendet |
+| 55–56 | schmaler Balken darunter | **Rauschpegel** live in Ruhe, volle Breite = Squelch-Schwelle (seit 1.2.0, Daniel); bei Empfang leer, beim Senden Restzeit |
 | 57–63 | Belegungsleiste | kleine Schrift: [MENU] MENÜ links, [P1] BETRIEB bzw. [PTT] SENDEN / NUR EMPFANG rechts; Hinweise dunkel mit runden Ecken; beim Ruf ID und Dauer, Position; nach + / − die Lautstärke |
 
 **Animation:** Pegel und Rauschabstand laufen zeitbasiert weich nach (hoch in etwa 40 ms, runter in etwa 250 ms),

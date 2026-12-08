@@ -79,7 +79,7 @@ Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bev
 | 12 | S / T | **S** beim Empfang, **T** beim Senden |
 | 13 | S-Meter | 9 Kästchen S1–S9, 4 Kästchen bis +40 dB, Strich = Spitzenwert; beim Senden (Feld „M“) der Mikrofonpegel mit Rohwert, die Spur darunter zeigt die Restzeit |
 | 14 | Wert | S1–S9, +10…+40, „--“ ohne Signal; beim Senden Sekunden bis zur 180-s-Grenze |
-| 15 | Rauschabstand | gepunktete Spur, füllt sich nur in Ruhe live (zeigt schwache Signale unter der Squelch-Schwelle), bei Empfang leer |
+| 15 | Rauschpegel | gepunktete Spur, in Ruhe live: zeigt den Pegel am Empfänger, volle Breite = Squelch-Schwelle. Bei Empfang leer, beim Senden die Restzeit |
 | 16 | Belegungsleiste | Tasten als dunkle Badges mit ihrer Aufgabe; Hinweise, Lautstärke, beim Ruf ID und Dauer |
 
 ### DMR-Ruf
@@ -127,6 +127,7 @@ kommt später per CPS ins Gerät.
 | SPRECHGRUPPEN | Sprechgruppen (TG und Name) |
 | SQUELCH | AUS oder Stufe 1–9 (4 = wie Originalfirmware) |
 | MIKROFON | Mikrofonverstärkung 1–6 (Vorgabe 3, Stufen wie die Originalfirmware), wirkt beim Senden |
+| LEISTUNG | 0.5W, 0.8W, 1W, 1.5W, 2W (MENU schaltet weiter). 0,5 W und 2 W kommen aus dem Abgleich des Geräts, die Stufen dazwischen sind gerechnet. Im Freifunk fest 0,5 W |
 | SENDEN | AN / AUS – nach dem Einschalten immer AUS |
 | DISPLAY | MENU wählt die Zeile, ▲▼ ändert: Kontrast (0–63) und „LICHT AUS NACH“ (AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN, 2 MIN, IMMER AN; Vorgabe 10 S). Jede Taste, Empfang, Senden und Hinweise schalten das Licht wieder an. |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |

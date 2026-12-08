@@ -17,7 +17,7 @@ void keys_hw_init(void) {}
 
 static uint32_t now;
 static uint32_t held;
-static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 52};
+static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 18, 0x120C};
 
 static void shot(const char *name);
 static void tap(enum key k);
@@ -263,6 +263,13 @@ int main(void) {
 	menu_to("MIKROFON");
 	tap(K_MENU);
 	shot("27-menue-mikrofon");
+	menu_to("LEISTUNG");
+	tap(K_MENU);
+	tap(K_MENU);
+	tap(K_MENU);
+	shot("27b-menue-leistung");
+	tap(K_MENU);
+	tap(K_MENU); // zurück auf 0,5 W
 	menu_to("AUDIO-TEST");
 	tap(K_MENU);
 	tap(K_DOWN);

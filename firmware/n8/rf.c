@@ -227,9 +227,14 @@ void rf_rx(uint32_t hz) {
 		wr(0x58, 0xBCFD);
 		wr(0x33, 0x45F5);
 		wr(0x3A, 0x00C9);
+		wr(0x4E, 0x20C2); // wie das Original beim Wechsel auf DMR
 	} else {
+		// FM wie das Original beim Kanalwechsel: 58=8405, 33=44A5, 44=0AD1 (Lautstärke setzt audio danach neu),
+		// 3A=40C3 (Bit 14 zusätzlich zur Bandtabelle)
 		wr(0x58, 0x8405);
 		wr(0x33, 0x44A5);
+		wr(0x44, 0x0AD1);
+		wr(0x3A, 0x40C3);
 	}
 	ms(2);
 	wr(0x30, dmr_mode ? 0x4026 : rx_word()); // Empfang an (DMR wie Original mit NF aus), Sender aus (Bit 6 = 0)
@@ -302,6 +307,8 @@ void rf_tx_off(uint32_t rx_hz) {
 
 int rf_tx_active(void) { return tx_on_hz != 0; }
 
+int rf_rssi_reg(void) { return present ? rd(0x1B) : -1; }
+
 int rf_rssi_raw(void) {
 	if (!present) return -1;
 	int v = rd(0x1B);
@@ -317,5 +324,5 @@ int rf_mic_level_raw(void) {
 
 int rf_rssi_dbm(void) {
 	int r = rf_rssi_raw();
-	return r < 0 ? -999 : r - 135;
+	return r < 0 ? -999 : r - RF_RSSI_OFFSET;
 }

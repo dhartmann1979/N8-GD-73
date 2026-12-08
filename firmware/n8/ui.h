@@ -14,6 +14,7 @@ struct ui_status {
 	int rf;		       // 1 = AT1846S antwortet
 	uint16_t rf_id;
 	int rssi_raw;
+	int rssi_reg; // AT1846S 0x1B ganz (INFO zeigt beide Bytes)
 };
 
 enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_VOCBENCH };
@@ -37,6 +38,8 @@ int ui_light(void);
 int ui_light_timeout(void); // Sekunden bis Licht aus; 0 = immer aus, -1 = immer an
 int ui_inverted(void);
 int ui_volume(void);	      // 0..8
+#define UI_POWER_N 5
+int ui_power(void);	      // 0 = 0,5 W (Abgleich klein) ... 4 = 2 W (Abgleich groß); Freifunk immer 0
 int ui_mic(void);	      // 1..UI_MIC_MAX
 void ui_battery(int raw, int charging); // Akku-Messwert (ADC, -1 = keiner) und Ladegerät
 int ui_audio_test(void);       // Menü › Audio-Test: Schalter (AT_* in audio.h), sonst -1

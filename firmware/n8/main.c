@@ -141,7 +141,7 @@ int main(void) {
 				tx = ptt ? UI_TX_TIMEOUT : UI_TX_IDLE; // nach Ablauf erst PTT loslassen
 			}
 		} else if (ptt && !ptt_prev) {
-			uint16_t dac = cal_pa_low(ui_freq_hz());
+			uint16_t dac = cal_pa_level(ui_freq_hz(), ui_power()) /* Freifunk: ui_power() = 0 = 0,5 W */;
 			if (!ui_tx_enabled())
 				tx = UI_TX_OFF_MENU;
 			else if (!ui_tx_channel_ok())
@@ -195,13 +195,15 @@ int main(void) {
 		}
 		if (rf && tx != UI_TX_ON && (int32_t)(now - next_rssi) >= 0 && dmr_hw_active()) {
 			next_rssi = now + 50; // DMR: nur S-Meter, Lautsprecher bleibt zu
-			st.rssi_raw = rf_rssi_raw();
-			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - 135);
+			st.rssi_reg = rf_rssi_reg();
+			st.rssi_raw = st.rssi_reg < 0 ? -1 : (st.rssi_reg >> 8) & 0xFF;
+			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - RF_RSSI_OFFSET);
 		}
 		if (rf && tx != UI_TX_ON && (int32_t)(now - next_rssi) >= 0) {
 			next_rssi = now + 50; // S-Meter 20-mal je Sekunde
-			st.rssi_raw = rf_rssi_raw();
-			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - 135);
+			st.rssi_reg = rf_rssi_reg();
+			st.rssi_raw = st.rssi_reg < 0 ? -1 : (st.rssi_reg >> 8) & 0xFF;
+			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - RF_RSSI_OFFSET);
 			rs[rsi++ & 3] = st.rssi_raw < 0 ? 0 : st.rssi_raw;
 			int avg = (rs[0] + rs[1] + rs[2] + rs[3]) / 4, sq = ui_squelch();
 			int thr = 25 + 5 * sq; // Stufe 4 = 45 (Schwelle der Originalfirmware)

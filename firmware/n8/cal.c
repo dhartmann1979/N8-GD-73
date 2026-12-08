@@ -108,3 +108,17 @@ int cal_load(void) {
 int cal_ok(void) { return ok; }
 const uint8_t *cal_raw(void) { return raw; }
 uint16_t cal_pa_low(uint32_t hz) { return ok ? cal_pa_from(raw, hz) : 0; }
+
+// Anteil zwischen kleiner und großer Tabelle in 1/1000: (sqrt(P) - sqrt(0,5)) / (sqrt(2) - sqrt(0,5))
+static const uint16_t step_k[5] = {0, 265, 414, 732, 1000};
+
+uint16_t cal_pa_level_from(const uint8_t *r, uint32_t hz, int step) {
+	if (!cal_check(r)) return 0;
+	if (step < 0) step = 0;
+	if (step > 4) step = 4;
+	uint32_t a = interp(r + 0x46, hz), b = interp(r + 0x57, hz);
+	uint32_t lo = a < b ? a : b, hi = a < b ? b : a;
+	return (uint16_t)(lo + ((hi - lo) * step_k[step] + 500u) / 1000u);
+}
+
+uint16_t cal_pa_level(uint32_t hz, int step) { return ok ? cal_pa_level_from(raw, hz, step) : 0; }

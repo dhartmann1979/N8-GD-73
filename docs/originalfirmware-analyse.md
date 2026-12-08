@@ -254,10 +254,26 @@ In eigenen Worten, nur Abläufe und Registerwerte:
   0x140A0000, Chip-Select A18 von Hand; erst Status 0x05 abfragen, bis nicht mehr beschäftigt, dann 0x03 mit 24-Bit-
   Adresse). Darin stehen zwei Leistungstabellen mit je 7 Stützstellen (16 Bit, Low-Byte zuerst) für 405,025 …
   465,025 MHz im Abstand von 10 MHz: ab Byte 0x46 und ab Byte 0x57. Der DAC-Wert wird zwischen den beiden
-  benachbarten Stützstellen linear eingeteilt. Welche Tabelle „hoch“ und welche „niedrig“ ist, steht nicht fest;
-  unsere Firmware nimmt immer den kleineren Wert.
+  benachbarten Stützstellen linear eingeteilt (gerundet). **Auswahl (nachgesehen 08.12. abends):** Ein Byte der
+  Kanaldaten wählt die Tabelle: Wert 1 nimmt die Tabelle ab 0x46, jeder andere Wert die ab 0x57. Mehr als diese
+  zwei Stufen kennt das Original nicht. Die eigene Firmware nimmt je Frequenz den kleineren der beiden Werte als
+  0,5 W und den größeren als 2 W und legt drei Zwischenstufen (0,8 / 1 / 1,5 W) dazwischen, unter der Annahme,
+  dass die Ausgangsspannung linear mit dem DAC wächst (Anteil = (√P − √0,5) / (√2 − √0,5)). Im Freifunk immer
+  die kleine Tabelle.
 - **Pinfunktionen der SPI-Controller:** Display und Datenflash teilen sich die Einstellung SYS 0x038 Bits 3–8 = 0
   und 0x03C Bits 3, 5, 11 (siehe Schritt 5).
+
+## Grundeinstellung vor dem Codec und S-Meter (nachgesehen am 08.12.2026 abends)
+
+- Beim Start setzt das Original **vor** der Codec-Einschaltfolge, unabhängig von FM oder DMR: SYS 0x000 = 0x190,
+  0x070 Bit 31 an und Bits 5, 2 aus, 0x074 |= 0x41C3, 0x084 = 3, dazu die DMR-Synchronwörter. Die eigene Firmware
+  hat das bis 1.1.3 nur beim Wechsel auf einen DMR-Kanal getan; seit 1.2.0 im Audio-Start wie das Original.
+- **FM-Kanal:** 0x30 = 0x4006, 2 ms, 0x4026, Bandtabelle, 0x58 = 0x8405, 0x33 = 0x44A5, **0x44 = 0x0AD1**,
+  **0x3A = 0x40C3**. **DMR-Kanal:** zusätzlich **0x4E = 0x20C2**. Bei offenem Squelch setzt das Original die
+  Lautstärke neu (Codec 0xDF und AT1846S 0x44 = 0x0700 | Pegel), dann B18 = 0, B21 = 1, 60 ms, B22 = 0.
+- **S-Meter:** zwei Messungen von 0x1B Bits 15:8 im Abstand von 35 ms, gemittelt, dann fünf Balken ab den Rohwerten
+  21 / 31 / 45 / 55 / 64. „Kanal belegt“ ab 45 (Mittel aus acht Messungen). Die eigene Firmware rechnet seit 1.2.0
+  dBm = Rohwert − 157, damit der oberste Balken des Originals (64) bei S9 liegt.
 
 ## Zeitgeber (nachgesehen am 08.12.2026)
 

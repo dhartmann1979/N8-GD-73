@@ -13,9 +13,12 @@ void rf_write(uint8_t reg, uint16_t v); // einzelnes Register (z. B. Lautstärke
 void rf_rx(uint32_t hz);		// Empfang auf hz
 void rf_dmr(int on);			// vor rf_rx: AT1846S für DMR (1) oder FM (0) einstellen
 void rf_mute(int m);			// NF im AT1846S sperren (0x30 Bit 7)
+// Original: S-Balken 1–5 ab Rohwert 21/31/45/55/64, Kanal belegt ab 45 -> oberster Balken (64) als S9 = -93 dBm
+#define RF_RSSI_OFFSET 157
 int rf_rssi_raw(void);			// Register 0x1B Bits 15:8, -1 ohne Chip
+int rf_rssi_reg(void);			// Register 0x1B ganz (Bits 7:0 zum Vergleich in INFO), -1 ohne Chip
 int rf_mic_level_raw(void); // beim Senden: Mikrofonpegel roh (0x1A Bits 15:8), -1 ohne Chip
-int rf_rssi_dbm(void);			// aus rf_rssi_raw (Annahme: dBm = raw - 135), -999 ohne Chip
+int rf_rssi_dbm(void);			// aus rf_rssi_raw (dBm = raw - RF_RSSI_OFFSET), -999 ohne Chip
 void rf_mic(int level);			// Mikrofonverstärkung 1..6 für das nächste Senden
 int rf_tx_on(uint32_t hz, uint16_t dac); // 1 = Sender an
 void rf_tx_off(uint32_t rx_hz);		 // Sender aus, zurück auf Empfang

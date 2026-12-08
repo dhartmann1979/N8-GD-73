@@ -13,6 +13,10 @@ int cal_load(void);		   // 1 = gelesen und plausibel
 int cal_ok(void);
 const uint8_t *cal_raw(void);	   // CAL_LEN Byte (für Info/USB)
 uint16_t cal_pa_low(uint32_t hz);  // DAC-Wert kleine Leistung, 0 = unbekannt (dann nicht senden)
+// Stufe 0..4: 0 = kleine Tabelle (0,5 W), 4 = große Tabelle (2 W), dazwischen 0,8/1/1,5 W unter der Annahme,
+// dass die Ausgangsspannung linear mit dem DAC wächst (Leistung ~ Quadrat). 0 = unbekannt.
+uint16_t cal_pa_level(uint32_t hz, int step);
+uint16_t cal_pa_level_from(const uint8_t *raw, uint32_t hz, int step);
 // Ohne Hardware testbar: Tabellen auswerten
 uint16_t cal_pa_from(const uint8_t *raw, uint32_t hz);
 int cal_check(const uint8_t *raw);
