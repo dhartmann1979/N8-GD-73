@@ -2,6 +2,20 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.11 – 08.12.2026 – N8-Firmware 0.11: DMR auch im Freifunk (PMR446)
+
+Daniel kann nur auf PMR446 testen (Kanal 1). Deshalb gibt es DMR jetzt auch in der Betriebsart Freifunk:
+
+- **Betriebsart umschalten:** P1 schaltet weiter **AFU → Frei FM → Frei DMR → AFU**; dasselbe geht im neuen
+  Menüpunkt **Betrieb** (zeigt AFU / FREI FM / FREI DMR). Zwischen Frei FM und Frei DMR bleibt der PMR-Kanal stehen.
+- **Frei DMR:** die 16 PMR446-Kanäle (446,00625 MHz + n × 12,5 kHz) mit DMR-Empfang (Farbcode 1, jeder Farbcode wird
+  angenommen), Anzeige „PMR446 DMR“ mit Frequenz und CC1; Rufe erscheinen wie im AFU-DMR (Rufzeichen, Ziel, Alias).
+  Der DMR-Test im Menü funktioniert damit auch auf PMR446 Kanal 1.
+- **Senden:** in Frei DMR noch gesperrt („Nur Empfang“), DMR-Senden folgt. FM-Senden bleibt an die Freifunk-Regeln
+  gebunden (nur PMR446, 500 mW, 180 s).
+- Die Firmware stellt den Empfang jetzt auch dann neu ein, wenn nur FM ↔ DMR wechselt (gleiche Frequenz).
+- CI: Das Release erscheint auch, wenn GitHub den macOS-Builder nicht startet (dann ohne macOS-Download).
+
 ## 0.6.10 – 08.12.2026 – N8-Firmware 0.10: N8schicht-Vocoder an Bord
 
 - **Vocoder:** Der Decoder des N8schicht-Vocoders (AMBE+2 half-rate aus N8Crosslink 2.0.0, GPL-3.0-or-later) ist in

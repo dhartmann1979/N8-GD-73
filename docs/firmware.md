@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.10: Vocoder an Bord** (Menü › Vocoder-Test: Rechenzeit, Vergleich mit dem PC, 1 s Ton über den Tonpuffer; [dmr.md](dmr.md#vocoder-und-lizenz)).
+> **Neu in 0.11: DMR auch im Freifunk** (P1 oder Menü › Betrieb: AFU → Frei FM → Frei DMR; DMR-Empfang auf den 16 PMR446-Kanälen, Senden in DMR noch gesperrt).
+> **0.10: Vocoder an Bord** (Menü › Vocoder-Test: Rechenzeit, Vergleich mit dem PC, 1 s Ton über den Tonpuffer; [dmr.md](dmr.md#vocoder-und-lizenz)).
 > **0.9: erster DMR-Empfangstest** (Menü › DMR-Test, Ablauf in [dmr.md](dmr.md#basisband-im-hr_c7000-nachgesehen-am-08122026)).
 > **Seit 0.8: DMR-Anzeige** mit Kontakten, Sprechgruppen, Talker Alias und Position aus inband GPS, bisher nur im
 > Simulator mit Testdaten (der DMR-Funkteil fehlt noch): [dmr.md](dmr.md). **Lizenz:** `firmware/n8` steht ab 0.8
@@ -28,7 +29,7 @@ Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles fl
 
 | Zeile (Punkte) | GD-88 | GD-73 |
 |---|---|---|
-| 0–8 | Statuszeile: Zustand, Betriebsart, Band, Signal, Akku | invertiert; Zustand **RUHE / EMPFANG / SENDEN** hell abgesetzt, „FM“, AFU/FREI, Lautsprecher mit Stufe, Akku |
+| 0–8 | Statuszeile: Zustand, Betriebsart, Band, Signal, Akku | invertiert; Zustand **RUHE / EMPFANG / SENDEN** hell abgesetzt, „FM“ bzw. „DMR“, AFU/FREI, Lautsprecher mit Stufe, Akku |
 | 10–16 | Zone mit Zähler rechts | „Simplex 70cm“ bzw. „PMR446“, rechts Kanal x/n |
 | 18–31 | Kanalnummer + Name groß | Nummer klein, Name doppelt groß |
 | 33–41 | Ziel und Chips (TS, CC, Leistung) | Pfeil + Frequenz, Chips „12.5K“ und Leistung mit Balken |
@@ -65,8 +66,10 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | Menü › Kontakte | Menü › Sprechgruppen | DMR-Kanal in Ruhe |
 | ![DMR Ruf](screenshots/firmware/15-dmr-ruf.png) | ![Talker Alias](screenshots/firmware/16-dmr-alias.png) | ![Position](screenshots/firmware/17-dmr-position.png) |
 | DMR-Ruf eines Kontakts | Talker Alias (unbekannte ID) | Locator, km/h, Richtung |
-| ![DMR-Test](screenshots/firmware/19-dmr-test.png) | ![Vocoder-Test](screenshots/firmware/20-vocoder-test.png) | |
-| Menü › DMR-Test: Rohwerte des Basisbands | Menü › Vocoder-Test (Beispielwerte) | |
+| ![DMR-Test](screenshots/firmware/19-dmr-test.png) | ![Vocoder-Test](screenshots/firmware/20-vocoder-test.png) | ![Menü Betrieb](screenshots/firmware/23-menue-betrieb.png) |
+| Menü › DMR-Test: Rohwerte des Basisbands | Menü › Vocoder-Test (Beispielwerte) | Menü › Betrieb (auch P1) |
+| ![Frei DMR PMR 1](screenshots/firmware/21-frei-dmr-pmr1.png) | ![Frei DMR Ruf](screenshots/firmware/22-frei-dmr-ruf.png) | |
+| Frei DMR: PMR446 Kanal 1 in Ruhe | Frei DMR: Ruf auf PMR446 | |
 
 Mehr zum DMR-Teil: [dmr.md](dmr.md). Tests der Protokollschicht am PC: `make -C firmware/n8 test`.
 
@@ -77,7 +80,7 @@ Mehr zum DMR-Teil: [dmr.md](dmr.md). Tests der Protokollschicht am PC: `make -C 
 | ▲ / ▼ | Kanal weiter/zurück (gedrückt halten wiederholt) | Eintrag wählen |
 | MENU | Menü öffnen | Eintrag öffnen |
 | ESC | – | zurück |
-| P1 | Betriebsart AFU ↔ Freifunk | – |
+| P1 | Betriebsart weiter: AFU → Frei FM (PMR446) → Frei DMR (PMR446) → AFU; ebenso Menü › Betrieb | – |
 | PTT | Senden (nur mit Menü › Senden = AN, sonst Grund in der Fußzeile) | – |
 | + / − (Seite) | Lautstärke 0–8 | Lautstärke 0–8 |
 | Ein/Aus 3 s | Ausschalten | Ausschalten |

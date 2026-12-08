@@ -15,6 +15,7 @@
 static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel;
+static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
 static int volume = 4, squelch = 4, tx_enabled;
 static uint32_t vol_shown_at;
 static int vol_shown;
@@ -46,9 +47,9 @@ static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Tei
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"SENDEN", "DISPLAY",
+static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"SENDEN", "DISPLAY",
 					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_INFO, M_OFF };
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_INFO, M_OFF };
 static int voc_state;	      // 0 = noch nicht gemessen, 1 = läuft, 2 = Ergebnis da
 static uint32_t voc_ms, voc_hash;
 static int voc_tone;
@@ -76,7 +77,7 @@ void ui_cal(int ok, int dac) { cal_ok_ = ok, pa_dac = dac; }
 // Senden nur auf erlaubten Frequenzen: Freifunk = PMR446 (446,0-446,2 MHz), AFU = Simplex-Kanäle im 70-cm-Band
 int ui_tx_channel_ok(void) {
 	uint32_t hz = ui_freq_hz();
-	if (!afu) return hz > 446000000u && hz < 446200000u;
+	if (!afu) return !pmr_dmr && hz > 446000000u && hz < 446200000u; // DMR-Senden folgt
 	return afu_list[channel].tx && !afu_list[channel].dmr && hz >= 430000000u && hz <= 440000000u;
 }
 
@@ -95,6 +96,13 @@ static void power_off(uint32_t now) {
 // Ein/Aus erst zum Ausschalten nutzen, wenn sie nach dem Einschalten einmal losgelassen wurde (sonst schaltet
 // langes Halten beim Einschalten gleich wieder aus).
 static int power_released;
+
+// Betriebsart weiterschalten: AFU -> Frei FM -> Frei DMR -> AFU. Zwischen FM und DMR bleibt der PMR-Kanal.
+static void next_mode(void) {
+	if (afu) afu = 0, pmr_dmr = 0, channel = 0;
+	else if (!pmr_dmr) pmr_dmr = 1;
+	else afu = 1, channel = 0;
+}
 
 static void anim(uint32_t now);
 void ui_tick(uint32_t now) {
@@ -125,7 +133,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		int n = afu ? AFU_N : PMR_N;
 		if (k == K_UP) channel = (channel + 1) % n;
 		if (k == K_DOWN) channel = (channel + n - 1) % n;
-		if (k == K_P1 && e == KE_PRESS) afu = !afu, channel = 0;
+		if (k == K_P1 && e == KE_PRESS) next_mode();
 		if (k == K_MENU && e == KE_PRESS) screen = SCR_MENU;
 		break;
 	}
@@ -140,6 +148,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_DISPLAY) screen = SCR_DISPLAY;
 			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
 			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
+			if (menu_pos == M_MODE) next_mode();
 			if (menu_pos == M_INFO) screen = SCR_INFO;
 			if (menu_pos == M_DMRTEST) screen = SCR_DMRTEST;
 			if (menu_pos == M_VOCTEST) screen = SCR_VOCTEST, voc_state = 1, request = UI_REQ_VOCBENCH;
@@ -305,8 +314,8 @@ static void s_meter(int y, uint32_t now) {
 void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
 void ui_dmr_raw(const struct dmr_hw_raw *r) { dmr_raw = r; }
 void ui_voc_result(uint32_t ms, uint32_t hash, int tone) { voc_ms = ms, voc_hash = hash, voc_tone = tone, voc_state = 2; }
-int ui_channel_cc(void) { return afu && afu_list[channel].dmr ? afu_list[channel].cc : 0; }
-int ui_channel_dmr(void) { return afu && afu_list[channel].dmr; }
+int ui_channel_cc(void) { return afu ? (afu_list[channel].dmr ? afu_list[channel].cc : 0) : (pmr_dmr ? 1 : 0); }
+int ui_channel_dmr(void) { return afu ? afu_list[channel].dmr : pmr_dmr; }
 
 static void append(char *d, const char *s) {
 	while (*d) d++;
@@ -383,7 +392,7 @@ static void draw_main(uint32_t now) {
 		t[(128 - cw - 4) / 6] = 0; // nicht in den Zähler schreiben
 		gfx_text(0, 10, t, 1);
 	} else {
-		gfx_text(0, 10, afu ? (is_dmr ? "DMR 70cm" : "Simplex 70cm") : "PMR446", 1);
+		gfx_text(0, 10, afu ? (is_dmr ? "DMR 70cm" : "Simplex 70cm") : (is_dmr ? "PMR446 DMR" : "PMR446"), 1);
 	}
 	gfx_text(128 - cw, 10, f, 1);
 	// groß: beim Ruf das Rufzeichen, sonst Kanalnummer + Name
@@ -406,8 +415,8 @@ static void draw_main(uint32_t now) {
 	if (call) {
 		nm[14] = 0;
 		gfx_text(0, 34, nm[0] ? nm : (call->group ? "Gruppenruf" : "Einzelruf"), 1);
-		chip(128 - 22, 33, afu_list[channel].ts == 2 ? "TS2" : "TS1");
-	} else if (is_dmr) {
+		chip(128 - 22, 33, afu && afu_list[channel].ts == 2 ? "TS2" : "TS1");
+	} else if (is_dmr && afu) {
 		const struct chan *c = &afu_list[channel];
 		f[0] = '\x13', f[1] = 'T', f[2] = 'G', f[3] = ' ';
 		gfx_fmt_uint(f + 4, c->tg);
@@ -425,7 +434,7 @@ static void draw_main(uint32_t now) {
 		f[0] = '\x13';
 		gfx_text(0, 34, f, 1);
 		chip(128 - 34, 33, "\x16" "0.5W");
-		chip(128 - 34 - 2 - 34, 33, "12.5K");
+		chip(128 - 34 - 2 - 34, 33, is_dmr ? "CC1" : "12.5K");
 	}
 	gfx_hline(0, 43, 128);
 	s_meter(44, now);
@@ -535,7 +544,8 @@ static void draw_menu(void) {
 	for (int i = top; i < MENU_N && i < top + MENU_ROWS; i++) {
 		int y = 10 + (i - top) * 9;
 		char d[2] = {(char)('0' + squelch), 0};
-		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_TX ? (tx_enabled ? "AN" : "AUS") : 0;
+		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
+				: i == M_MODE ? (afu ? "AFU" : pmr_dmr ? "FREI DMR" : "FREI FM") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
 		if (v) gfx_text(128 - 2 - gfx_text_width(v, 1), y + 1, v, 1);
 		if (i == menu_pos) {

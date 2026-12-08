@@ -98,6 +98,7 @@ int main(void) {
 	tap(K_DOWN);
 	tap(K_DOWN);
 	tap(K_DOWN);
+	tap(K_DOWN);
 	tap(K_MENU); // SENDEN: AN
 	shot("06-menue");
 	tap(K_ESC);
@@ -150,7 +151,8 @@ int main(void) {
 	tap(K_ESC);
 	tap(K_ESC);
 
-	// DMR: Relaiskanal (AFU, letzter Kanal), Ruhe, dann Rufe
+	// DMR: Relaiskanal (AFU, letzter Kanal), Ruhe, dann Rufe. P1 zweimal: Frei FM -> Frei DMR -> AFU
+	tap(K_P1);
 	tap(K_P1);
 	tap(K_DOWN);
 	ui_rssi(-127);
@@ -205,6 +207,28 @@ int main(void) {
 	run(100);
 	shot("20-vocoder-test");
 	ui_show(SCR_MAIN);
+
+	// Freifunk DMR auf PMR446 Kanal 1 (P1: AFU -> Frei FM -> Frei DMR), Ruhe und ein Ruf
+	tap(K_P1);
+	tap(K_P1);
+	ui_rssi(-127);
+	run(3000);
+	shot("21-frei-dmr-pmr1");
+	ui_dmr(&call);
+	dmr_lc_voice(lc, 1, 99, 2621001);
+	dmr_lc(&call, lc, now);
+	ui_rssi(-79);
+	run(900);
+	dmr_lc(&call, lc, now);
+	shot("22-frei-dmr-ruf");
+	dmr_call_end(&call, now);
+	ui_rssi(-127);
+	run(800);
+	tap(K_MENU);
+	tap(K_UP); // Menü stand auf SPRECHGRUPPEN
+	tap(K_UP);
+	shot("23-menue-betrieb");
+	tap(K_ESC);
 
 	press(K_POWER);
 	run(3100);

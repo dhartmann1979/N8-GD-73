@@ -76,6 +76,7 @@ int main(void) {
 	stage = ST_CAL;
 	if (!skip(ST_CAL)) cal_load();
 	uint32_t rx_hz = 0;
+	int rx_dmr = 0;
 	stage = ST_RUN;
 
 	// Squelch: Mittel über 4 Messungen, öffnet ab Schwelle, schließt 3 Stufen darunter und erst nach 150 ms
@@ -157,8 +158,9 @@ int main(void) {
 		ptt_prev = ptt;
 		ui_tx(tx, tx == UI_TX_ON ? UI_TX_LIMIT_S - (now - tx_start) / 1000u : 0);
 
-		if (rf && tx != UI_TX_ON && ui_freq_hz() != rx_hz) {
+		if (rf && tx != UI_TX_ON && (ui_freq_hz() != rx_hz || ui_channel_dmr() != rx_dmr)) {
 			int dmr_ch = ui_channel_dmr();
+			rx_dmr = dmr_ch;
 			rx_hz = ui_freq_hz();
 			if (!dmr_ch && dmr_hw_active()) dmr_hw_stop();
 			rf_dmr(dmr_ch);
