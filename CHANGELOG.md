@@ -2,6 +2,16 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.13 – 08.12.2026 – N8-Firmware 0.13: schlankere Badges
+
+Daniels Rückmeldung zu 0.12: kleine Schrift und Badges schlanker, damit nichts gedrückt aussieht; die
+Rauschabstand-Anzeige beim Empfang nicht ausblenden, sondern leer stehen lassen.
+
+- **Badges** (12.5K, 0.5W, TS1, CC1): 7 statt 9 Punkte hoch, kleine 3×5-Schrift, runde Ecken, rechtsbündig mit gleichem
+  Abstand gesetzt. Der Zustand oben im Feld bekommt mehr Luft.
+- **Rauschabstand:** die gepunktete Spur unter dem S-Meter steht immer da; in Ruhe füllt sie sich live, beim Empfang
+  und Senden bleibt sie leer. Mehr Abstand zwischen Spur, Kästchen und Fußzeile.
+
 ## 0.6.12 – 08.12.2026 – N8-Firmware 0.12: stimmigere Optik und LED
 
 - **Kopfleiste durchgehend:** Der Zustand (RUHE / EMPFANG / SENDEN) steht jetzt in kleiner Schrift (eigene 3×5-Schrift)

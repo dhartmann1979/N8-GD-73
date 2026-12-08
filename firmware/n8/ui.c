@@ -272,10 +272,15 @@ static void anim(uint32_t now) {
 	}
 }
 
-static void chip(int x, int y, const char *t) { // Chip: dunkle Fläche, helle Schrift
-	int w = gfx_text_width(t, 1) + 4;
-	gfx_text(x + 2, y + 1, t, 1);
-	gfx_invert(x, y, w, 9);
+// Chip (Badge): schlank, 7 hoch, kleine Schrift hell auf dunkel, runde Ecken. Rechtsbündig an xr, gibt links zurück.
+static int chip(int xr, int y, const char *t) {
+	int w = gfx_small_width(t) + 6, x = xr - w;
+	gfx_fill(x, y, w, 7, 1);
+	gfx_pixel(x, y, 0), gfx_pixel(x + w - 1, y, 0), gfx_pixel(x, y + 6, 0), gfx_pixel(x + w - 1, y + 6, 0);
+	gfx_invert(x, y, w, 7); // Schrift hell: erst Fläche umkehren ...
+	gfx_small(x + 3, y + 1, t);
+	gfx_invert(x, y, w, 7); // ... Schrift dunkel einzeichnen, alles zurück
+	return x;
 }
 
 static void s_meter(int y, uint32_t now) {
@@ -324,11 +329,12 @@ static void s_meter(int y, uint32_t now) {
 	// Rauschabstand: schmaler Balken unter den Kästchen, 0..40 dB über die ganze Breite
 	int w = x0 + BOXES * bw + 2 - 1 - x0;
 	// Nur in Ruhe (Squelch zu, kein Senden) live: zeigt schwache Signale unter der Squelch-Schwelle (Daniel, 08.12.)
-	// Darunter die durchgehende Trennleiste zur Fußzeile; der Rauschabstand macht sie nach unten dicker.
-	gfx_hline(0, y + 11, 128);
+	// Gepunktete Spur, beim Empfang und Senden bleibt sie stehen, nur leer (Daniel, 08.12.)
+	int ty = y + 12;
+	for (int x = x0; x < x0 + w; x += 2) gfx_pixel(x, ty + 1, 1);
 	if (tx_state == UI_TX_ON || sq_open) return;
 	int sv = snr_v, sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
-	gfx_fill(x0, y + 12, sw, 1, 1);
+	gfx_fill(x0, ty, sw, 2, 1);
 }
 
 void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
@@ -436,16 +442,16 @@ static void draw_main(uint32_t now) {
 	// Zeile darunter: beim Ruf Name/Alias und Zeitschlitz, sonst Ziel (Frequenz bzw. TG) mit Chips
 	if (call) {
 		nm[14] = 0;
-		gfx_text(0, 34, nm[0] ? nm : (call->group ? "Gruppenruf" : "Einzelruf"), 1);
-		chip(128 - 22, 33, afu && afu_list[channel].ts == 2 ? "TS2" : "TS1");
+		gfx_text(0, 33, nm[0] ? nm : (call->group ? "Gruppenruf" : "Einzelruf"), 1);
+		chip(128, 33, afu && afu_list[channel].ts == 2 ? "TS2" : "TS1");
 	} else if (is_dmr && afu) {
 		const struct chan *c = &afu_list[channel];
 		f[0] = '\x13', f[1] = 'T', f[2] = 'G', f[3] = ' ';
 		gfx_fmt_uint(f + 4, c->tg);
-		gfx_text(0, 34, f, 1);
-		chip(128 - 34, 33, "\x16" "0.5W");
-		chip(128 - 34 - 2 - 22, 33, c->cc ? "CC1" : "CC0");
-		chip(128 - 34 - 2 - 22 - 2 - 22, 33, c->ts == 2 ? "TS2" : "TS1");
+		gfx_text(0, 33, f, 1);
+		int cx = chip(128, 33, "0.5W");
+		cx = chip(cx - 2, 33, c->cc ? "CC1" : "CC0");
+		chip(cx - 2, 33, c->ts == 2 ? "TS2" : "TS1");
 	} else {
 		if (afu) {
 			gfx_fmt_fixed(f + 1, afu_list[channel].khz, 3);
@@ -454,19 +460,18 @@ static void draw_main(uint32_t now) {
 			gfx_fmt_fixed(f + 1, hz10 / 10, 4); // 446.0063 MHz (0,1 kHz genau)
 		}
 		f[0] = '\x13';
-		gfx_text(0, 34, f, 1);
-		chip(128 - 34, 33, "\x16" "0.5W");
-		if (is_dmr) chip(128 - 34 - 2 - 22, 33, "CC1");
-		else chip(128 - 34 - 2 - 34, 33, "12.5K");
+		gfx_text(0, 33, f, 1);
+		int cx = chip(128, 33, "0.5W");
+		chip(cx - 2, 33, is_dmr ? "CC1" : "12.5K");
 	}
-	gfx_hline(0, 43, 128);
-	s_meter(44, now);
+	gfx_hline(0, 41, 128);
+	s_meter(42, now);
 	// Fußzeile: Sendesperre, Lautstärke, beim DMR-Ruf Position bzw. ID, sonst Hinweise / zuletzt gehört
 	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
 	if (tx_state > UI_TX_ON || hint) {
 		static const char *const why[] = {"", "", "Senden aus: MENU", "Kein Sendekanal", "Abgleich fehlt",
 						  "Zeit um: PTT los", "RF fehlt"};
-		gfx_fill(0, 56, 128, 8, 0); // Rauschabstand-Strich nicht mit invertieren
+		gfx_fill(0, 56, 128, 8, 0); // nichts darüber mit invertieren
 		gfx_text_center(57, why[tx_state > UI_TX_ON ? tx_state : hint], 1);
 		gfx_invert(0, 56, 128, 8);
 	} else if (vol_shown) {

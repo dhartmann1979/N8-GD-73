@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.12: Optik und LED** (Kopfleiste durchgehend, Zustand klein im hellen Feld; LED grün Empfang, rot Senden, gelb blitzt bis ein Hinweis bestätigt ist; Menü › LED-Test).
+> **Neu in 0.13: schlankere Badges** (TS/CC/Leistung/Raster in kleiner Schrift, 7 Punkte hoch, runde Ecken; Rauschabstand-Spur bleibt beim Empfang stehen, nur leer).
+> **0.12: Optik und LED** (Kopfleiste durchgehend, Zustand klein im hellen Feld; LED grün Empfang, rot Senden, gelb blitzt bis ein Hinweis bestätigt ist; Menü › LED-Test).
 > **0.11: DMR auch im Freifunk** (P1 oder Menü › Betrieb: AFU → Frei FM → Frei DMR; DMR-Empfang auf den 16 PMR446-Kanälen, Senden in DMR noch gesperrt).
 > **0.10: Vocoder an Bord** (Menü › Vocoder-Test: Rechenzeit, Vergleich mit dem PC, 1 s Ton über den Tonpuffer; [dmr.md](dmr.md#vocoder-und-lizenz)).
 > **0.9: erster DMR-Empfangstest** (Menü › DMR-Test, Ablauf in [dmr.md](dmr.md#basisband-im-hr_c7000-nachgesehen-am-08122026)).
