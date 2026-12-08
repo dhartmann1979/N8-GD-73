@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Die N8schicht
+//
+// DMR-Codec aus der Spenderfirmware (Radioddity v1.06). Die App schneidet ihn beim Flashen aus der Datei des
+// Nutzers aus und hängt ihn als "Codec-Slot" hinter unser Abbild (4-KB-Grenze). Im Repository und in den Releases
+// steht davon kein Byte, nur wo er liegt und wie er angeschlossen wird (docs/codec.md).
+#pragma once
+#include <stdint.h>
+
+enum codec_status {
+	CODEC_MISSING, // kein Slot hinter dem Abbild (ohne Spender geflasht)
+	CODEC_BAD,     // Slot da, aber Kopf, Länge oder Prüfsumme passen nicht zu v1.06
+	CODEC_PATCH,   // Slot passt, aber eine Anschlussstelle sieht anders aus als erwartet
+	CODEC_READY,   // geladen und angeschlossen
+};
+
+enum codec_status codec_load(void);
+enum codec_status codec_status(void);
+uint32_t codec_slot_addr(void);
+
+// Echtheitsprüfung des Codecs mit dem Sicherheitschip (I2C A5/A6) wie in der Originalfirmware: bis zu drei
+// Durchläufe. Ergebnis je Durchlauf in ret[0..2], Rückgabe = Anzahl Durchläufe, Dauer in *ms.
+struct codec_auth {
+	int runs;
+	uint32_t ret[3];
+	uint32_t ms;
+	uint8_t flag;	  // Merker des Codecs nach der Prüfung (1 = Chip erkannt)
+	uint8_t chip_ack; // 1 = Chip hat auf seine Adresse geantwortet
+	uint32_t key;	  // vom Codec abgelegter Wert nach der Prüfung (4 Byte)
+};
+void codec_auth_run(struct codec_auth *r);

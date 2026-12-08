@@ -208,10 +208,17 @@ int main(void) {
 	ui_show(SCR_DMRTEST);
 	run(100);
 	shot("19-dmr-test");
-	ui_voc_result(3900, 0xCADA8478u, 1); // Beispiel: 250 Rahmen in 3,9 s
-	ui_show(SCR_VOCTEST);
-	run(100);
-	shot("20-vocoder-test");
+	{ // Beispielwerte, nur für das Bild: Codec-Slot fehlt bzw. geladen
+		struct ui_codec c = {0};
+		ui_codec_result(&c);
+		ui_show(SCR_CODECTEST);
+		run(100);
+		shot("20b-codec-fehlt");
+		c = (struct ui_codec){3, 3, {1, 1, 1}, 412, 1, 1, 0x00000000u};
+		ui_codec_result(&c);
+		run(100);
+		shot("20-codec-test");
+	}
 	ui_show(SCR_MAIN);
 
 	// Freifunk DMR auf PMR446 Kanal 1 (P1: AFU -> Frei FM -> Frei DMR), Ruhe und ein Ruf

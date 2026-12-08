@@ -2,6 +2,36 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.3.0 – 08.12.2026 – DMR-Codec aus der Spenderfirmware v1.06
+
+Daniels Entscheidung: Der N8schicht-Vocoder ist am GD-73 zu langsam (226,8 ms je 20-ms-Rahmen), der DMR-Codec kommt
+beim Flashen aus **seiner** Originalfirmware v1.06. Kein Byte davon steht im Repository oder in den Releases. Alles,
+was dafür nachgesehen wurde, steht in eigenen Worten in der neuen Seite **docs/codec.md**.
+
+- **Codec gefunden und abgegrenzt:** In v1.06 liegt der Sprachcodec als geschlossener Block von 81 040 Byte im
+  RAM-Code (0x16EB0–0x2AB3F) plus 11 492 Byte Tabellen im Modem-SRAM (0x180011B0). Er ruft nach außen nur vier
+  Dienste auf (I2C lesen, I2C schreiben, Pause, Zufallszahl) und enthält nur drei absolute Codezeiger, lässt sich
+  also verschieben und anschließen.
+- **Sicherheitschip:** Der Codec prüft beim Start einen Baustein auf der Platine (I2C-Adresse 0x7A an einem
+  Software-I2C auf GPIO A5/A6). Diese Prüfung wird **nicht umgangen**: Die N8-Firmware stellt nur den I2C-Zugang
+  bereit, der Chip im Gerät antwortet selbst.
+- **App:** Beim Schreiben der N8-Firmware hängt die App den Codec als „Codec-Slot“ an, wenn die Originalfirmware
+  v1.06 geladen ist (Prüfung per SHA-256 der Datei und CRC-32 beider Teile). Die Displayzeile CODEC zeigt
+  „aus v1.06 · wird mitgeschrieben“ bzw. „Spender v1.06 fehlt · nur FM“. Lädt man v1.06, während die N8-Firmware
+  gewählt ist, bleibt diese gewählt (v1.06 dient dann nur als Spender).
+- **Kommandozeile:** `n8gd73 write n8-gd73.bin --codec GD-73_v1.06.bin`.
+- **Firmware:** sucht den Slot hinter dem eigenen Abbild (4-KB-Grenze), prüft ihn, kopiert den Code nach 0x10000
+  und die Tabellen an ihre feste Adresse, prüft jede Anschlussstelle und biegt sie auf eigene Dienste um. Die
+  Firmware liegt dafür jetzt ab 0x24000 im RAM; der Bereich ab 0x50000 gehört dem Codec.
+- **Menü › CODEC-TEST** (ersetzt den Vocoder-Test): SLOT (FEHLT / FALSCH / ANSCHLUSS? / BEREIT), CHIP 0X7A
+  (ANTWORTET / STUMM), Ergebnis der Echtheitsprüfung, Merker, Dauer. **Bitte am Gerät mit geladener v1.06 flashen
+  und ein Foto vom Codec-Test schicken.**
+- Software-I2C als eigenes Modul (si2c.c) für beide Busse (AT1846S an A7/A8, Sicherheitschip an A5/A6).
+- Der N8schicht-Vocoder ist nicht mehr in die Firmware gelinkt (Quelltext und PC-Test bleiben); die Firmware ist
+  dadurch nur noch 31 KB groß.
+- Noch nicht drin: Sprache dekodieren und ausgeben (Dekodierkette vom DMR-Empfangspuffer bis zum Tonpuffer) und
+  DMR-Senden. Die Vorlage aus v1.06 ist in docs/codec.md beschrieben.
+
 ## 1.2.1 – 08.12.2026 – Flash-Seite als Funkdisplay
 
 - **Firmware › Firmware flashen sieht jetzt aus wie ein Funkdisplay (Daniels Wunsch, Vorbild N8-GD-88-CPS):** links

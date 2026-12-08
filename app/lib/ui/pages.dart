@@ -286,7 +286,7 @@ class FlashPage extends StatelessWidget {
       codec: f == null || !f.isN8
           ? null
           : v106
-              ? 'Spender v1.06 da · Einbau folgt'
+              ? 'aus v1.06 · wird mitgeschrieben'
               : 'Spender v1.06 fehlt · nur FM',
       codecOk: v106,
       message: _next(f),

@@ -7,6 +7,7 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
+> **1.3.0: DMR-Codec beim Flashen aus der Spenderfirmware v1.06** ([codec.md](codec.md)): die App hängt ihn als Codec-Slot an, die Firmware lädt ihn nach 0x10000 und schließt ihn an; **Menü › Codec-Test** (ersetzt den Vocoder-Test). Firmware selbst nur noch 31 KB (N8-Vocoder nicht mehr gelinkt), RAM ab 0x24000.
 > **1.1.1: Menü › Audio-Test** – jedes Glied des NF-Wegs einzeln schalten (Verstärker, Schalter, Stumm, RF-NF, 1-kHz-Ton, Aufnahmeweg, Codec).
 > **1.1.0:** Ladeerkennung mit der Pinfunktion wie im Original; die App holt neue Firmware automatisch von GitHub.
 > **1.0.2: richtige Uhr** (Zeitgeber 1 wie im Original; vorher lief die Zeit geschätzt und viel zu schnell, deshalb sprangen Kanal und Lautstärke), **Akku- und Ladeanzeige**, **Menü › Mikrofon** 1–6, Hub-Register korrigiert.
@@ -86,8 +87,8 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | Menü › Kontakte | Menü › Sprechgruppen | DMR-Kanal in Ruhe |
 | ![DMR Ruf](screenshots/firmware/15-dmr-ruf.png) | ![Talker Alias](screenshots/firmware/16-dmr-alias.png) | ![Position](screenshots/firmware/17-dmr-position.png) |
 | DMR-Ruf eines Kontakts | Talker Alias (unbekannte ID) | Locator, km/h, Richtung |
-| ![DMR-Test](screenshots/firmware/19-dmr-test.png) | ![Vocoder-Test](screenshots/firmware/20-vocoder-test.png) | ![Menü Betrieb](screenshots/firmware/23-menue-betrieb.png) |
-| Menü › DMR-Test: Rohwerte des Basisbands | Menü › Vocoder-Test (Beispielwerte) | Menü › Betrieb (auch P1) |
+| ![DMR-Test](screenshots/firmware/19-dmr-test.png) | ![Codec-Test](screenshots/firmware/20-codec-test.png) | ![Menü Betrieb](screenshots/firmware/23-menue-betrieb.png) |
+| Menü › DMR-Test: Rohwerte des Basisbands | Menü › Codec-Test (Beispielwerte) | Menü › Betrieb (auch P1) |
 | ![Frei DMR PMR 1](screenshots/firmware/21-frei-dmr-pmr1.png) | ![Frei DMR Ruf](screenshots/firmware/22-frei-dmr-ruf.png) | |
 | Frei DMR: PMR446 Kanal 1 in Ruhe | Frei DMR: Ruf auf PMR446 | |
 | ![DMR direkt](screenshots/firmware/26-dmr-direkt.png) | | |
@@ -178,6 +179,10 @@ Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8
 - **1.0.2:** Zeitgeber 1 wie im Original, Akku und Laden, Mikrofonverstärkung, Hub 0x59 korrigiert. Am Gerät
   prüfen: Info „TAKT/APB“, Vocoder-Test (erwartet eine echte Rechenzeit), ein kurzer Druck auf ▲▼ bzw. + / − = genau
   ein Schritt, Akku-Symbol und Info › Akku (mit und ohne Ladegerät).
+- **1.0.2 am Gerät:** N8-Vocoder 226,8 ms je Rahmen, 11-mal zu langsam. Daniel: DMR-Codec aus der Spenderfirmware
+  v1.06 beim Flashen holen.
+- **1.3.0:** Codec-Slot ([codec.md](codec.md)), Menü › Codec-Test. Am Gerät prüfen: mit geladener v1.06 flashen,
+  Codec-Test öffnen und ein Foto schicken (SLOT, CHIP, PRÜFUNG, MERKER, ZEIT).
 
 ## Was am Gerät noch zu prüfen ist
 

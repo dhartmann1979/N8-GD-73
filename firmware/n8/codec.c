@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Die N8schicht
+//
+// Codec-Slot laden und anschließen (docs/codec.md). Alles hier sind eigene Angaben: wo der Codec in v1.06 liegt,
+// welche Stellen beim Verschieben angepasst werden und welche Dienste er von uns braucht.
+//
+// Ablauf:
+//  1. Slot hinter dem eigenen Abbild suchen (nächste 4-KB-Grenze), Kopf und CRC-32 prüfen.
+//  2. Code nach CODEC_RAM kopieren (in v1.06 lag er bei CODEC_ORIG), Tabellen an ihre feste Adresse im
+//     Modem-SRAM (CODEC_DATA).
+//  3. Anpassen: drei absolute Codezeiger um den Versatz verschieben, drei Verweise auf zwei Merker der
+//     Echtheitsprüfung nach CODEC_GLOB umlegen, zehn Aufrufe nach außen auf unsere Dienste umbiegen
+//     (I2C lesen/schreiben, Pause, Zufallszahl).
+#include "codec.h"
+#include "board.h"
+#include "hw.h"
+#include "si2c.h"
+
+#define CODEC_ORIG 0x00016EB0u // Lage des Codec-Kerns in v1.06 (RAM)
+#define CODEC_RAM 0x00010000u  // bei uns: Anfang des SRAM, unsere Firmware beginnt erst bei 0x24000
+#define CODEC_LEN 81040u
+#define CODEC_DATA 0x180011B0u // Tabellen im Modem-SRAM, feste Adresse wie in v1.06
+#define CODEC_DATA_LEN 11492u
+#define CODEC_CRC 0x8774E876u // CRC-32 des Code-Teils der v1.06
+#define CODEC_DATA_CRC 0x9BBE3FD0u
+#define GLOB_ORIG 0x00032480u // zwei Merker der Echtheitsprüfung lagen in v1.06 hier ...
+#define CODEC_GLOB 0x00057F00u // ... bei uns am Ende des SRAM (Bereich 0x50000-0x58000 gehört dem Codec)
+
+struct slot_head {
+	char magic[8]; // "N8CODEC1"
+	uint32_t code_len, data_len, code_crc, data_crc, code_orig, data_addr;
+};
+
+extern const uint8_t __image_end[]; // Ende unseres Abbilds im Flash (n8.ld)
+
+static enum codec_status status = CODEC_MISSING;
+
+uint32_t codec_slot_addr(void) { return ((uint32_t)(uintptr_t)__image_end + 0xFFFu) & ~0xFFFu; }
+enum codec_status codec_status(void) { return status; }
+
+static uint32_t crc32(const uint8_t *p, uint32_t n) {
+	uint32_t c = 0xFFFFFFFFu;
+	while (n--) {
+		c ^= *p++;
+		for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & -(c & 1u));
+		if ((n & 0x3FFFu) == 0) wdt_feed();
+	}
+	return ~c;
+}
+
+// ───────── Dienste für den Codec ─────────
+
+static const struct si2c chip = {5, 6}; // SCL A5, SDA A6 (in v1.06: Bus 0 des Software-I2C)
+static uint8_t chip_acked;
+
+static void wait_us(uint32_t us) { delay(40u * us); }
+
+// Lesen: Start, Adresse, Register, Stopp, Start, Adresse | 1, n Byte, Stopp. Rückgabe immer 0 wie in v1.06,
+// ob der Chip antwortet, merkt sich chip_acked.
+static int hook_i2c_read(uint32_t dev, uint32_t reg, uint8_t *buf, uint32_t n) {
+	si2c_start(&chip);
+	int ack = si2c_write(&chip, (uint8_t)dev);
+	if (ack) chip_acked = 1;
+	if (ack && si2c_write(&chip, (uint8_t)reg)) {
+		si2c_stop(&chip);
+		wait_us(5);
+		si2c_start(&chip);
+		if (si2c_write(&chip, (uint8_t)(dev | 1u)))
+			for (uint32_t i = 0; i < n; i++) buf[i] = si2c_read(&chip, i + 1 < n);
+	}
+	si2c_stop(&chip);
+	return 0;
+}
+
+static int hook_i2c_write(uint32_t dev, uint32_t reg, const uint8_t *buf, uint32_t n) {
+	si2c_start(&chip);
+	int ack = si2c_write(&chip, (uint8_t)dev);
+	if (ack) chip_acked = 1;
+	if (ack && si2c_write(&chip, (uint8_t)reg))
+		for (uint32_t i = 0; i < n; i++)
+			if (!si2c_write(&chip, buf[i])) break;
+	si2c_stop(&chip);
+	return 0;
+}
+
+static void hook_delay_ms(uint32_t n) {
+	while (n--) {
+		wait_us(1000);
+		wdt_feed();
+	}
+}
+
+static uint32_t rnd;
+static uint32_t hook_rand(void) {
+	if (!rnd) rnd = TIMER1_VAL ^ millis() ^ 0x4E38u;
+	rnd ^= rnd << 13; // xorshift32
+	rnd ^= rnd >> 17;
+	rnd ^= rnd << 5;
+	return rnd;
+}
+
+// ───────── Anschlussstellen (Versatz im Codec, Ziel in v1.06) ─────────
+
+enum { H_READ, H_WRITE, H_DELAY, H_RAND };
+static const struct {
+	uint16_t off;
+	uint8_t hook;
+	uint32_t orig_target;
+} calls[] = {
+	{0x020, H_WRITE, 0x16070}, {0x030, H_READ, 0x16010}, {0x050, H_WRITE, 0x16070}, {0x060, H_READ, 0x16010},
+	{0x0A0, H_RAND, 0x15BB8},  {0x0B8, H_RAND, 0x15BB8}, {0x0D6, H_READ, 0x16010},  {0x0F2, H_WRITE, 0x16070},
+	{0x0FC, H_DELAY, 0x15B84}, {0x10A, H_READ, 0x16010},
+};
+static const struct {
+	uint16_t off;
+	uint32_t orig;
+} code_ptrs[] = {{0x2840, 0x1A644}, {0x2844, 0x21FB8}, {0x3F60, 0x26510}},
+  glob_ptrs[] = {{0x0178, 0x3248C}, {0x03AC, 0x32490}, {0x0C54, 0x32490}};
+
+static uint32_t hook_addr(int h) {
+	switch (h) {
+	case H_READ: return (uint32_t)(uintptr_t)hook_i2c_read;
+	case H_WRITE: return (uint32_t)(uintptr_t)hook_i2c_write;
+	case H_DELAY: return (uint32_t)(uintptr_t)hook_delay_ms;
+	default: return (uint32_t)(uintptr_t)hook_rand;
+	}
+}
+
+// 32-Bit-bsr: 0xE0000000 | ((Ziel - PC) >> 1) & 0x3FFFFFF, im Speicher oberes Halbwort zuerst
+static uint32_t bsr(uint32_t pc, uint32_t to) { return 0xE0000000u | (((to - pc) >> 1) & 0x03FFFFFFu); }
+static uint32_t get_insn(uint32_t a) {
+	volatile uint16_t *h = (volatile uint16_t *)(uintptr_t)a;
+	return (uint32_t)h[0] << 16 | h[1];
+}
+static void put_insn(uint32_t a, uint32_t v) {
+	volatile uint16_t *h = (volatile uint16_t *)(uintptr_t)a;
+	h[0] = (uint16_t)(v >> 16);
+	h[1] = (uint16_t)v;
+}
+
+enum codec_status codec_load(void) {
+	const struct slot_head *h = (const struct slot_head *)(uintptr_t)codec_slot_addr();
+	static const char magic[8] = {'N', '8', 'C', 'O', 'D', 'E', 'C', '1'};
+	for (int i = 0; i < 8; i++)
+		if (h->magic[i] != magic[i]) return status = CODEC_MISSING;
+	if (h->code_len != CODEC_LEN || h->data_len != CODEC_DATA_LEN || h->code_crc != CODEC_CRC ||
+	    h->data_crc != CODEC_DATA_CRC || h->code_orig != CODEC_ORIG || h->data_addr != CODEC_DATA)
+		return status = CODEC_BAD;
+	const uint8_t *code = (const uint8_t *)(h + 1), *data = code + CODEC_LEN;
+	if (crc32(code, CODEC_LEN) != CODEC_CRC || crc32(data, CODEC_DATA_LEN) != CODEC_DATA_CRC)
+		return status = CODEC_BAD;
+
+	volatile uint32_t *dst = (volatile uint32_t *)(uintptr_t)CODEC_RAM;
+	const uint32_t *src = (const uint32_t *)code;
+	for (uint32_t i = 0; i < (CODEC_LEN + 3u) / 4u; i++) dst[i] = src[i];
+	dst = (volatile uint32_t *)(uintptr_t)CODEC_DATA;
+	src = (const uint32_t *)data;
+	for (uint32_t i = 0; i < (CODEC_DATA_LEN + 3u) / 4u; i++) dst[i] = src[i];
+
+	for (unsigned i = 0; i < sizeof calls / sizeof calls[0]; i++) {
+		uint32_t a = CODEC_RAM + calls[i].off;
+		if (get_insn(a) != bsr(CODEC_ORIG + calls[i].off, calls[i].orig_target)) return status = CODEC_PATCH;
+	}
+	for (unsigned i = 0; i < 3; i++) {
+		volatile uint32_t *c = (volatile uint32_t *)(uintptr_t)(CODEC_RAM + code_ptrs[i].off);
+		volatile uint32_t *g = (volatile uint32_t *)(uintptr_t)(CODEC_RAM + glob_ptrs[i].off);
+		if (*c != code_ptrs[i].orig || *g != glob_ptrs[i].orig) return status = CODEC_PATCH;
+	}
+	for (unsigned i = 0; i < sizeof calls / sizeof calls[0]; i++) {
+		uint32_t a = CODEC_RAM + calls[i].off;
+		put_insn(a, bsr(a, hook_addr(calls[i].hook)));
+	}
+	for (unsigned i = 0; i < 3; i++) {
+		volatile uint32_t *c = (volatile uint32_t *)(uintptr_t)(CODEC_RAM + code_ptrs[i].off);
+		volatile uint32_t *g = (volatile uint32_t *)(uintptr_t)(CODEC_RAM + glob_ptrs[i].off);
+		*c = code_ptrs[i].orig - CODEC_ORIG + CODEC_RAM;
+		*g = glob_ptrs[i].orig - GLOB_ORIG + CODEC_GLOB;
+	}
+	volatile uint8_t *glob = (volatile uint8_t *)(uintptr_t)CODEC_GLOB;
+	for (int i = 0; i < 0x20; i++) glob[i] = 0;
+	si2c_init(&chip);
+	return status = CODEC_READY;
+}
+
+// Die Echtheitsprüfung ist der erste Eintrag des Codec-Kerns (Versatz 0), ohne Argumente.
+typedef uint32_t (*auth_fn)(void);
+
+void codec_auth_run(struct codec_auth *r) {
+	*r = (struct codec_auth){0};
+	if (status != CODEC_READY) return;
+	auth_fn auth = (auth_fn)(uintptr_t)CODEC_RAM;
+	chip_acked = 0;
+	uint32_t t0 = millis();
+	while (r->runs < 3) {
+		uint32_t v = auth();
+		r->ret[r->runs++] = v;
+		time_poll();
+		if (v == 0) break; // wie v1.06: bei 0 hört der Aufrufer auf
+	}
+	time_poll();
+	r->ms = millis() - t0;
+	volatile uint8_t *glob = (volatile uint8_t *)(uintptr_t)CODEC_GLOB;
+	r->flag = glob[0x0C];
+	r->key = (uint32_t)glob[0x10] | (uint32_t)glob[0x11] << 8 | (uint32_t)glob[0x12] << 16 | (uint32_t)glob[0x13] << 24;
+	r->chip_ack = chip_acked;
+}

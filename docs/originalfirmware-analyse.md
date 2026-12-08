@@ -306,6 +306,11 @@ In eigenen Worten, nur Abläufe und Registerwerte:
 - Die Tastenabfrage läuft im Original über Interrupts an B5–B8 und die Matrix; jede Taste liefert einen Code
   (B8 = 8, B9 = 9, B10 = 10, Matrix 1–3 usw.).
 
+## DMR-Codec (nachgesehen am 08.12.2026 abends)
+
+Lage des Sprachcodecs in v1.06, seine Schnittstellen nach außen, der Sicherheitschip an I2C 0x7A (Software-I2C
+A5/A6) und wie die N8-Firmware ihn aus der Datei des Nutzers lädt: eigenes Dokument [codec.md](codec.md).
+
 ## Noch offen
 
 - Pin-Funktion (Multiplexer) für SPI und Hardware-I2C, Zuordnung der beiden unbekannten I2C-Bausteine.

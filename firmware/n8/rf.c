@@ -7,95 +7,11 @@
 #include "rf.h"
 #include "board.h"
 #include "hw.h"
+#include "si2c.h"
 
-#define SCL 7u
-#define SDA 8u
 #define ADDR 0xE2u
 
-static void bit_delay(void) {
-	for (volatile int i = 0; i < 200; i++) { // etwa 5 µs
-	}
-}
-static void scl(int v) {
-	if (v)
-		GPIO_DR(GPIO_A) |= 1u << SCL;
-	else
-		GPIO_DR(GPIO_A) &= ~(1u << SCL);
-}
-static void sda(int v) {
-	if (v)
-		GPIO_DR(GPIO_A) |= 1u << SDA;
-	else
-		GPIO_DR(GPIO_A) &= ~(1u << SDA);
-}
-static void sda_out(int out) {
-	if (out)
-		GPIO_DDR(GPIO_A) |= 1u << SDA;
-	else
-		GPIO_DDR(GPIO_A) &= ~(1u << SDA);
-}
-static int sda_in(void) { return (GPIO_EXT(GPIO_A) >> SDA) & 1u; }
-
-static void i2c_start(void) {
-	sda_out(1);
-	sda(1);
-	scl(1);
-	bit_delay();
-	sda(0);
-	bit_delay();
-	scl(0);
-	bit_delay();
-}
-
-static void i2c_stop(void) {
-	sda_out(1);
-	sda(0);
-	bit_delay();
-	scl(1);
-	bit_delay();
-	sda(1);
-	bit_delay();
-}
-
-static int i2c_write(uint8_t b) { // 1 = ACK
-	sda_out(1);
-	for (int i = 7; i >= 0; i--) {
-		sda((b >> i) & 1);
-		bit_delay();
-		scl(1);
-		bit_delay();
-		scl(0);
-	}
-	sda_out(0);
-	bit_delay();
-	scl(1);
-	bit_delay();
-	int ack = !sda_in();
-	scl(0);
-	bit_delay();
-	sda_out(1);
-	return ack;
-}
-
-static uint8_t i2c_read(int ack) {
-	uint8_t b = 0;
-	sda_out(0);
-	for (int i = 0; i < 8; i++) {
-		bit_delay();
-		scl(1);
-		bit_delay();
-		b = (uint8_t)(b << 1 | sda_in());
-		scl(0);
-	}
-	sda_out(1);
-	sda(!ack);
-	bit_delay();
-	scl(1);
-	bit_delay();
-	scl(0);
-	bit_delay();
-	return b;
-}
+static const struct si2c bus = {7, 8}; // SCL A7, SDA A8
 
 static int present;
 static void wr(uint8_t reg, uint16_t v);
@@ -104,29 +20,26 @@ void rf_write(uint8_t reg, uint16_t v) {
 }
 
 static void wr(uint8_t reg, uint16_t v) {
-	i2c_start();
-	i2c_write(ADDR);
-	i2c_write(reg);
-	i2c_write((uint8_t)(v >> 8));
-	i2c_write((uint8_t)v);
-	i2c_stop();
+	si2c_start(&bus);
+	si2c_write(&bus, ADDR);
+	si2c_write(&bus, reg);
+	si2c_write(&bus, (uint8_t)(v >> 8));
+	si2c_write(&bus, (uint8_t)v);
+	si2c_stop(&bus);
 }
 
 static int rd(uint8_t reg) {
-	i2c_start();
-	if (!i2c_write(ADDR)) {
-		i2c_stop();
+	si2c_start(&bus);
+	if (!si2c_write(&bus, ADDR)) {
+		si2c_stop(&bus);
 		return -1;
 	}
-	i2c_write(reg);
-	sda(1);
-	bit_delay();
-	scl(1);
-	bit_delay();
-	i2c_start();
-	i2c_write(ADDR | 1u);
-	uint8_t hi = i2c_read(1), lo = i2c_read(0);
-	i2c_stop();
+	si2c_write(&bus, reg);
+	si2c_release(&bus);
+	si2c_start(&bus);
+	si2c_write(&bus, ADDR | 1u);
+	uint8_t hi = si2c_read(&bus, 1), lo = si2c_read(&bus, 0);
+	si2c_stop(&bus);
 	return hi << 8 | lo;
 }
 
@@ -186,9 +99,7 @@ static void dac_init(void) {
 int rf_init(void) {
 	dac_init(); // Leistungs-DAC auf 0
 	path_rx();  // zuerst: Sendeweg sicher aus
-	GPIO_DDR(GPIO_A) |= (1u << SCL) | (1u << SDA);
-	scl(1);
-	sda(1);
+	si2c_init(&bus);
 	ms(1);
 	int id = rd(0x00);
 	chip_id = id < 0 ? 0 : (uint16_t)id;

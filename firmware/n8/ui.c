@@ -8,7 +8,6 @@
 #include "contacts.h"
 #include "dmr.h"
 #include "dmr_hw.h"
-#include "vocoder/voc.h"
 #include "bat.h"
 #include "rf.h"
 #include "gfx.h"
@@ -57,11 +56,10 @@ static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintra
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
 static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "LEISTUNG", "SENDEN", "DISPLAY",
-					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_POWER, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
-static int voc_state;	      // 0 = noch nicht gemessen, 1 = läuft, 2 = Ergebnis da
-static uint32_t voc_ms, voc_hash;
-static int voc_tone;
+					 "TASTENTEST", "DMR-TEST",	"CODEC-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_POWER, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_CODECTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
+static int codec_state; // 0 = noch nicht geprüft, 1 = läuft, 2 = Ergebnis da
+static struct ui_codec codec_res;
 static const struct dmr_hw_raw *dmr_raw; // Rohwerte des DMR-Basisbands (nur am Gerät)
 #define MENU_ROWS 6
 #define MENU_N (int)(sizeof menu_items / sizeof menu_items[0])
@@ -214,7 +212,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_DMRTEST) screen = SCR_DMRTEST;
 			if (menu_pos == M_LEDTEST) screen = SCR_LEDTEST, led_test = 1;
 			if (menu_pos == M_AUDIOTEST) screen = SCR_AUDIOTEST, at_sel = 0;
-			if (menu_pos == M_VOCTEST) screen = SCR_VOCTEST, voc_state = 1, request = UI_REQ_VOCBENCH;
+			if (menu_pos == M_CODECTEST) screen = SCR_CODECTEST, codec_state = 1, request = UI_REQ_CODECTEST;
 			if (menu_pos == M_OFF) power_off(now);
 		}
 		break;
@@ -245,7 +243,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		break;
 	case SCR_INFO:
 	case SCR_DMRTEST:
-	case SCR_VOCTEST:
+	case SCR_CODECTEST:
 		if (k == K_ESC || k == K_MENU) screen = SCR_MENU;
 		break;
 	case SCR_CONTACTS:
@@ -447,7 +445,7 @@ static void s_meter(int y, uint32_t now) {
 
 void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
 void ui_dmr_raw(const struct dmr_hw_raw *r) { dmr_raw = r; }
-void ui_voc_result(uint32_t ms, uint32_t hash, int tone) { voc_ms = ms, voc_hash = hash, voc_tone = tone, voc_state = 2; }
+void ui_codec_result(const struct ui_codec *r) { codec_res = *r, codec_state = 2; }
 // Zeitschlitz-Badge: TS1, TS2 oder TS1/2 (Direktbetrieb, beide Schlitze; Freifunk-DMR auf PMR446 immer beide)
 static const char *ts_text(void) {
 	if (!afu || !afu_list[channel].ts) return "TS1/2";
@@ -887,29 +885,37 @@ static void draw_ledtest(void) {
 	gfx_text_center(56, t, 1);
 }
 
-static void draw_voctest(void) {
-	char t[20];
-	bar("VOCODER-TEST", "");
-	if (voc_state != 2) {
-		gfx_text_center(28, "RECHNET ...", 1);
+static void draw_codectest(void) {
+	static const char *const slot[] = {"FEHLT", "FALSCH", "ANSCHLUSS?", "BEREIT"};
+	const struct ui_codec *r = &codec_res;
+	char t[24];
+	bar("CODEC-TEST", "");
+	if (codec_state != 2) {
+		gfx_text_center(28, "PR\x03" "FT ...", 1);
 		return;
 	}
+	line(12, "SLOT V1.06", slot[r->slot & 3]);
+	if (r->slot != 3) {
+		gfx_text_center(30, "OHNE CODEC GEFLASHT?", 1);
+		gfx_text_center(40, "APP: V1.06 LADEN", 1);
+		gfx_text_center(50, "UND NEU SCHREIBEN", 1);
+		return;
+	}
+	line(21, "CHIP 0X7A", r->chip_ack ? "ANTWORTET" : "STUMM");
 	char *p = t;
-	gfx_fmt_uint(p, VOC_BENCH_FRAMES);
-	line(12, "RAHMEN", t);
-	gfx_fmt_uint(t, voc_ms);
+	*p++ = (char)('0' + r->runs), *p++ = 'X', *p++ = ' ';
+	gfx_fmt_hex(p, r->runs ? r->ret[r->runs - 1] : 0, 8);
+	line(30, "PR\x03" "FUNG", t);
+	p = t;
+	*p++ = (char)('0' + (r->flag & 7)), *p++ = ' ';
+	gfx_fmt_hex(p, r->key, 8);
+	line(39, "MERKER", t);
+	gfx_fmt_uint(t, r->ms);
 	for (p = t; *p; p++) {
 	}
 	*p++ = ' ', *p++ = 'M', *p++ = 'S', *p = 0;
-	line(21, "ZEIT", t);
-	gfx_fmt_fixed(t, voc_ms * 10u / VOC_BENCH_FRAMES, 1);
-	for (p = t; *p; p++) {
-	}
-	*p++ = ' ', *p++ = 'M', *p++ = 'S', *p = 0;
-	line(30, "JE RAHMEN", t);
-	line(39, "WIE AM PC", voc_hash == VOC_BENCH_HASH ? "GLEICH" : "ANDERS");
-	line(48, "ECHTZEIT", voc_ms <= 20u * VOC_BENCH_FRAMES ? "JA" : "NEIN");
-	line(57, "TON 1 KHZ", voc_tone == 1 ? "GESPIELT" : voc_tone == 2 ? "PUFFER H\x01NGT" : "KEIN CODEC");
+	line(48, "ZEIT", t);
+	gfx_text_center(57, "BITTE FOTO SCHICKEN", 1);
 }
 
 static void draw_off(uint32_t now) {
@@ -946,7 +952,7 @@ void ui_draw(const struct ui_status *st, uint32_t now) {
 	case SCR_DISPLAY: draw_display(); break;
 	case SCR_INFO: draw_info(st, now); break;
 	case SCR_DMRTEST: draw_dmrtest(); break;
-	case SCR_VOCTEST: draw_voctest(); break;
+	case SCR_CODECTEST: draw_codectest(); break;
 	case SCR_LEDTEST: draw_ledtest(); break;
 	case SCR_AUDIOTEST: draw_audiotest(); break;
 	case SCR_OFF: draw_off(now); break;

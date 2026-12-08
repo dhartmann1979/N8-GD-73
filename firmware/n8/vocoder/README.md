@@ -28,5 +28,8 @@ und `make all-gcc` (ohne libstdc++). Die Bibliothek ist reproduzierbar (gleiche 
 
 `make -C firmware/n8 test` übersetzt dieselben Quellen mit denselben Ersatz-Headern für den PC, dekodiert 250
 Prüfrahmen und vergleicht den Prüfwert mit `VOC_BENCH_HASH` in `voc.h`. Am PC ist die Ausgabe bitgleich zur
-Original-Bibliothek von N8Crosslink (geprüft am 08.12.2026). Am Gerät rechnet **Menü › Vocoder-Test** dieselben 250
+> Ab Firmware 1.3.0 nicht mehr gelinkt: am Gerät 226,8 ms je Rahmen (zu langsam), DMR-Sprache kommt aus dem Codec
+> der Spenderfirmware v1.06 ([docs/codec.md](../../../docs/codec.md)).
+
+Original-Bibliothek von N8Crosslink (geprüft am 08.12.2026). Am Gerät rechnete **Menü › Vocoder-Test** (bis 1.2.1) dieselben 250
 Rahmen und zeigt Rechenzeit, ob der Prüfwert gleich ist und ob der Tonpuffer läuft.

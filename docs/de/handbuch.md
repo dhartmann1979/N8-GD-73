@@ -35,8 +35,13 @@ Eigene Firmware im N8-Design für das **Radioddity GD-73** (GD-73A, 70 cm) und d
 
 **Update-Modus:** Gerät aus, **PTT halten**, einschalten (die LED leuchtet rot), USB-Kabel anstecken.
 
-- **App:** *Firmware › Flashen* – „N8-Firmware“ wählen und schreiben. Danach startet das Gerät neu.
-- **Kommandozeile:** `n8gd73 write n8-gd73.bin` (die Datei liegt jedem Release bei).
+- **App:** *Firmware › Flashen* – „N8-Firmware“ wählen, unter „2. Codec-Spender“ einmal die **Originalfirmware
+  v1.06** laden und schreiben. Danach startet das Gerät neu.
+- **Kommandozeile:** `n8gd73 write n8-gd73.bin --codec GD-73_v1.06.bin` (die N8-Datei liegt jedem Release bei,
+  v1.06 holt `n8gd73 fetch` bei Radioddity).
+- **DMR-Codec:** Die N8-Firmware bringt keinen eigenen Sprachcodec mit. Die App schneidet ihn beim Schreiben aus
+  der v1.06-Datei aus und schreibt ihn mit ([codec.md](../codec.md)). Ohne v1.06 geht FM, DMR bleibt ohne Sprache.
+  Prüfen: *Menü › Codec-Test*.
 - Unter Linux einmal die udev-Regel installieren (`packaging/linux/install-udev.sh`), siehe
   [linux-udev.md](../linux-udev.md).
 
@@ -132,7 +137,7 @@ kommt später per CPS ins Gerät.
 | DISPLAY | MENU wählt die Zeile, ▲▼ ändert: Kontrast (0–63) und „LICHT AUS NACH“ (AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN, 2 MIN, IMMER AN; Vorgabe 10 S). Jede Taste, Empfang, Senden und Hinweise schalten das Licht wieder an. |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
-| VOCODER-TEST | rechnet 5 s Sprache mit dem N8schicht-Vocoder, spielt 1 s Ton |
+| CODEC-TEST | zeigt, ob der DMR-Codec aus v1.06 mitgeschrieben wurde (SLOT), ob der Sicherheitschip des Geräts antwortet (CHIP 0X7A) und das Ergebnis der Echtheitsprüfung des Codecs |
 | AUDIO-TEST | schaltet Verstärker, Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton, Aufnahmeweg und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
 | INFO | Firmware, Zeitquelle (TAKT/APB), Abgleich, Akku (Spannung geschätzt, Messwert, LÄDT/VOLL), RF-Chip, Laufzeit; „USB“ oben, wenn verbunden |
@@ -170,13 +175,13 @@ melden.
 
 ## 9. Testseiten
 
-| ![Tastentest](../screenshots/firmware/08-tastentest.png) | ![DMR-Test](../screenshots/firmware/19-dmr-test.png) | ![Vocoder-Test](../screenshots/firmware/20-vocoder-test.png) |
+| ![Tastentest](../screenshots/firmware/08-tastentest.png) | ![DMR-Test](../screenshots/firmware/19-dmr-test.png) | ![Codec-Test](../screenshots/firmware/20-codec-test.png) |
 |---|---|---|
-| Tastentest | DMR-Test | Vocoder-Test |
+| Tastentest | DMR-Test | Codec-Test |
 
 ## 10. Bekannte Grenzen
 
-- DMR: Sprache wird noch nicht ausgegeben, Senden in DMR fehlt.
+- DMR: Der Codec wird geladen und geprüft, Sprache wird aber noch nicht ausgegeben; Senden in DMR fehlt.
 - Kanalliste, Kontakte und Sprechgruppen sind fest eingebaut, bis das CPS sie schreibt.
 - Akkuspannung nur geschätzt (Schwellen wie das Original); LED-Farben noch nicht am Gerät bestätigt.
 - Die Originalfirmware lässt sich jederzeit zurückspielen (Abschnitt 2).

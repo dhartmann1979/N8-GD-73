@@ -18,26 +18,16 @@
 #include "rf.h"
 #include "ui.h"
 #include "usb.h"
-#include "vocoder/voc.h"
+#include "codec.h"
 
-enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5, ST_AUDIO = 7, ST_CAL = 8 };
+enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5, ST_AUDIO = 7, ST_CAL = 8, ST_CODEC = 9 };
 
 volatile uint32_t fw_faults, fw_fault_vec, fw_fault_pc, fw_fault_stage;
 static volatile uint32_t stage;
 static uint32_t clock_action;
 static struct dmr_hw_raw dmr_raw;
 static struct dmr_call dmr_call;
-static uint32_t voc_bench_at;
-// Für den Vocoder-Test: Zeit weiterzählen (der Kerntimer läuft alle 100 ms über, ein Rahmen muss kürzer sein)
-static uint32_t bench_ms(void) {
-	time_poll();
-	return millis();
-}
-static void bench_feed(void) {
-	time_poll();
-	wdt_feed();
-}
-
+static uint32_t codec_test_at;
 int main(void);
 
 // Aus fault_entry (entry.S). Merkt sich die Ausnahme und startet main neu; der Schritt, in dem sie passierte,
@@ -79,6 +69,8 @@ int main(void) {
 	if (audio) audio_init();
 	stage = ST_CAL;
 	if (!skip(ST_CAL)) cal_load();
+	stage = ST_CODEC;
+	if (!skip(ST_CODEC)) codec_load();
 	uint32_t rx_hz = 0;
 	int rx_dmr = 0;
 	stage = ST_RUN;
@@ -117,8 +109,8 @@ int main(void) {
 			case UI_REQ_INVERT:
 				if (lcd) lcd_invert(ui_inverted());
 				break;
-			case UI_REQ_VOCBENCH:
-				voc_bench_at = now + 200; // erst "RECHNET" zeigen, dann rechnen
+			case UI_REQ_CODECTEST:
+				codec_test_at = now + 200; // erst "PRÜFT" zeigen, dann prüfen
 				break;
 			case UI_REQ_POWER_OFF:
 				power_off_at = now + 300; // erst "AUS" zeigen
@@ -239,23 +231,13 @@ int main(void) {
 			ui_draw(&st, now);
 			lcd_flush();
 		}
-		if (voc_bench_at && (int32_t)(now - voc_bench_at) >= 0) {
-			voc_bench_at = 0;
-			uint32_t ms = 0, h = voc_bench(VOC_BENCH_FRAMES, bench_ms, bench_feed, &ms);
-			// danach 1 s Ton 1 kHz über den Tonpuffer (Weg für die DMR-Sprache)
-			static const int16_t sine8[8] = {0, 5657, 8000, 5657, 0, -5657, -8000, -5657};
-			int16_t blk[32];
-			for (int i = 0; i < 32; i++) blk[i] = sine8[i & 7];
-			int ok = 0;
-			if (audio) {
-				audio_open(1);
-				audio_pcm_start();
-				ok = 1;
-				for (int i = 0; i < 250 && ok; i++) ok = audio_pcm_write(blk, 32), time_poll();
-				audio_pcm_stop();
-				audio_open(0);
-			}
-			ui_voc_result(ms, h, audio ? (ok ? 1 : 2) : 0);
+		if (codec_test_at && (int32_t)(now - codec_test_at) >= 0) {
+			codec_test_at = 0;
+			struct codec_auth a;
+			codec_auth_run(&a);
+			struct ui_codec r = {(int)codec_status(), a.runs, {a.ret[0], a.ret[1], a.ret[2]}, a.ms, a.chip_ack, a.flag,
+					     a.key};
+			ui_codec_result(&r);
 		}
 		// ── Menü › Audio-Test: Schalter anwenden, Ton nachfüllen; danach Normalzustand ──
 		{

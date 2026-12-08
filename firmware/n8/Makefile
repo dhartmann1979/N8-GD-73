@@ -15,7 +15,7 @@ CFLAGS := -mcpu=ck803s -mlittle-endian -mno-high-registers -msoft-float -Os -std
 	-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -fno-common
 LDFLAGS := -nostdlib -nostartfiles -T n8.ld -Wl,--gc-sections -Wl,-Map=$(B)/n8-gd73.map -Wl,--no-warn-rwx-segments
 
-SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c audio.c cal.c dmr.c contacts.c dmr_hw.c led.c adc.c bat.c
+SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c audio.c cal.c dmr.c contacts.c dmr_hw.c led.c adc.c bat.c si2c.c codec.c
 HDR := $(wildcard *.h) font.h
 
 # Vocoder (C++, vocoder/src aus N8Crosslink). Die Bibliothek liegt fertig im Repo (vocoder/libn8voc.a), damit die

@@ -102,7 +102,8 @@ bekannten Signal (Relais oder Hotspot) fotografieren.
 
 1. **DMR-Basisband am Gerät bestätigen** (Menü › DMR-Test), dann Zeitschlitz-Auswahl, Embedded LC (Talker
    Alias, GPS) aus dem Puffer ab Versatz 43 und die Sprachrahmen.
-2. **Vocoder:** der N8schicht-Vocoder (siehe unten) muss für den Mikrocontroller umgebaut werden.
+2. **Sprache:** Codec aus der Spenderfirmware v1.06 ist ab 1.3.0 geladen ([codec.md](codec.md)); es fehlt die
+   Dekodierkette vom Empfangspuffer bis zum Tonpuffer.
 3. **Kontaktliste per CPS** schreiben (USB-Befehl und Ablage im Datenflash).
 4. **DMR senden** (eigene ID, Talker Alias und Position mitsenden), erst nach Freigabe und nur in eine Dummy-Last.
 
@@ -121,7 +122,7 @@ dem PC vergleichen, danach 1 s Ton (1 kHz) über den Tonpuffer des HR_C7000 spie
 später die DMR-Sprache kommt (SYS + 0x084 Bit 0, SYS + 0x080 Bit 4, 32 Samples je Block nach 0x16000980, vorher auf
 SYS + 0x080 Bit 31 warten; so macht es die Originalfirmware für ihre Töne).
 
-![Vocoder-Test](screenshots/firmware/20-vocoder-test.png)
-
-Ist er zu langsam, gibt es zwei Wege: die rechenintensiven Teile (Synthese, FFT) auf Festkomma umstellen oder die
-Synthese vereinfachen. Das entscheidet die Messung.
+**Ergebnis am Gerät (1.0.2):** 226,8 ms je Rahmen, also elfmal zu langsam. Daniel hat deshalb entschieden, den
+DMR-Codec beim Flashen aus der Spenderfirmware v1.06 zu holen ([codec.md](codec.md)). Ab 1.3.0 ist der
+N8schicht-Vocoder nicht mehr in die Firmware gelinkt; der Quelltext bleibt in `firmware/n8/vocoder` (GPL), der
+Vergleichstest am PC (`make test`) läuft weiter.

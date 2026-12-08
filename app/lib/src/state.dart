@@ -307,8 +307,21 @@ class AppState extends ChangeNotifier {
     final f = firmware;
     if (f == null) return false;
     flashPhase = FlashPhase.writing;
-    say('Starte Update mit ${f.name} (${f.bytes.length} Byte).');
-    final ok = await _job(image: f.bytes, start: start);
+    var image = f.bytes;
+    final donor = stocks[stock106.version];
+    if (f.isN8 && donor != null) {
+      // DMR-Codec aus der Spenderfirmware v1.06 anhängen (docs/codec.md)
+      try {
+        image = withCodecSlot(f.bytes, donor.bytes);
+        say('Codec aus ${donor.name} angehängt (${image.length - stripCodecSlot(image).length} Byte, geprüft).');
+      } catch (e) {
+        say('Codec nicht angehängt: $e', error: true);
+      }
+    } else if (f.isN8) {
+      say('Ohne Spender v1.06: Firmware wird ohne DMR-Codec geschrieben (FM geht).');
+    }
+    say('Starte Update mit ${f.name} (${image.length} Byte).');
+    final ok = await _job(image: image, start: start);
     flashPhase = ok ? FlashPhase.done : FlashPhase.error;
     if (ok) say('Fertig. Funkgerät aus- und wieder einschalten.');
     notifyListeners();
@@ -343,9 +356,14 @@ class AppState extends ChangeNotifier {
       File(p.join(dataDir, rel.fileName)).writeAsBytesSync(fw.bytes);
       final f = FirmwareFile(rel.fileName, fw.bytes);
       stocks[rel.version] = f;
-      firmware = f;
-      flashPhase = FlashPhase.idle;
-      say('Originalfirmware ${rel.label} geladen und geprüft (SHA-256 stimmt).');
+      if (firmware?.isN8 == true) {
+        // N8-Firmware bleibt gewählt, v1.06 dient als Codec-Spender
+        say('Originalfirmware ${rel.label} geladen und geprüft (SHA-256 stimmt), dient als Codec-Spender.');
+      } else {
+        firmware = f;
+        flashPhase = FlashPhase.idle;
+        say('Originalfirmware ${rel.label} geladen und geprüft (SHA-256 stimmt).');
+      }
     } catch (e) {
       say('Download fehlgeschlagen: $e', error: true);
     } finally {

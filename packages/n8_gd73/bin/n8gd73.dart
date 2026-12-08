@@ -29,6 +29,7 @@ Future<void> main(List<String> argv) async {
   p.addCommand('start', ArgParser()..addOption('sekunden', help: 'so lange den USB beobachten (Linux)', defaultsTo: '15'));
   p.addCommand('write', ArgParser()..addFlag('start', help: 'danach starten (0x33) und den USB beobachten', negatable: false)
     ..addFlag('force', help: 'auch ohne Startsignatur 2C 11 01 C0 schreiben', negatable: false)
+    ..addOption('codec', help: 'DMR-Codec aus dieser Originalfirmware v1.06 anhängen (GD-73_v1.06.bin)')
     ..addOption('resend-ms', help: 'Paket ohne Bestätigung nach so vielen ms erneut senden', defaultsTo: '10')
     ..addOption('gap-ms', help: 'Pause nach jeder Bestätigung in ms', defaultsTo: '3'));
   p.addCommand('packets', ArgParser()..addOption('out', abbr: 'o'));
@@ -67,7 +68,11 @@ Future<void> main(List<String> argv) async {
         });
         await _beobachten(int.parse(c['sekunden'] as String));
       case 'write':
-        final img = _readArg(c);
+        var img = _readArg(c);
+        if (c['codec'] != null) {
+          img = withCodecSlot(img, File(c['codec'] as String).readAsBytesSync());
+          stdout.writeln('Codec aus ${c['codec']} angehängt: ${img.length} Byte.');
+        }
         if (!hasLoaderSignature(img) && c['force'] != true) {
           stderr.writeln('Die Datei beginnt nicht mit 2C 11 01 C0. Der Bootloader würde sie nicht starten, das Funkgerät '
               'bliebe im Update-Modus. Mit --force trotzdem schreiben.');
