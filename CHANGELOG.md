@@ -2,6 +2,24 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.5 – 08.12.2026 – Tasten-Assistent: Taste anklicken, drücken, Pin steht fest
+
+Neue App-Seite **Firmware › Tasten-Assistent** ([docs/sonde.md](docs/sonde.md#tasten-assistent-app-ab-055)):
+
+- Eigene Skizze des GD-73 (nach Handbuch gezeichnet, kein Herstellerbild): PTT links, lauter/leiser/Ein-Aus rechts,
+  MENU, ▲, ESC, P1, ▼, P2 vorne, Kopfhörerbuchse und LED oben, USB unten.
+- Die App hebt die nächste Taste blau hervor, man drückt sie am Gerät, die App erkennt den Pin selbst und springt
+  weiter. Gemessene Elemente werden grün, übersprungene gelb. Ein Klick auf die Skizze misst ein Element (nochmal).
+- Matrix-Abtastung über die Sonde: Spalten B7, B13, B24, B27 (aus der Analyse der Originalfirmware) werden
+  nacheinander auf 0 gelegt, so lassen sich auch Matrix-Tasten eindeutig als „Spalte × Zeile“ zuordnen. Direkt
+  angeschlossene Tasten (z. B. PTT an B11) erscheinen als „direkt, gedrückt = 0“. Beim Anhalten stellt die App
+  GPIO B wieder her.
+- Ergebnis als Tabelle zum Kopieren oder als Datei `gd73-tastenbelegung.txt`.
+- Kern: neue Bibliothek `tasten.dart` (Bedienelemente, Erkennung, Matrix-Abtaster) mit Tests.
+
+Erstes Release aus `main`: Ab dieser Version entsteht bei jeder neuen VERSION automatisch ein Testrelease.
+
+
 ## 0.5.4 – 08.12.2026 – Sonde 0.13 zeigt ihren Zustand auf dem Display
 
 Auch Sonde 0.12 kam am USB nicht über `device descriptor read/64, error -110` hinaus. Ohne Einblick ins Gerät

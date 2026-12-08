@@ -243,6 +243,37 @@ Jeder Schritt dauert wenige Minuten. Bitte die Ausgaben vollständig schicken.
 
 Zurück zur Originalfirmware geht es in jedem Fall: PTT halten, einschalten, v1.06 schreiben.
 
+## Tasten-Assistent (App ab 0.5.5)
+
+Firmware › **Tasten-Assistent** ordnet jede Taste ihrem Pin zu, ohne dass jemand Registerwerte lesen muss.
+
+<p align="center"><img src="screenshots/tasten.png" width="640" alt="Tasten-Assistent"></p>
+
+So geht es:
+
+1. Sonde schreiben und starten, bis sie am USB erscheint (siehe oben).
+2. In der App unter Firmware › „Sonde: am Gerät messen“ verbinden.
+3. Firmware › „Tasten-Assistent“ öffnen, **Starten** drücken und das Gerät etwa eine Sekunde nicht berühren
+   (die App nimmt dabei den Ruhezustand auf).
+4. Die App färbt auf der eigenen Skizze des GD-73 das gesuchte Element blau und schreibt darüber „Drücken: …“.
+   Taste drücken, kurz halten, loslassen. Ist der Pin erkannt, wird das Element grün und die App springt weiter.
+5. Ein Element, das sich nicht messen lässt (z. B. der Ein/Aus-Taster, falls er das Gerät ausschaltet), mit
+   **Überspringen** auslassen, es wird gelb. Mit einem Klick auf ein Element der Skizze lässt es sich (nochmal) messen.
+6. Zum Schluss die Tabelle mit **Kopieren** oder **Speichern** (`gd73-tastenbelegung.txt`) weitergeben.
+
+Ein/Aus nur **kurz** drücken: 3 Sekunden schalten das Gerät aus.
+
+Wie die Erkennung arbeitet:
+
+- Die App liest etwa 50-mal pro Sekunde die Eingangsregister (EXT, +0x50) von GPIO A, B und C.
+- Die Fronttasten hängen vermutlich an einer Matrix. Die Originalfirmware benutzt B7, B13, B24 und B27 (Pins 39, 45,
+  56, 59) als Spalten. Der Assistent schaltet bei jeder Abtastung erst keine Spalte, dann jede Spalte allein als
+  Ausgang auf 0 und liest dazwischen. Ändert sich ein Pin schon ohne Spalte, hängt die Taste direkt am Pin
+  („direkt, gedrückt = 0“). Fällt ein Pin nur unter einer Spalte auf 0, ist es eine Matrix-Taste („Spalte × Zeile“).
+- Ein Treffer gilt erst, wenn er zweimal hintereinander gleich ausfällt. Danach wartet der Assistent, bis die Taste
+  losgelassen ist.
+- Beim Anhalten stellt die App Richtung und Pegel von GPIO B wieder her. Andere Pins und der Sender bleiben unberührt.
+
 ## Kommandozeile
 
 ```sh

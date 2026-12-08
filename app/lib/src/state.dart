@@ -384,6 +384,9 @@ class AppState extends ChangeNotifier {
           for (final c in changes) {
             _sondeZeile('$t  $c');
           }
+        case SScan(:final pegel):
+          _tastenAbtastung(Abtastung(pegel));
+          return; // kein notifyListeners je Abtastung; der Assistent meldet selbst
         case SError(:final message, :final fatal):
           say('Sonde: $message', error: true);
           if (fatal) _sondeZeile('Fehler: $message');
@@ -391,6 +394,7 @@ class AppState extends ChangeNotifier {
           sonde = null;
           sondeInfo = null;
           gpioLaeuft = false;
+          tastenLaeuft = false;
       }
       notifyListeners();
     });
@@ -404,6 +408,104 @@ class AppState extends ChangeNotifier {
     gpioLaeuft = an;
     sonde?.watch(an);
     notifyListeners();
+  }
+
+  // ───────── Tasten-Assistent ─────────
+  bool tastenLaeuft = false;
+  int tastenIndex = 0; // aktuelles Bedienelement in gd73Bedienelemente
+  final Map<String, List<Treffer>> tastenZuordnung = {};
+  String tastenStatus = 'Noch nicht gestartet.';
+  Abtastung? _ruhe, _letzte;
+  int _ruheStabil = 0, _trefferStabil = 0;
+  List<Treffer> _kandidat = const [];
+  bool _wartetLoslassen = false;
+
+  Bedienelement? get tastenAktuell => tastenIndex < gd73Bedienelemente.length ? gd73Bedienelemente[tastenIndex] : null;
+
+  void tastenStarten() {
+    if (sonde == null) return;
+    if (gpioLaeuft) gpioBeobachten(false);
+    tastenLaeuft = true;
+    _neueRuhe();
+    sonde!.scan(true);
+    say('Tasten-Assistent gestartet.');
+    notifyListeners();
+  }
+
+  void tastenStoppen() {
+    tastenLaeuft = false;
+    sonde?.scan(false);
+    tastenStatus = 'Angehalten.';
+    notifyListeners();
+  }
+
+  void _neueRuhe() {
+    _ruhe = null;
+    _ruheStabil = 0;
+    _trefferStabil = 0;
+    _kandidat = const [];
+    _wartetLoslassen = false;
+    tastenStatus = 'Ruhelage wird gemessen, bitte nichts drücken …';
+  }
+
+  /// Zu einem anderen Bedienelement springen (Klick in der Skizze oder Liste).
+  void tastenWaehlen(int i) {
+    tastenIndex = i.clamp(0, gd73Bedienelemente.length);
+    _neueRuhe();
+    notifyListeners();
+  }
+
+  void tastenUeberspringen() {
+    final e = tastenAktuell;
+    if (e != null) tastenZuordnung.putIfAbsent(e.id, () => const []);
+    tastenWaehlen(tastenIndex + 1);
+  }
+
+  void tastenZuruecksetzen() {
+    tastenZuordnung.clear();
+    tastenWaehlen(0);
+  }
+
+  String get tastenText => tastenTabelle(tastenZuordnung);
+
+  void _tastenAbtastung(Abtastung a) {
+    if (!tastenLaeuft) return;
+    final e = tastenAktuell;
+    final vorher = _letzte;
+    _letzte = a;
+    if (e == null) return;
+    if (_ruhe == null) {
+      // Ruhelage: drei gleiche Abtastungen hintereinander
+      _ruheStabil = vorher != null && vorher.gleich(a) ? _ruheStabil + 1 : 0;
+      if (_ruheStabil >= 3) {
+        _ruhe = a;
+        tastenStatus = e.stecker ? 'Bereit: ${e.name} einstecken.' : 'Bereit: jetzt „${e.name}“ drücken.';
+        notifyListeners();
+      }
+      return;
+    }
+    final t = erkenne(_ruhe!, a);
+    if (_wartetLoslassen) {
+      if (t.isEmpty) {
+        tastenWaehlen(tastenIndex + 1); // losgelassen bzw. Stecker gezogen: weiter
+      }
+      return;
+    }
+    if (t.isEmpty) {
+      _trefferStabil = 0;
+      return;
+    }
+    // Zweimal dasselbe Ergebnis, damit Prellen nicht zählt
+    final gleich = t.length == _kandidat.length && t.every(_kandidat.contains);
+    _kandidat = t;
+    _trefferStabil = gleich ? _trefferStabil + 1 : 0;
+    if (_trefferStabil >= 1) {
+      tastenZuordnung[e.id] = t;
+      _wartetLoslassen = true;
+      tastenStatus = '${e.name}: ${t.map((x) => x.text).join('; ')}. ${e.stecker ? 'Jetzt wieder ziehen.' : 'Loslassen.'}';
+      say('Tasten-Assistent: ${e.name} → ${t.map((x) => x.text).join('; ')}');
+      notifyListeners();
+    }
   }
 
   void useStock([StockRelease rel = stockLatest]) {
