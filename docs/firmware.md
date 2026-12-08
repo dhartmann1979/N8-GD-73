@@ -7,7 +7,7 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!IMPORTANT]
-> **Stand 0.3: noch ohne Funk.** Der RF-Chip (AT1846S) und die Sende-/Empfangsumschaltung werden nicht angefasst.
+> **Stand 0.4: noch ohne Funk.** Der RF-Chip (AT1846S) und die Sende-/Empfangsumschaltung werden nicht angefasst.
 > Kanal und Frequenz sind nur Anzeige, PTT zeigt „Senden gesperrt“. Zurück zur Originalfirmware geht es jederzeit:
 > PTT halten, einschalten, v1.06 schreiben.
 
@@ -35,7 +35,7 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Menü](screenshots/firmware/05-menue.png) | ![Tastentest](screenshots/firmware/06-tastentest.png) |
 | P1 schaltet AFU/Freifunk (PMR446-Kanäle) | MENU: Menü | Tastentest: jede Taste leuchtet beim Drücken |
 | ![Display](screenshots/firmware/07-display.png) | ![Info](screenshots/firmware/08-info.png) | ![Aus](screenshots/firmware/09-aus.png) |
-| Kontrast (▲▼), Licht (MENU), invers (P1) | Version, Takt, Zeitquelle, USB, Laufzeit, Ausnahmen | Ein/Aus 3 s: Ausschalten |
+| Kontrast (▲▼, Vorgabe 26), Licht (MENU) | Version, Takt, Zeitquelle, USB, Laufzeit, Ausnahmen | Ein/Aus 3 s: Ausschalten |
 
 ## Bedienung
 
@@ -80,12 +80,15 @@ Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8
   beide. Unter Menü › Display lässt sich die Darstellung jetzt mit P1 invertieren (0xA7) und der Kontrast mit ▲▼
   einstellen, um den besten Wert am Gerät zu finden.
 
+- **0.3 (01:41):** Display gut lesbar mit Kontrast 26, Invertieren war nicht nötig.
+- **0.4:** Kontrast 26 fest als Vorgabe, Invertieren wieder entfernt.
+
 ## Was am Gerät noch zu prüfen ist
 
-1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.3“, danach die Hauptanzeige.
+1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.4“, danach die Hauptanzeige.
 2. **Tasten:** Menü › Tastentest, jede Taste einmal drücken. Jede Taste muss ihr Feld füllen.
 3. **Zeitquelle:** Menü › Info › „Zeit“. „Kerntimer“ heißt, der CK803-Zeitgeber zählt und alle Zeiten stimmen.
    „Geschätzt“ heißt, die Firmware zählt Schleifendurchläufe; dann sind Entprellen und „lang drücken“ nur ungefähr.
 4. **Kontrast und Licht:** Menü › Display. Bleibt das Licht bei „Aus“ an, ist B17 nicht das Hintergrundlicht.
 5. **Ausschalten:** Ein/Aus 3 s halten. Das Gerät muss ausgehen (mit gestecktem USB kann es an bleiben).
-6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.3“.
+6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.4“.

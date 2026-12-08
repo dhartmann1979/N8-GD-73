@@ -2,6 +2,15 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.3 – 08.12.2026 – N8-Firmware 0.4: Display gut lesbar
+
+Test von 0.3: Mit Licht auf B17 und B27 und **Kontrast 26** ist das Display gut lesbar (Daniel). Invertieren war
+nicht nötig.
+
+- Kontrast 26 ist jetzt die feste Vorgabe (die Originalfirmware nutzt 28), im Menü › Display weiter einstellbar.
+- Die Invertieren-Einstellung ist wieder entfernt.
+
+
 ## 0.6.2 – 08.12.2026 – N8-Firmware 0.3: Hintergrundlicht wie das Original, Display invertierbar
 
 Test von 0.2: Das Gerät bleibt an und das Display arbeitet, ist aber sehr dunkel. In der Originalfirmware

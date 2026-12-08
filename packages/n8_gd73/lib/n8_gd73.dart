@@ -14,4 +14,4 @@ export 'src/sonde.dart';
 export 'src/stock.dart';
 export 'src/tasten.dart';
 
-const String n8Gd73Version = '0.6.2';
+const String n8Gd73Version = '0.6.3';

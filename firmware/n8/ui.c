@@ -11,7 +11,7 @@
 static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel, tx_blocked;
-static uint8_t contrast = 0x1C;
+static uint8_t contrast = 26; // am GD-73 ausprobiert (Daniel, 08.12.2026); Originalfirmware: 28 (0x1C)
 static int light = 1, inverted;
 static enum ui_request request;
 static enum key last_key = K_COUNT;
@@ -92,7 +92,6 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_UP && contrast < 63) contrast++, request = UI_REQ_CONTRAST;
 		if (k == K_DOWN && contrast > 0) contrast--, request = UI_REQ_CONTRAST;
 		if (k == K_MENU && e == KE_PRESS) light = !light, request = UI_REQ_LIGHT;
-		if (k == K_P1 && e == KE_PRESS) inverted = !inverted, request = UI_REQ_INVERT;
 		if (k == K_ESC) screen = SCR_MENU;
 		break;
 	case SCR_INFO:
@@ -255,8 +254,6 @@ static void draw_display(void) {
 	gfx_fill(4, 26, contrast * 120 / 63, 4, 1);
 	gfx_text(2, 36, "LICHT (MENU)", 1);
 	gfx_text(128 - 2 - gfx_text_width(light ? "AN" : "AUS", 1), 36, light ? "AN" : "AUS", 1);
-	gfx_text(2, 45, "INVERS (P1)", 1);
-	gfx_text(128 - 2 - gfx_text_width(inverted ? "AN" : "AUS", 1), 45, inverted ? "AN" : "AUS", 1);
 	gfx_text(2, 56, "\x04\x05 KONTRAST ESC ZUR\x03CK", 1);
 }
 
