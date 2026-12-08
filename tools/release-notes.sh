@@ -12,6 +12,10 @@ V="${TAG#v}"
 DL="https://github.com/$REPO/releases/download/$TAG"
 RAW="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots"
 cd "$(dirname "$0")/.."
+# macOS nur, wenn der macOS-Bau dabei ist (der Runner startet nicht immer, das Release kommt dann ohne macOS)
+MAC=""
+if [ -z "${DIST:-}" ] || [ -f "$DIST/N8-GD-73-macos.zip" ]; then MAC="| macOS | [N8-GD-73-macos.zip]($DL/N8-GD-73-macos.zip) |
+"; fi
 
 cat <<TXT
 ## Download
@@ -20,8 +24,7 @@ cat <<TXT
 |---|---|
 | Windows (64 Bit) | [N8-GD-73-windows-x64.zip]($DL/N8-GD-73-windows-x64.zip) |
 | Linux (x64) | [N8-GD-73-linux-x64.tar.gz]($DL/N8-GD-73-linux-x64.tar.gz) |
-| macOS | [N8-GD-73-macos.zip]($DL/N8-GD-73-macos.zip) |
-| N8-Firmware fürs GD-73 (ohne Funk) | [n8-gd73.bin]($DL/n8-gd73.bin) |
+$MAC| N8-Firmware fürs GD-73 (Test) | [n8-gd73.bin]($DL/n8-gd73.bin) |
 | Sonde (Messwerkzeug fürs GD-73) | [n8-gd73-sonde.bin]($DL/n8-gd73-sonde.bin) |
 | Prüfsummen | [SHA256SUMS]($DL/SHA256SUMS) |
 

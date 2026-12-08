@@ -152,7 +152,12 @@ jobs:
   release:
     name: GitHub-Release
     needs: [version, app, sonde]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.version.outputs.new == 'true'
+    # Auch ohne macOS: GitHub startet den macOS-Runner nicht immer (Abbruch nach 15 min in der Warteschlange).
+    # Linux, Windows und die Firmware müssen gelungen sein (dann ist app höchstens "cancelled", nie "failure").
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.version.outputs.new == 'true' && needs.sonde.result == 'success' &&
+      (needs.app.result == 'success' || needs.app.result == 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -164,8 +169,10 @@ jobs:
         run: |
           cp LICENSE dist/LICENSE.txt
           cd dist && sha256sum * > SHA256SUMS && ls -la
+      - name: Linux und Windows dabei?
+        run: test -f dist/N8-GD-73-linux-x64.tar.gz && test -f dist/N8-GD-73-windows-x64.zip
       - name: Release-Text (Downloads, Changelog, Screenshots)
-        run: tools/release-notes.sh "${{ needs.version.outputs.tag }}" "${{ github.repository }}" > notes.md
+        run: DIST=dist tools/release-notes.sh "${{ needs.version.outputs.tag }}" "${{ github.repository }}" > notes.md
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
