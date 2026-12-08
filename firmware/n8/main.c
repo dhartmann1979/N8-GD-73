@@ -7,6 +7,8 @@
 #include "audio.h"
 #include "board.h"
 #include "cal.h"
+#include "dmr.h"
+#include "dmr_hw.h"
 #include "gfx.h"
 #include "hw.h"
 #include "keys.h"
@@ -20,6 +22,8 @@ enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5
 volatile uint32_t fw_faults, fw_fault_vec, fw_fault_pc, fw_fault_stage;
 static volatile uint32_t stage;
 static uint32_t clock_action;
+static struct dmr_hw_raw dmr_raw;
+static struct dmr_call dmr_call;
 
 int main(void);
 
@@ -140,9 +144,34 @@ int main(void) {
 		ui_tx(tx, tx == UI_TX_ON ? UI_TX_LIMIT_S - (now - tx_start) / 1000u : 0);
 
 		if (rf && tx != UI_TX_ON && ui_freq_hz() != rx_hz) {
+			int dmr_ch = ui_channel_dmr();
 			rx_hz = ui_freq_hz();
+			if (!dmr_ch && dmr_hw_active()) dmr_hw_stop();
+			rf_dmr(dmr_ch);
 			rf_rx(rx_hz);
+			if (dmr_ch) {
+				if (audio) audio_open(0); // kein Vocoder bisher: Lautsprecher bleibt zu
+				dmr_hw_start(ui_channel_cc());
+				ui_dmr_raw(&dmr_raw);
+			} else {
+				ui_dmr_raw(0);
+				if (audio) audio_volume(ui_volume()); // 0x44 im AT1846S wieder auf die Lautstärke
+			}
 			ui_cal(cal_ok(), cal_pa_low(rx_hz));
+		}
+		// ── DMR: Basisband abfragen, LC an die Anzeige ──
+		if (dmr_hw_active()) {
+			if (dmr_hw_poll(&dmr_raw)) {
+				dmr_lc(&dmr_call, dmr_raw.lc, now);
+				ui_dmr(&dmr_call);
+			} else if (dmr_call.active && now - dmr_call.last_ms > 1000) {
+				dmr_call_end(&dmr_call, now);
+			}
+		}
+		if (rf && tx != UI_TX_ON && (int32_t)(now - next_rssi) >= 0 && dmr_hw_active()) {
+			next_rssi = now + 50; // DMR: nur S-Meter, Lautsprecher bleibt zu
+			st.rssi_raw = rf_rssi_raw();
+			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - 135);
 		}
 		if (rf && tx != UI_TX_ON && (int32_t)(now - next_rssi) >= 0) {
 			next_rssi = now + 50; // S-Meter 20-mal je Sekunde

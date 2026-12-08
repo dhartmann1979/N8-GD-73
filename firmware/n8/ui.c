@@ -7,6 +7,7 @@
 #include "ui.h"
 #include "contacts.h"
 #include "dmr.h"
+#include "dmr_hw.h"
 #include "gfx.h"
 #include "version.h"
 
@@ -44,9 +45,10 @@ static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Tei
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"KONTAKTE", "SPRECHGRUPPEN", "SQUELCH", "SENDEN",
-					 "DISPLAY",  "TASTENTEST",    "INFO",    "AUSSCHALTEN"};
-enum { M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_INFO, M_OFF };
+static const char *const menu_items[] = {"KONTAKTE", "SPRECHGRUPPEN", "SQUELCH", "SENDEN",     "DISPLAY",
+					 "TASTENTEST", "DMR-TEST",     "INFO",    "AUSSCHALTEN"};
+enum { M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_INFO, M_OFF };
+static const struct dmr_hw_raw *dmr_raw; // Rohwerte des DMR-Basisbands (nur am Gerät)
 #define MENU_ROWS 6
 #define MENU_N (int)(sizeof menu_items / sizeof menu_items[0])
 
@@ -135,6 +137,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
 			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
 			if (menu_pos == M_INFO) screen = SCR_INFO;
+			if (menu_pos == M_DMRTEST) screen = SCR_DMRTEST;
 			if (menu_pos == M_OFF) power_off(now);
 		}
 		break;
@@ -147,6 +150,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_ESC) screen = SCR_MENU;
 		break;
 	case SCR_INFO:
+	case SCR_DMRTEST:
 		if (k == K_ESC || k == K_MENU) screen = SCR_MENU;
 		break;
 	case SCR_CONTACTS:
@@ -293,6 +297,8 @@ static void s_meter(int y, uint32_t now) {
 }
 
 void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
+void ui_dmr_raw(const struct dmr_hw_raw *r) { dmr_raw = r; }
+int ui_channel_cc(void) { return afu && afu_list[channel].dmr ? afu_list[channel].cc : 0; }
 int ui_channel_dmr(void) { return afu && afu_list[channel].dmr; }
 
 static void append(char *d, const char *s) {
@@ -605,6 +611,52 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 	line(56, u, v);
 }
 
+// DMR-Test: Rohwerte des Basisbands, damit ein Foto vom Display zeigt, was der HR_C7000 empfängt
+static void draw_dmrtest(void) {
+	char t[24];
+	bar("DMR-TEST", "ESC");
+	if (!ui_channel_dmr()) {
+		gfx_text_center(24, "ERST DMR-KANAL", 1);
+		gfx_text_center(34, "W\x01HLEN", 1);
+		return;
+	}
+	if (!dmr_raw) {
+		gfx_text_center(28, "BASISBAND AUS", 1);
+		return;
+	}
+	const struct dmr_hw_raw *r = dmr_raw;
+	gfx_fmt_hex(t, r->st390, 8);
+	line(10, "390", t);
+	gfx_fmt_hex(t, r->r41c, 8);
+	line(18, "41C", t);
+	gfx_fmt_hex(t, r->r404, 4);
+	t[4] = ' ';
+	gfx_fmt_hex(t + 5, r->r408, 4);
+	line(26, "404/408", t);
+	// Unterbrechungen je Bit, gekürzt auf 3 Stellen
+	char *p = t;
+	for (int b = 0; b < 4; b++) {
+		gfx_fmt_uint(p, r->n_irq[b] % 1000u);
+		while (*p) p++;
+		*p++ = ' ';
+	}
+	p[-1] = 0;
+	line(34, "IRQ", t);
+	p = t;
+	gfx_fmt_uint(p, r->n_lc % 10000u);
+	while (*p) p++;
+	*p++ = '/';
+	gfx_fmt_uint(p, r->n_err % 10000u);
+	while (*p) p++;
+	*p++ = ' ', *p++ = 'C', *p++ = 'C';
+	gfx_fmt_uint(p, r->cc);
+	line(42, "LC/FEHL", t);
+	for (int i = 0; i < 6; i++) gfx_fmt_hex(t + 2 * i, r->lc[i], 2);
+	t[12] = ' ';
+	for (int i = 0; i < 3; i++) gfx_fmt_hex(t + 13 + 2 * i, r->lc[6 + i], 2);
+	gfx_text(2, 52, t, 1);
+}
+
 static void draw_off(uint32_t now) {
 	gfx_text_center(20, "AUS", 2);
 	if (now - off_at > 1500) {
@@ -622,6 +674,7 @@ void ui_draw(const struct ui_status *st, uint32_t now) {
 	case SCR_KEYTEST: draw_keytest(now); break;
 	case SCR_DISPLAY: draw_display(); break;
 	case SCR_INFO: draw_info(st, now); break;
+	case SCR_DMRTEST: draw_dmrtest(); break;
 	case SCR_OFF: draw_off(now); break;
 	case SCR_CONTACTS: draw_list(1); break;
 	case SCR_TGS: draw_list(0); break;

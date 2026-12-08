@@ -2,6 +2,23 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.9 – 08.12.2026 – N8-Firmware 0.9: erster DMR-Empfangstest
+
+Daniel hat die DMR-Optik von 0.8 abgenommen; jetzt geht es an den Empfang. In der Originalfirmware nachgesehen (nur
+gelesen, alles selbst geschrieben), wie der HR_C7000 DMR empfängt; die Erkenntnisse stehen in eigenen Worten in
+[docs/dmr.md](docs/dmr.md#basisband-im-hr_c7000-nachgesehen-am-08122026).
+
+- **Basisband:** Das DMR-Teil des HR_C7000 liegt als Register ab SYS + 0x100 (nicht wie beim HR_C6000 am SPI), mit
+  Synchronwörtern, Farbcode, Zeitschlitz-Steuerung, Unterbrechungsstatus und einem Empfangspuffer ab 0x160004B0
+  (Link Control, Embedded-Daten, Sprachrahmen).
+- **Firmware:** Auf DMR-Kanälen stellt sie den AT1846S (Filter aus, AGC wie im Original) und das Basisband so ein wie
+  die Originalfirmware, liest die Link Control und gibt sie an die Anzeige (Rufzeichen/ID, Ziel). Beim Wechsel auf
+  FM schreibt sie die alten Registerwerte zurück.
+- **Menü › DMR-Test:** zeigt die Rohwerte des Basisbands (Status, Unterbrechungen, LC-Puffer) für den ersten Test am
+  Gerät; Testablauf in docs/dmr.md.
+- Noch ohne Sprache (Vocoder folgt), der Lautsprecher bleibt auf DMR-Kanälen zu; kein Senden auf DMR-Kanälen.
+
+
 ## 0.6.8 – 08.12.2026 – N8-Firmware 0.8: DMR-Anzeige, Kontakte, Sprechgruppen, Talker Alias, Position
 
 Wunsch von Daniel: DMR-Teil mit ID-Kontakten, Sprechgruppenliste, Talker Alias und Position, Geschwindigkeit und

@@ -6,11 +6,11 @@ Wunsch von Daniel (08.12.2026): DMR-Teil mit **ID-Kontakten**, **Sprechgruppenli
 wenn ihn der Rufer mitsendet, und **Position, Geschwindigkeit und Richtung**, wenn inband GPS (DMR-APRS) mitkommt.
 
 > [!IMPORTANT]
-> **Stand Firmware 0.8: Anzeige und Protokollschicht fertig, Funkteil fehlt noch.** Alles, was aus empfangenen
-> DMR-Daten eine Anzeige macht, ist gebaut und am PC getestet (`make -C firmware/n8 test`). Noch nicht gebaut sind
-> der DMR-Basisband-Teil des HR_C7000 (Bursts empfangen, Sync, FEC) und der Vocoder auf dem Gerät. Am Gerät zeigt
-> 0.8 deshalb auf DMR-Kanälen nur die Ruhe-Anzeige mit Sprechgruppe, Zeitschlitz und Farbcode. Gesendet wird auf
-> DMR-Kanälen nicht.
+> **Stand Firmware 0.9: erster Empfangstest.** Die Anzeige und die Protokollschicht sind fertig und am PC getestet
+> (`make -C firmware/n8 test`). Neu in 0.9: Auf DMR-Kanälen stellt die Firmware den AT1846S und das DMR-Basisband
+> des HR_C7000 so ein wie die Originalfirmware und liest die empfangene Link Control. Ob das am Gerät schon
+> klappt, zeigt **Menü › DMR-Test** (Rohwerte, siehe unten). Sprache gibt es noch nicht (Vocoder fehlt),
+> der Lautsprecher bleibt auf DMR-Kanälen zu. Gesendet wird auf DMR-Kanälen nicht.
 
 ## Bildschirme (Simulator)
 
@@ -51,10 +51,57 @@ Ein Datenblock „N8K1“ mit bis zu 600 Kontakten und 64 Sprechgruppen, nach ID
 steht in [spec/kontakte.md](spec/kontakte.md). Das CPS schreibt den Block später ins Gerät. Bis dahin bringt die
 Firmware fünf Sprechgruppen mit: 9 Lokal, 91 Weltweit, 92 Europa, 262 Deutschland, 9990 Echo.
 
+## Basisband im HR_C7000 (nachgesehen am 08.12.2026)
+
+In der Originalfirmware v1.06 nachgesehen, nur gelesen, alles selbst neu geschrieben (`firmware/n8/dmr_hw.c`).
+
+**Lage:** Anders als beim HR_C6000 (GD-77, eigener Chip am SPI) liegt das DMR-Basisband im HR_C7000 als 32-Bit-
+Register im Systembereich ab **0x11000100**, die Empfangsdaten in einem Byte-Puffer ab **0x160004B0**, die Sendedaten
+ab **0x16000000**. Der Codec (Byte-Register ab 0x16000900) und der Tonpuffer (0x16000980, 64 Byte) gehören zum
+selben Block.
+
+| Adresse (SYS +) | Was die Originalfirmware dort macht | Unsere Deutung |
+|---|---|---|
+| 0x000, 0x070, 0x074, 0x084 | 0x000 = 0x190; 0x070 Bit 31 an, Bits 5 und 2 aus; 0x074 |= 0x41C3; 0x084 = 3 | Takt/Freigabe des Blocks (die Firmware merkt sich die alten Werte und schreibt sie beim Verlassen des DMR-Kanals zurück) |
+| 0x100 | 0x6E bzw. 0x6A (Direktbetrieb), in Sonderfällen 0x22 | Betriebsart (wie Register 0x10 beim HR_C6000: DMR, Tier 2, Zeitschlitze) |
+| 0x104, 0x10C, 0x110, 0x168, 0x1B0, 0x1B4 | Bitfolge beim Einschalten, 0x1B0 = 0x10C = 0xBB800, 0x1B4 = 14000 | Takt/Filter des Demodulators |
+| 0x120 | 0x0978786F | unbekannt, fester Wert |
+| 0x12C … 0x160 | 14 Worte: die 48-Bit-Synchronwörter in 24-Bit-Hälften (MS-Daten, MS-RC, BS-Daten, Direkt TS1/TS2), Bit 31 schaltet ein Wort scharf | Synchronwort-Erkennung |
+| 0x350 … 0x380 | feste Muster (0x6969, 0x969696, 0x999999, 0xA5A5, 0xAAAA, 0xCCCC, 0xF0, 0x1FF, 0x10F) | unbekannt |
+| 0x384 | Farbcode in Bits 3:0, Bit 8 je nach Kanaleinstellung | eigener Farbcode, Bit 8 vermutlich „jeden Farbcode annehmen“ |
+| 0x390 | wird nach jedem Burst gelesen: Bits 7:4 Farbcode, Bit 25 bricht die Auswertung ab | Empfangsstatus |
+| 0x39C | 0x1187F, später 0x1007F | Unterbrechungen freigeben |
+| 0x3B0 | Bits 0–3 werden in den Unterbrechungen 62–65 gesetzt (quittiert) | Unterbrechungsstatus |
+| 0x400, 0x404, 0x408 | 0x400 = 0xC4 (Bit 4 bleibt), 0x404 |= 0x11, 0x408 = 0x40; beim Schließen 0x408 Bit 22/23 | Zeitschlitz-Steuerung, „im nächsten Schlitz empfangen“ |
+| 0x418 | (Folgenummer << 4) | 8 beim Senden | Datentyp des nächsten Sendebursts |
+| 0x41C | wird bei Zeitschlitzwechseln gelesen | Zeitschlitz-/Zeitbasis-Status |
+
+**Empfangspuffer (0x160004B0 + Versatz):** 0 = Link Control (9 Byte + 3 Byte Prüfteil), 43 = 5 Byte (später
+Einstieg/Embedded LC), 48 = 36 Byte Daten, 54/57 und 102/105 = je 27 Byte Sprache (drei AMBE-Rahmen à 9 Byte).
+
+**AT1846S auf DMR-Kanälen:** 41 = 470F, 44 = 0AD1, 58 = BCFD (alle NF-Filter aus), 33 = 45F5, 3A = 00C9, 0x30 bleibt
+auf 0x4026 (NF aus). Zurück auf FM: 58 = 8405, 33 = 44A5.
+
+**Menü › DMR-Test** zeigt die Rohwerte: 0x390, 0x41C, 0x404/0x408, die Zahl der Unterbrechungen je Bit 0–3, gelesene
+LCs und Fehler, den Farbcode aus 0x390 und die ersten 9 Byte des LC-Puffers. Bitte auf einem DMR-Kanal mit einem
+bekannten Signal (Relais oder Hotspot) fotografieren.
+
+**Test mit Firmware 0.9 (bitte in dieser Reihenfolge):**
+
+1. Firmware 0.9 schreiben, normal einschalten, auf Kanal 4 „DMR DIREKT“ (433,450 MHz, dazu ein zweites DMR-Gerät
+   mit Farbcode 1 auf dieser Frequenz) oder Kanal 6 „RELAIS DMR“ (439,100 MHz) schalten. Läuft das Gerät weiter (Tasten, Display, USB)? Falls es hängt oder USB verschwindet:
+   aus, mit PTT einschalten, zurück auf 0.8.
+2. Menü › DMR-Test öffnen, während das Relais/der Hotspot sendet. Zählen die IRQ-Werte hoch? Ändert sich 0x390?
+   Foto machen.
+3. Wieder auf die Hauptanzeige: erscheint bei einem Ruf ein Rufzeichen bzw. eine ID?
+4. Auf einen FM-Kanal zurückschalten: ist FM-Empfang wie vorher?
+
+![DMR-Test](screenshots/firmware/19-dmr-test.png)
+
 ## Was noch fehlt
 
-1. **DMR-Basisband des HR_C7000:** in der Originalfirmware nachsehen, wie Empfang (Sync, Zeitschlitz, Farbcode,
-   Bursts) eingerichtet wird, und am Gerät messen. Erst dann kommen echte Daten in `dmr_lc()` und `ui_dmr()`.
+1. **DMR-Basisband am Gerät bestätigen** (Menü › DMR-Test), dann Zeitschlitz-Auswahl, Embedded LC (Talker
+   Alias, GPS) aus dem Puffer ab Versatz 43 und die Sprachrahmen.
 2. **Vocoder:** der N8schicht-Vocoder (siehe unten) muss für den Mikrocontroller umgebaut werden.
 3. **Kontaktliste per CPS** schreiben (USB-Befehl und Ablage im Datenflash).
 4. **DMR senden** (eigene ID, Talker Alias und Position mitsenden), erst nach Freigabe und nur in eine Dummy-Last.

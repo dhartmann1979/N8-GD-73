@@ -11,6 +11,7 @@ int rf_init(void);			// 1 = AT1846S antwortet
 uint16_t rf_id(void);			// Register 0x00 beim Start
 void rf_write(uint8_t reg, uint16_t v); // einzelnes Register (z. B. Lautstärke 0x44)
 void rf_rx(uint32_t hz);		// Empfang auf hz
+void rf_dmr(int on);			// vor rf_rx: AT1846S für DMR (1) oder FM (0) einstellen
 void rf_mute(int m);			// NF im AT1846S sperren (0x30 Bit 7)
 int rf_rssi_raw(void);			// Register 0x1B Bits 15:8, -1 ohne Chip
 int rf_rssi_dbm(void);			// aus rf_rssi_raw (Annahme: dBm = raw - 135), -999 ohne Chip

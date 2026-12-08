@@ -38,7 +38,7 @@ echo
 shot() { printf '<img src="%s/%s.png" width="420" alt="%s"> ' "$RAW" "$1" "$2"; }
 echo '<p align="center">'
 FW="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/firmware"
-for f in 15-dmr-ruf 16-dmr-alias 17-dmr-position 18-dmr-zuletzt 12-kontakte 13-sprechgruppen 02b-empfang 07-senden 06-menue; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
+for f in 19-dmr-test 15-dmr-ruf 16-dmr-alias 17-dmr-position 18-dmr-zuletzt 12-kontakte 13-sprechgruppen 02b-empfang 07-senden; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
 shot tasten "Tasten-Assistent"; shot sonde "Sonde: am Gerät messen"; echo
 shot flash "Firmware flashen"; shot analyse "Firmware-Analyse"; echo
 shot betriebsart "Betriebsart AFU / Freifunk"; shot kanaele "Kanäle"; echo

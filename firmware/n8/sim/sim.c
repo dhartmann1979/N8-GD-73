@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include "../contacts.h"
 #include "../dmr.h"
+#include "../dmr_hw.h"
 #include "../gfx.h"
 #include "../keys.h"
 #include "../ui.h"
@@ -190,6 +191,16 @@ int main(void) {
 	run(25000);
 	shot("18-dmr-zuletzt");
 	ui_dmr(0);
+
+	// Menü › DMR-Test mit Beispielwerten (am Gerät kommen sie aus dem Basisband)
+	static struct dmr_hw_raw raw = {.st390 = 0x00000014, .r41c = 0x00000203, .r404 = 0x0011, .r408 = 0x0040,
+					.n_irq = {412, 37, 0, 5}, .n_lc = 12, .n_err = 1, .cc = 1,
+					.lc = {0x00, 0x00, 0x00, 0x00, 0x01, 0x06, 0x28, 0x02, 0x9A, 0x4F, 0x21, 0x07}};
+	ui_dmr_raw(&raw);
+	ui_show(SCR_DMRTEST);
+	run(100);
+	shot("19-dmr-test");
+	ui_show(SCR_MAIN);
 
 	press(K_POWER);
 	run(3100);

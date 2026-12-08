@@ -43,9 +43,12 @@ void ui_squelch_open(int open);
 void ui_cal(int ok, int dac);
 struct dmr_call;
 void ui_dmr(const struct dmr_call *c); // laufender oder letzter DMR-Ruf (NULL: keiner)
+struct dmr_hw_raw;
+void ui_dmr_raw(const struct dmr_hw_raw *r); // Rohwerte für Menü › DMR-Test (NULL: Basisband aus)
+int ui_channel_cc(void);			   // Farbcode des DMR-Kanals
 int ui_channel_dmr(void);	   // gewählter Kanal ist DMR	      // Abgleich gelesen, DAC-Wert kleine Leistung für den Kanal
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz
 
 // Für Simulator und Tests: Bildschirm direkt wählen
-enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS };
+enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST };
 void ui_show(enum ui_screen s);

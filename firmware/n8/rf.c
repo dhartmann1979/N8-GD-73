@@ -135,6 +135,7 @@ static void ms(uint32_t n) { delay(40000u * n); } // etwa 1 ms je 40.000 Durchl√
 static uint16_t chip_id;
 static int muted = 1;
 static uint32_t tx_on_hz;
+static int dmr_mode; // 1 = AT1846S f√ºr DMR eingestellt (Filter aus, AGC wie Original)
 static uint16_t tx_dac;
 
 // Einschaltfolge wie die Originalfirmware (Werte: docs/at1846s.md)
@@ -218,13 +219,27 @@ void rf_rx(uint32_t hz) {
 	tune(hz);
 	wr(0x30, 0x4006);
 	for (unsigned i = 0; i < sizeof band_reg; i++) wr(band_reg[i], band_val[i]);
+	// DMR wie die Originalfirmware beim Wechsel auf einen DMR-Kanal: 41=470F, 44=0AD1, 58=BCFD (alle NF-Filter
+	// aus), 33=45F5, 3A=00C9. FM: 58=8405, 33=44A5 (Werte der Einschaltfolge), 3A bleibt aus der Bandtabelle.
+	wr(0x41, 0x470F);
+	if (dmr_mode) {
+		wr(0x44, 0x0AD1);
+		wr(0x58, 0xBCFD);
+		wr(0x33, 0x45F5);
+		wr(0x3A, 0x00C9);
+	} else {
+		wr(0x58, 0x8405);
+		wr(0x33, 0x44A5);
+	}
 	ms(2);
-	wr(0x30, rx_word()); // Empfang an, Sender bleibt aus (Bit 6 = 0)
+	wr(0x30, dmr_mode ? 0x4026 : rx_word()); // Empfang an (DMR wie Original mit NF aus), Sender aus (Bit 6 = 0)
 }
+
+void rf_dmr(int on) { dmr_mode = on; }
 
 void rf_mute(int m) {
 	muted = m;
-	if (present && !tx_on_hz) wr(0x30, rx_word());
+	if (present && !tx_on_hz && !dmr_mode) wr(0x30, rx_word());
 }
 
 // Leistungsrampe wie das Original: weich hoch und runter (Kosinusform, 32 Schritte, zusammen etwa 2 ms)
