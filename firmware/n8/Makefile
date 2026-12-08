@@ -32,7 +32,7 @@ $(B)/n8-gd73.bin: $(B)/n8-gd73.elf
 	python3 ../sonde/check_image.py $@
 
 sim: $(B)/sim/n8sim
-	cd $(B)/sim && ./n8sim
+	cd $(B)/sim && mkdir -p anim && ./n8sim >/dev/null
 
 $(B)/sim/n8sim: sim/sim.c gfx.c keys.c ui.c $(HDR) | $(B)
 	mkdir -p $(B)/sim

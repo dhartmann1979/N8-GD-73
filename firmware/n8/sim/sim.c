@@ -15,6 +15,7 @@ static uint32_t now;
 static uint32_t held;
 static const struct ui_status st = {0x100, 1, 1, 0, 1, 0x1846, 52};
 
+static void shot(const char *name);
 static void run(uint32_t ms) {
 	for (uint32_t i = 0; i < ms; i += 5) {
 		now += 5;
@@ -57,11 +58,23 @@ int main(void) {
 	run(100);
 	shot("01-start");
 	run(1600);
-	ui_rssi(-80); // S9+10 zum Zeigen
-	run(100);
-	ui_rssi(-105); // fällt, die Spitzenwert-Marke bleibt stehen
-	ui_squelch_open(1);
+	ui_rssi(-128); // nur Rauschen
+	run(3000);
 	shot("02-afu");
+	// Film: ein Signal kommt, schwankt und geht wieder (40 Bilder je Sekunde, jedes 2. als Bild)
+	static const int sig[] = {-128, -128, -84, -84, -86, -90, -88, -95, -101, -99, -104, -128, -128, -128};
+	int frame = 0;
+	for (unsigned i = 0; i < sizeof sig / sizeof sig[0]; i++) {
+		ui_rssi(sig[i]);
+		ui_squelch_open(sig[i] > -120);
+		for (int j = 0; j < 8; j++) {
+			char fn[32];
+			run(50);
+			snprintf(fn, sizeof fn, "anim/%03d", frame++);
+			if (i == 4 && j == 7) shot("02b-empfang");
+			shot(fn);
+		}
+	}
 	ui_rssi(-999);
 	ui_squelch_open(0);
 	press(K_PTT);

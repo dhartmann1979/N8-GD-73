@@ -73,7 +73,9 @@ static void power_off(uint32_t now) {
 // langes Halten beim Einschalten gleich wieder aus).
 static int power_released;
 
+static void anim(uint32_t now);
 void ui_tick(uint32_t now) {
+	anim(now);
 	if (screen == SCR_BOOT && now - boot_at > 1500) screen = SCR_MAIN;
 	if (!(keys_state() & (1u << K_POWER))) power_released = 1;
 	if (power_released && screen != SCR_OFF && keys_held_ms(K_POWER, now) >= KEY_POWER_OFF_MS) power_off(now);
@@ -150,116 +152,195 @@ static void draw_boot(void) {
 	gfx_text_center(50, "FIRMWARE " FW_VERSION, 1);
 }
 
-// Große Frequenz: Ziffern 3-fach (18 Punkte Vorschub), der Punkt schmal (6 Punkte). Liefert das x dahinter.
-static int big_freq(int x, int y, const char *f) {
-	for (; *f; f++) {
-		char c[2] = {*f, 0};
-		if (*f == '.') {
-			gfx_fill(x + 1, y + 18, 3, 3, 1);
-			x += 6;
-		} else {
-			gfx_text(x, y, c, 3);
-			x += 18;
-		}
-	}
-	return x;
+// ───────────── Hauptanzeige im Aufbau des N8-GD-88 (schwarzweiß, 128 × 64) ─────────────
+//
+//  0- 8  Statuszeile invertiert: Zustand (RUHE/EMPFANG/SENDEN, hell abgesetzt), Betriebsart, Band, Lautstärke, Akku
+// 10-16  Zone links, Kanal x/n rechts
+// 18-31  Kanalnummer klein, Kanalname groß
+// 33-41  Ziel (Pfeil + Frequenz), rechts Chips: Raster, Leistung mit Balken
+// 43     Trennlinie
+// 44-53  S-Meter: Feld „S“, Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen + 4 × 10 dB), Wert rechts
+// 55-56  Rauschabstand als schmaler Balken unter dem S-Meter
+// 57-63  Fußzeile mit Tastenhinweisen (nach + / − kurz die Lautstärke)
+//
+// Animation: Pegel und Rauschabstand laufen weich nach (schnell hoch, langsam runter, Zehntel-Kästchen genau),
+// die Spitzenwert-Marke hält 1,5 s und sinkt dann; alles zeitbasiert, also gleich schnell bei jeder Bildrate.
+
+static int rssi_now = -999;			// letzter Messwert in dBm (unter -200: keiner)
+static int lvl_t, lvl_v, peak_v;		// Pegel in 1/100 Kästchen: Ziel, angezeigt, Spitze
+static int snr_v, snr_t, floor_c = -12000;	// Rauschabstand in 1/100 dB; Grundrauschen in 1/100 dBm
+static uint32_t peak_at, anim_at;
+
+#define BOXES 13
+// dBm -> Kästchen (×100): S1 = -141 dBm ... S9 = -93 dBm (6 dB je Stufe), darüber 10 dB je Kästchen
+static int dbm_to_lvl(int dbm) {
+	if (dbm <= -200) return 0;
+	int v = dbm <= -93 ? (dbm + 147) * 100 / 6 : 900 + (dbm + 93) * 10;
+	return v < 0 ? 0 : v > BOXES * 100 ? BOXES * 100 : v;
 }
 
-// S-Meter: S0 bis S9 (je 6 dB, S9 = -93 dBm) und bis +40 dB darüber, 23 Segmente, mit Spitzenwert-Marke.
-static void s_meter(int y, int dbm, int peak_dbm) {
-	const int x0 = 12, seg = 4, n = 23; // 0-17: S1..S9 in halben Stufen, 18-22: +10..+40 (je 2 Segmente/... grob)
-	gfx_text(2, y, "S", 1);
-	int lvl = -1, pk = -1;
-	if (dbm > -200) {
-		int sx2 = (dbm + 147) / 3; // halbe S-Stufen ab S0 (-147 dBm)
-		lvl = sx2 <= 18 ? sx2 - 1 : 18 + (dbm + 93) / 10 + ((dbm + 93) % 10 ? 1 : 0) - 1;
-		int px2 = (peak_dbm + 147) / 3;
-		pk = px2 <= 18 ? px2 - 1 : 18 + (peak_dbm + 93) / 10;
+static void anim(uint32_t now) {
+	uint32_t dt = now - anim_at;
+	if (dt > 200) dt = 200;
+	anim_at = now;
+	if (!dt) return;
+	// Grundrauschen: folgt Tiefen sofort, steigt nur langsam (0,5 dB/s) -> Rauschabstand = Pegel darüber
+	if (rssi_now > -200) {
+		int r = rssi_now * 100;
+		if (r < floor_c) floor_c = r;
+		else floor_c += (int)dt / 2;
+		snr_t = r - floor_c;
+	} else {
+		snr_t = 0;
 	}
-	for (int i = 0; i < n; i++) {
-		int x = x0 + i * seg, h = i < 18 ? 3 + i / 6 : 6;
-		if (i <= lvl)
-			gfx_fill(x, y + 7 - h, seg - 1, h, 1);
-		else
-			gfx_fill(x, y + 6, seg - 1, 1, 1);
+	// weich nachführen: hoch schnell (Zeitkonstante ~40 ms), runter ruhig (~250 ms)
+	int d = lvl_t - lvl_v, k = d > 0 ? 40 : 250, step = d * (int)dt / (k + (int)dt);
+	if (!step && d) step = d > 0 ? 1 : -1;
+	lvl_v += step;
+	int e = snr_t - snr_v;
+	snr_v += e * (int)dt / ((e > 0 ? 60 : 300) + (int)dt);
+	// Spitzenwert: hält 1,5 s, sinkt dann mit 6 Kästchen/s
+	if (lvl_v >= peak_v) peak_v = lvl_v, peak_at = now;
+	else if (now - peak_at > 1500) {
+		peak_v -= (int)dt * 6 / 10;
+		if (peak_v < lvl_v) peak_v = lvl_v;
 	}
-	if (pk >= 0 && pk < n) gfx_fill(x0 + pk * seg, y, seg - 1, 7, 1);
+}
+
+static void chip(int x, int y, const char *t) { // Chip: dunkle Fläche, helle Schrift
+	int w = gfx_text_width(t, 1) + 4;
+	gfx_text(x + 2, y + 1, t, 1);
+	gfx_invert(x, y, w, 9);
+}
+
+static void s_meter(int y, uint32_t now) {
+	const int x0 = 12, bw = 7; // Kästchen 6 breit + 1 Lücke; nach S9 2 Punkte Abstand
+	(void)now;
+	// Feld links: „S“ beim Empfang, „T“ beim Senden
+	gfx_text(2, y + 2, tx_state == UI_TX_ON ? "T" : "S", 1);
+	gfx_invert(0, y + 1, 10, 9);
+	// Skala
+	static const char *const lab[] = {"1", "3", "5", "7", "9"};
+	for (int i = 0; i < 5; i++) gfx_tiny(x0 + (2 * i) * bw + 1, y, lab[i]);
+	gfx_tiny(x0 + 9 * bw + 2 + 2 * bw + 2, y, "+40");
+	int lv = lvl_v, pk = peak_v;
+	if (tx_state == UI_TX_ON) lv = pk = (int)(tx_secs * BOXES * 100 / UI_TX_LIMIT_S); // Restzeit als Balken
+	for (int i = 0; i < BOXES; i++) {
+		int x = x0 + i * bw + (i >= 9 ? 2 : 0), by = y + 6;
+		int fill = lv - i * 100; // 0..100: Anteil dieses Kästchens
+		gfx_rect(x, by, bw - 1, 5);
+		if (fill >= 100)
+			gfx_fill(x, by, bw - 1, 5, 1);
+		else if (fill > 0)
+			gfx_fill(x, by, 1 + (bw - 2) * fill / 100, 5, 1);
+	}
+	if (pk > lv + 20 && pk > 0) { // Spitzenwert-Marke: senkrechter Strich
+		int i = (pk - 1) / 100, f = (pk - 1) % 100;
+		int x = x0 + i * bw + (i >= 9 ? 2 : 0) + (bw - 2) * f / 100;
+		gfx_fill(x, y + 5, 1, 7, 1);
+	}
+	// Wert rechts
 	char t[8];
-	if (dbm <= -200) {
-		t[0] = '-', t[1] = 0;
-	} else if (dbm <= -93) {
-		int su = (dbm + 147) / 6;
-		t[0] = 'S', t[1] = (char)('0' + (su < 0 ? 0 : su > 9 ? 9 : su)), t[2] = 0;
+	if (tx_state == UI_TX_ON) {
+		gfx_fmt_uint(t, tx_secs);
+		int n = 0;
+		while (t[n]) n++;
+		t[n] = 's', t[n + 1] = 0;
+	} else if (rssi_now <= -200 || lvl_t < 50) {
+		t[0] = '-', t[1] = '-', t[2] = 0;
+	} else if (rssi_now < -83) {
+		int su = (rssi_now + 147) / 6;
+		t[0] = 'S', t[1] = (char)('0' + (su < 1 ? 1 : su > 9 ? 9 : su)), t[2] = 0;
 	} else {
 		t[0] = '+';
-		gfx_fmt_uint(t + 1, (uint32_t)((dbm + 93) / 10 * 10));
+		gfx_fmt_uint(t + 1, (uint32_t)((rssi_now + 93) / 10 * 10));
 	}
-	gfx_text(128 - 1 - gfx_text_width(t, 1), y, t, 1);
+	gfx_text(128 - gfx_text_width(t, 1), y + 3, t, 1);
+	// Rauschabstand: schmaler Balken unter den Kästchen, 0..40 dB über die ganze Breite
+	int w = x0 + BOXES * bw + 2 - 1 - x0;
+	int sv = tx_state == UI_TX_ON ? 0 : snr_v;
+	int sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
+	for (int x = x0; x < x0 + w; x += 2) gfx_pixel(x, y + 12, 1); // Spur gepunktet
+	gfx_fill(x0, y + 11, sw, 2, 1);
 }
-
-static int rssi_now = -999, rssi_peak = -999;
-static uint32_t peak_at;
 
 static void draw_main(uint32_t now) {
-	char f[16], t[12];
-	// Statuszeile: Betriebsart, Kanal, Akku
-	int n = 0;
-	const char *p = afu ? "KANAL " : "PMR ";
-	while (*p) t[n++] = *p++;
-	gfx_fmt_uint(t + n, (uint32_t)channel + 1);
-	bar(afu ? "AFU" : "FREI", t);
-	// Kanalname
-	gfx_text_center(12, afu ? afu_name[channel] : "PMR446", 1);
-	// Frequenz groß
-	if (afu) {
-		gfx_fmt_fixed(f, afu_ch[channel], 3); // kHz -> MHz
-		big_freq((128 - (6 * 18 + 6)) / 2, 21, f);
-	} else {
-		uint32_t hz10 = 44600625u + 1250u * (uint32_t)channel; // 446,00625 MHz + n * 12,5 kHz, in 10 Hz
-		gfx_fmt_fixed(f, hz10 / 100, 3);
-		int x = big_freq(1, 21, f);
-		gfx_fmt_uint(t, hz10 % 100);
-		if (t[1] == 0) t[1] = t[0], t[0] = '0', t[2] = 0;
-		gfx_text(x + 1, 21 + 14, t, 1);
+	char f[20], t[16];
+	anim(now);
+	// Statuszeile
+	const char *state = tx_state == UI_TX_ON ? "SENDEN" : sq_open ? "EMPFANG" : "RUHE";
+	int x = gfx_text_width(state, 1) + 4;
+	gfx_text(2, 1, state, 1);
+	x = gfx_text(x + 3, 1, "FM", 1);
+	gfx_text(x + 6, 1, afu ? "AFU" : "FREI", 1);
+	{
+		char v[4] = {'\x14', (char)('0' + volume), 0};
+		gfx_text(128 - 2 - 5 - 4 - gfx_text_width(v, 1), 1, v, 1); // Lautsprecher + Stufe, daneben Akku
+		gfx_text(128 - 2 - 5, 1, "\x07", 1);
 	}
-	// S-Meter, Spitzenwert hält 1,5 s
-	if (rssi_now > rssi_peak || now - peak_at > 1500) rssi_peak = rssi_now, peak_at = now;
-	s_meter(45, rssi_now, rssi_peak);
-	// Fußzeile: Sendezustand, sonst Lautstärke (nach + / -) oder Betriebsart
-	gfx_hline(0, 54, 128);
-	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
-	if (tx_state == UI_TX_ON) {
-		char s[16] = "SENDEN ";
-		gfx_fmt_uint(s + 7, tx_secs);
+	gfx_invert(0, 0, 128, 9);
+	gfx_invert(0, 0, gfx_text_width(state, 1) + 4, 9); // Zustand hell abgesetzt wie beim GD-88
+	// Zone und Zähler
+	int n = afu ? AFU_N : PMR_N;
+	gfx_text(0, 10, afu ? "Simplex 70cm" : "PMR446", 1);
+	gfx_fmt_uint(t, (uint32_t)channel + 1);
+	{
 		int k = 0;
-		while (s[k]) k++;
-		s[k++] = 'S', s[k] = 0;
-		gfx_text_center(56, s, 1);
-		gfx_invert(0, 55, 128, 9);
-		gfx_fill(0, 10, 128, 1, 1); // Rahmen oben: sendet
-	} else if (tx_state > UI_TX_ON) {
-		static const char *const why[] = {"", "", "SENDEN AUS: MENU", "KEIN SENDEKANAL", "ABGLEICH FEHLT",
-						  "ZEIT UM: PTT LOS", "RF FEHLT"};
-		gfx_text_center(56, why[tx_state], 1);
-		gfx_invert(0, 55, 128, 9);
-	} else if (vol_shown) {
-		gfx_text(1, 56, "LAUT", 1);
-		for (int i = 0; i < UI_VOL_MAX; i++) {
-			int x = 30 + i * 10;
-			if (i < volume)
-				gfx_fill(x, 63 - (3 + i), 8, 3 + i, 1);
-			else
-				gfx_fill(x, 62, 8, 1, 1);
-		}
+		while (t[k]) k++;
+		t[k++] = '/';
+		gfx_fmt_uint(t + k, (uint32_t)n);
+	}
+	gfx_text(128 - gfx_text_width(t, 1), 10, t, 1);
+	// Kanalnummer klein, Name groß
+	gfx_fmt_uint(t, (uint32_t)channel + 1);
+	int nx = gfx_text(0, 24, t, 1) + 2;
+	if (afu) {
+		gfx_text(nx, 18, afu_name[channel], 2);
 	} else {
-		gfx_text(1, 56, sq_open ? "FM RX" : "FM 12.5K", 1);
-		gfx_text(56, 56, "0.5W", 1);
-		const char *r = tx_enabled ? (ui_tx_channel_ok() ? "TX AN" : "NUR RX") : "SIMPLEX";
-		gfx_text(128 - 1 - gfx_text_width(r, 1), 56, r, 1);
+		char pn[8] = "PMR ";
+		gfx_fmt_uint(pn + 4, (uint32_t)channel + 1);
+		gfx_text(nx, 18, pn, 2);
+	}
+	// Ziel: Frequenz; Chips rechts
+	if (afu) {
+		gfx_fmt_fixed(f + 1, afu_ch[channel], 3);
+	} else {
+		uint32_t hz10 = 44600625u + 1250u * (uint32_t)channel;
+		gfx_fmt_fixed(f + 1, hz10 / 10, 4); // 446.0063 MHz (0,1 kHz genau)
+	}
+	f[0] = '\x13';
+	gfx_text(0, 34, f, 1);
+	chip(128 - 34, 33, "\x16" "0.5W");
+	chip(128 - 34 - 2 - 34, 33, "12.5K");
+	gfx_hline(0, 43, 128);
+	s_meter(44, now);
+	// Fußzeile: Hinweise, Sendesperre oder Lautstärke
+	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
+	if (tx_state > UI_TX_ON) {
+		static const char *const why[] = {"", "", "Senden aus: MENU", "Kein Sendekanal", "Abgleich fehlt",
+						  "Zeit um: PTT los", "RF fehlt"};
+		gfx_fill(0, 57, 128, 7, 1);
+		gfx_text_center(57, why[tx_state], 1);
+		gfx_invert(0, 57, 128, 7);
+	} else if (vol_shown) {
+		gfx_text(0, 57, "\x14", 1);
+		for (int i = 0; i < UI_VOL_MAX; i++) {
+			int bx = 10 + i * 11, h = 2 + i * 5 / 7;
+			if (i < volume) gfx_fill(bx, 63 - h - 1, 9, h + 1, 1);
+			else gfx_fill(bx, 63, 9, 1, 1);
+		}
+		gfx_fmt_uint(t, (uint32_t)volume);
+		gfx_text(128 - gfx_text_width(t, 1), 57, t, 1);
+	} else {
+		gfx_text(0, 57, "MENU Men\x12", 1);
+		gfx_text(60, 57, tx_enabled ? (ui_tx_channel_ok() ? "PTT Senden" : "Nur Empfang") : "P1 AFU/Frei", 1);
 	}
 }
 
-void ui_rssi(int dbm) { rssi_now = dbm; }
+void ui_rssi(int dbm) {
+	rssi_now = dbm;
+	lvl_t = dbm_to_lvl(dbm);
+}
 
 uint32_t ui_freq_hz(void) {
 	return afu ? afu_ch[channel] * 1000u : 446006250u + 12500u * (uint32_t)channel;

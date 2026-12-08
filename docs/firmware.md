@@ -15,18 +15,29 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 
 ## Leitlinie (Daniel, 08.12.2026)
 
-Das N8-GD-73 bekommt **kein DualWatch**, nur Simplex: eine Hauptanzeige, gestaltet wie der Haupt-VFO/Kanal beim
-N8-GD-88, im N8-Design, mit **Live-S-Meter**, und alles butterweich und schnell. Umsetzung in 0.1:
+Das N8-GD-73 bekommt **kein DualWatch**, nur Simplex. Die Hauptanzeige sieht **aus wie beim N8-GD-88**, nur in
+Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles flüssig animiert. Aufbau seit 0.7:
 
-- Statuszeile (invertiert): Betriebsart links, Kanal in der Mitte, Akku rechts.
-- Kanalname, darunter die Frequenz groß (Ziffern dreifach, schmaler Punkt; bei PMR446 die letzten zwei Stellen
-  klein dahinter).
-- S-Meter mit 23 Segmenten (S1–S9 in halben Stufen, dann bis +40 dB), Spitzenwert-Marke hält 1,5 s, Wert rechts
-  (S0–S9 bzw. +10 … +40). Ohne RF-Teil bleibt es leer („-“); den Pegel liefert später der AT1846S.
-- Fußzeile: Modulation und Raster („FM RX“ bei offenem Squelch), Leistung, Sendebereitschaft; beim Senden
-  invertiert „SENDEN 173S“ mit der verbleibenden Zeit, bei gesperrtem Senden der Grund; nach + / − kurz die
-  Lautstärke als Balken.
-- Schnell: bis 40 Bilder je Sekunde, das Display bekommt nur die geänderten Seiten (8 Zeilen hoch) geschickt.
+| Zeile (Punkte) | GD-88 | GD-73 |
+|---|---|---|
+| 0–8 | Statuszeile: Zustand, Betriebsart, Band, Signal, Akku | invertiert; Zustand **RUHE / EMPFANG / SENDEN** hell abgesetzt, „FM“, AFU/FREI, Lautsprecher mit Stufe, Akku |
+| 10–16 | Zone mit Zähler rechts | „Simplex 70cm“ bzw. „PMR446“, rechts Kanal x/n |
+| 18–31 | Kanalnummer + Name groß | Nummer klein, Name doppelt groß |
+| 33–41 | Ziel und Chips (TS, CC, Leistung) | Pfeil + Frequenz, Chips „12.5K“ und Leistung mit Balken |
+| – | Mittelbereich „letzter Ruf“ | entfällt (kein Platz; bei FM gibt es keine Rufkennung) |
+| 44–53 | S-Meter mit Skala | Feld „S“ (beim Senden „T“), Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen, 4 × 10 dB), Wert rechts |
+| 55–56 | schmaler Balken darunter | **Rauschabstand** 0–40 dB |
+| 57–63 | Fußzeile mit Tasten | „MENU Menü“, „P1 AFU/Frei“ bzw. „PTT Senden“; Sperrgründe; nach + / − die Lautstärke |
+
+**Animation:** Pegel und Rauschabstand laufen zeitbasiert weich nach (hoch in etwa 40 ms, runter in etwa 250 ms),
+die Kästchen füllen sich auf ein Hundertstel genau, die Spitzenwert-Marke hält 1,5 s und sinkt dann. Beim Senden
+zeigt der Balken die verbleibende Sendezeit. Das Display bekommt bis zu 40 Bilder je Sekunde, aber nur geänderte
+Seiten.
+
+**Rauschabstand:** Die Originalfirmware liest dafür kein eigenes Register. Die Firmware merkt sich das Grundrauschen
+(folgt Tiefen sofort, steigt nur mit 0,5 dB/s) und zeigt den Pegel darüber. Das ist eine Schätzung.
+
+![Empfang als Animation aus dem Simulator](screenshots/firmware/empfang.gif)
 
 ## Bildschirme
 
@@ -34,14 +45,14 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 
 | | | |
 |---|---|---|
-| ![Start](screenshots/firmware/01-start.png) | ![AFU](screenshots/firmware/02-afu.png) | ![PTT](screenshots/firmware/03-ptt-gesperrt.png) |
-| Startbild (1,5 s oder bis eine Taste kommt) | Hauptanzeige AFU: Kanal, Name, Frequenz groß, S-Meter, „FM RX“ bei offenem Squelch (Beispielpegel im Simulator) | PTT bei Menü › Senden = AUS |
-| ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Lautstärke](screenshots/firmware/05-lautstaerke.png) | ![Menü](screenshots/firmware/06-menue.png) |
-| P1 schaltet AFU/Freifunk (PMR446-Kanäle) | + / −: Lautstärke 0–8, 1,5 s eingeblendet | Menü: Squelch 0–9 (0 = aus), Senden AN/AUS |
-| ![Senden](screenshots/firmware/07-senden.png) | ![Tastentest](screenshots/firmware/08-tastentest.png) | ![Display](screenshots/firmware/09-display.png) |
-| Senden: Rahmen oben, Fußzeile mit Restzeit (180 s) | Tastentest: jede Taste leuchtet beim Drücken | Kontrast (▲▼, Vorgabe 26), Licht (MENU) |
-| ![Info](screenshots/firmware/10-info.png) | ![Aus](screenshots/firmware/11-aus.png) | |
-| Version, Takt, Abgleich (DAC-Wert kleine Leistung für den Kanal), USB, RF, Laufzeit | Ein/Aus 3 s: Ausschalten | |
+| ![Start](screenshots/firmware/01-start.png) | ![Ruhe](screenshots/firmware/02-afu.png) | ![Empfang](screenshots/firmware/02b-empfang.png) |
+| Startbild | Ruhe: nur Rauschen | Empfang: S-Meter, Rauschabstand darunter |
+| ![PTT](screenshots/firmware/03-ptt-gesperrt.png) | ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Lautstärke](screenshots/firmware/05-lautstaerke.png) |
+| PTT bei Menü › Senden = AUS | P1: Freifunk (PMR446) | + / −: Lautstärke 0–8 |
+| ![Menü](screenshots/firmware/06-menue.png) | ![Senden](screenshots/firmware/07-senden.png) | ![Tastentest](screenshots/firmware/08-tastentest.png) |
+| Menü: Squelch, Senden | Senden: „T“, Balken = Restzeit | Tastentest |
+| ![Display](screenshots/firmware/09-display.png) | ![Info](screenshots/firmware/10-info.png) | ![Aus](screenshots/firmware/11-aus.png) |
+| Kontrast, Licht | Version, Takt, Abgleich, USB, RF | Ausschalten |
 
 ## Bedienung
 
@@ -109,15 +120,18 @@ Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8
   - Senden wie das Original (Reihenfolge B4 aus, AT1846S senden, B3, B2, Leistung über eine Rampe am DAC), Leistung
     aus dem Geräteabgleich, immer die kleinere der beiden Tabellen. Grenzen siehe oben.
 
+- **0.7:** Hauptanzeige im Aufbau des N8-GD-88 (siehe Leitlinie), eigene Kleinbuchstaben und Umlaute, kleine
+  Skalenziffern, animiertes S-Meter mit Rauschabstand. Funk unverändert gegenüber 0.6.
+
 ## Was am Gerät noch zu prüfen ist
 
-1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.6“, danach die Hauptanzeige.
+1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.7“, danach die Hauptanzeige.
 2. **Tasten:** Menü › Tastentest, jede Taste einmal drücken. Jede Taste muss ihr Feld füllen.
 3. **Zeitquelle:** Menü › Info › „Zeit“. „Kerntimer“ heißt, der CK803-Zeitgeber zählt und alle Zeiten stimmen.
    „Geschätzt“ heißt, die Firmware zählt Schleifendurchläufe; dann sind Entprellen und „lang drücken“ nur ungefähr.
 4. **Kontrast und Licht:** Menü › Display. Bleibt das Licht bei „Aus“ an, ist B17 nicht das Hintergrundlicht.
 5. **Ausschalten:** Ein/Aus 3 s halten. Das Gerät muss ausgehen (mit gestecktem USB kann es an bleiben).
-6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.6“.
+6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.7“.
 7. **Hören:** Kanal mit Signal wählen (z. B. ein zweites Funkgerät auf PMR 1). Bei Signal zeigt die Fußzeile „FM RX“
    und der Lautsprecher spielt; + / − ändern die Lautstärke. Ohne Signal muss es still sein (Squelch 4).
 8. **Info › Abgleich:** „OK DAC …“ heißt, die Abgleichdaten wurden gelesen. „FEHLT“: Senden bleibt gesperrt.

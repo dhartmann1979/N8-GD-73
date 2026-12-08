@@ -2,6 +2,24 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.6 – 08.12.2026 – N8-Firmware 0.7: Hauptanzeige wie beim N8-GD-88
+
+Wunsch von Daniel: Die Hauptanzeige soll genauso aussehen wie beim N8-GD-88, nur schwarzweiß, mit S-Meter für die
+Empfangsgüte und schmal darunter dem Rauschabstand, alles flüssig animiert
+([docs/firmware.md](docs/firmware.md#leitlinie-daniel-08122026)).
+
+- **Aufbau wie GD-88:** Statuszeile mit hell abgesetztem Zustand (RUHE / EMPFANG / SENDEN), Betriebsart, Band,
+  Lautstärke und Akku; Zone mit Zähler; Kanalnummer und Name groß; Ziel (Frequenz) mit Chips für Raster und
+  Leistung; S-Meter mit Skala 1 3 5 7 9 +40; Rauschabstand als schmaler Balken; Fußzeile mit Tastenhinweisen.
+- **Animation:** Pegel und Rauschabstand laufen zeitbasiert weich nach, Kästchen füllen sich stufenlos, die
+  Spitzenwert-Marke hält 1,5 s und sinkt dann. Beim Senden zeigt der Balken die Restzeit.
+- **Schrift:** eigene Kleinbuchstaben, ä ö ü, Pfeil, Lautsprecher, Signalbalken; kleine 3 × 5-Ziffern für die Skala.
+- **Rauschabstand:** geschätzt als Pegel über dem gemessenen Grundrauschen (die Originalfirmware hat dafür kein
+  eigenes Register).
+- Simulator: neue Bilder und eine Animation des Empfangs (`docs/screenshots/firmware/empfang.gif`).
+- Funk unverändert gegenüber Firmware 0.6 (am Gerät noch ungetestet).
+
+
 ## 0.6.5 – 08.12.2026 – N8-Firmware 0.6: Squelch, Lautstärke, NF-Weg wie das Original, Senden zum Testen
 
 Über Nacht weiter in der Originalfirmware nachgesehen (nur gelesen, alles selbst neu gebaut; Abläufe in eigenen Worten

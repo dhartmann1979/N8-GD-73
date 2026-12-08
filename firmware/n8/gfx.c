@@ -85,3 +85,22 @@ void gfx_fmt_hex(char *buf, uint32_t v, int digits) {
 	for (int i = digits - 1; i >= 0; i--) *buf++ = "0123456789ABCDEF"[(v >> (4 * i)) & 0xF];
 	*buf = 0;
 }
+
+// Kleine Ziffern 3 x 5 für Skalen (eigene Zeichnung): 0-9, '+', '-'. Je Zeichen 3 Spalten, Bit 0 oben.
+static const uint8_t tiny[12][3] = {
+	{0x1F, 0x11, 0x1F}, {0x12, 0x1F, 0x10}, {0x1D, 0x15, 0x17}, {0x15, 0x15, 0x1F}, {0x07, 0x04, 0x1F},
+	{0x17, 0x15, 0x1D}, {0x1F, 0x15, 0x1D}, {0x01, 0x01, 0x1F}, {0x1F, 0x15, 0x1F}, {0x17, 0x15, 0x1F},
+	{0x04, 0x0E, 0x04}, {0x04, 0x04, 0x04},
+};
+
+int gfx_tiny(int x, int y, const char *s) {
+	for (; *s; s++) {
+		int i = *s == '+' ? 10 : *s == '-' ? 11 : (*s >= '0' && *s <= '9') ? *s - '0' : -1;
+		if (i >= 0)
+			for (int cx = 0; cx < 3; cx++)
+				for (int cy = 0; cy < 5; cy++)
+					if (tiny[i][cx] & (1u << cy)) gfx_pixel(x + cx, y + cy, 1);
+		x += 4;
+	}
+	return x;
+}
