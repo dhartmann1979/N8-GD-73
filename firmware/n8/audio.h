@@ -11,6 +11,7 @@ void audio_init(void);		  // Codec-Einschaltfolge, Ausgang stumm
 void audio_volume(int level);	  // 0..8 (Codec-Pegel + AT1846S 0x44)
 void audio_open(int on);	  // Lautsprecher an (Squelch offen) oder stumm
 void audio_route(int codec);	  // Tonquelle B18: 0 = analog vom AT1846S (FM), 1 = aus dem HR_C7000 (DMR)
+int audio_route_analog(void);	  // 1 = B18 steht auf analog (FM)
 void audio_beep(int hz, int ms);  // Piepton über den Tonpuffer (blockiert)
 int audio_is_open(void);
 

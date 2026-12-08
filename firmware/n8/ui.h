@@ -16,6 +16,8 @@ struct ui_status {
 	int rssi_raw;
 	int rssi_reg; // AT1846S 0x1B ganz (INFO zeigt beide Bytes)
 	int sq_thr;   // Rauschsperre: Öffnungsschwelle als Rohwert (0 = aus)
+	int rf44;     // AT1846S 0x44 zurückgelesen (Lautstärke im FM-Betrieb), -1 = unbekannt
+	int route;    // B18: 1 = Ton analog vom AT1846S, 0 = aus dem HR_C7000
 };
 
 enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_CODECTEST };

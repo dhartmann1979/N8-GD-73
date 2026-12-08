@@ -87,7 +87,7 @@ int main(void) {
 	stage = ST_RUN;
 
 	// Squelch: Mittel über 4 Messungen, öffnet ab Schwelle, schließt 3 Stufen darunter und erst nach 150 ms
-	int rs[4] = {0}, rsi = 0, sq_open = 0;
+	int rs[4] = {0}, rsi = 0, sq_open = 0, rs_fill = 1;
 	uint32_t sq_below_at = 0;
 	// Senden
 	enum ui_tx tx = UI_TX_IDLE;
@@ -174,6 +174,11 @@ int main(void) {
 			for (unsigned i = 0; i < sizeof dmr_call; i++) ((uint8_t *)&dmr_call)[i] = 0;
 			ui_dmr(0);
 			rx_hz = ui_freq_hz();
+			// Erst Lautsprecher zu, dann umstimmen; die Rauschsperre misst danach neu (kein Rauschen beim Wechsel)
+			if (audio) audio_open(0);
+			sq_open = 0, sq_below_at = 0;
+			rs_fill = 1;
+			next_rssi = now + 30; // AT1846S kurz einschwingen lassen
 			if (!dmr_ch && dmr_hw_active()) dmr_hw_stop();
 			rf_dmr(dmr_ch);
 			rf_rx(rx_hz);
@@ -197,9 +202,18 @@ int main(void) {
 				dmr_call_end(&dmr_call, now);
 			}
 			// Sprache: während eines Rufs dekodieren und abspielen (Codec aus der Spenderfirmware)
-			if (audio && dmr_call.active && !voice_active() && tx != UI_TX_ON) voice_start();
-			if (voice_active() && (!dmr_call.active || tx == UI_TX_ON)) voice_stop();
-			voice_poll(dmr_raw.n_irq[0] + dmr_raw.n_irq[1] + dmr_raw.n_irq[2] + dmr_raw.n_irq[3], now);
+			// Sprache läuft, solange ein Ruf erkannt ist ODER das Basisband Rahmen meldet (Unterbrechungsbits in
+			// 0x3B0): so spielt die Sprache auch, wenn die Kopfdaten (LC) nicht gelesen werden konnten.
+			static uint32_t irq_sum_prev, irq_at;
+			uint32_t irq_sum = dmr_raw.n_irq[0] + dmr_raw.n_irq[1] + dmr_raw.n_irq[2] + dmr_raw.n_irq[3];
+			if (irq_sum != irq_sum_prev) irq_sum_prev = irq_sum, irq_at = now ? now : 1;
+			int frames = irq_at && now - irq_at < 400;
+			if (!frames) irq_at = 0;
+			int want = (dmr_call.active || frames) && tx != UI_TX_ON;
+			if (audio && want && !voice_active()) voice_start();
+			if (voice_active() && !want) voice_stop();
+			voice_poll(irq_sum, now);
+			voice_stats(&dmr_raw.v_bursts, &dmr_raw.v_frames, &dmr_raw.v_err);
 		} else if (voice_active()) {
 			voice_stop();
 		}
@@ -215,6 +229,7 @@ int main(void) {
 			st.rssi_raw = st.rssi_reg < 0 ? -1 : (st.rssi_reg >> 8) & 0xFF;
 			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - RF_RSSI_OFFSET);
 			rs[rsi++ & 3] = st.rssi_raw < 0 ? 0 : st.rssi_raw;
+			if (rs_fill) rs_fill = 0, rs[0] = rs[1] = rs[2] = rs[3] = rs[(rsi - 1) & 3]; // nach Kanalwechsel neu
 			int avg = (rs[0] + rs[1] + rs[2] + rs[3]) / 4, sq = ui_squelch();
 			int thr = sq_open_raw(rx_hz, sq);
 			if (thr != sq_thr_set) rf_sq_threshold(sq_thr_set = thr);
@@ -239,6 +254,8 @@ int main(void) {
 		if ((int32_t)(now - next_bat) >= 0 && tx != UI_TX_ON) {
 			next_bat = now + 1000;
 			ui_battery(adc_read(ADC_CH_BAT), charger_on());
+			st.rf44 = rf ? rf_read(0x44) : -1;
+			st.route = audio ? audio_route_analog() : 0;
 		}
 		if (lcd && (int32_t)(now - next_draw) >= 0) {
 			next_draw = now + 25; // bis 40 Bilder je Sekunde, gesendet werden nur geänderte Seiten

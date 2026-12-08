@@ -149,7 +149,10 @@ void rf_rx(uint32_t hz) {
 		wr(0x3A, 0x40C3);
 	}
 	ms(2);
-	wr(0x30, dmr_mode ? 0x4026 : rx_word()); // Empfang an (DMR wie Original mit NF aus), Sender aus (Bit 6 = 0)
+	// Empfang an mit NF aus, wie das Original bei jedem Kanalwechsel (FM und DMR); die NF gibt erst die Rauschsperre
+	// frei (rf_mute). Bis 1.4.2 blieb die NF beim Wechsel offen, daher das Rauschen beim Kanalwechsel.
+	muted = 1;
+	wr(0x30, 0x4026);
 }
 
 void rf_dmr(int on) { dmr_mode = on; }
@@ -190,10 +193,16 @@ int rf_tx_on(uint32_t hz, uint16_t dac) {
 	pin_out(GPIO_B, 4, 0); // Empfangsweg aus
 	ms(1);
 	tune(hz);
-	wr(0x30, 0x4006);
+	// FM-Sendesatz wie die Originalfirmware (nachgesehen 09.12., docs/at1846s.md "Senden"): 0x58 = 0x800D (Filter für
+	// Senden), 0x0A = 0x7720, 0x44 = 0x0FFF, 0x41 = Mikrofonstufe, 0x59 = Hub, ohne Subton 0x4E = 0x2082; erst dann
+	// 0x30 = 0x4006 und 0x4046. Bis 1.4.2 fehlten 0x58, 0x0A und 0x4E (Mikrofon stark übersteuert).
+	wr(0x58, 0x800D);
+	wr(0x0A, 0x7720);
+	wr(0x44, 0x0FFFu);
 	wr(0x41, (uint16_t)(0x4700u | mic_gain[mic_level - 1])); // Mikrofonverstärkung
-	wr(0x44, 0x0FFFu);					   // Sendepegel wie das Original im FM-Betrieb
 	wr(0x59, mic_level == 6 ? 0x0900u : 0x0A00u);		   // Hub
+	wr(0x4E, 0x2082);					   // kein Subton
+	wr(0x30, 0x4006);
 	wr(0x30, 0x4046); // Sender an (Bit 6)
 	pin_out(GPIO_B, 3, 1);
 	ms(4);
@@ -232,6 +241,8 @@ int rf_sq_cmp(void) {
 	int v = present ? rd(0x1C) : -1;
 	return v < 0 ? -1 : v;
 }
+
+int rf_read(uint8_t reg) { return present ? rd(reg) : -1; }
 
 int rf_rssi_reg(void) { return present ? rd(0x1B) : -1; }
 

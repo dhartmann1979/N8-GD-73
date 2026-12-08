@@ -2,6 +2,26 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.5.0 – 09.12.2026 – Mikrofon, Kanalwechsel, DMR-Sprache ohne Kopfdaten
+
+**Rückmeldung Daniel (09.12., mit 1.4.2):** FM-Empfang läuft, aber das Mikrofon ist beim Senden stark übersteuert,
+die Lautstärke lässt sich nicht anpassen, beim Kanalwechsel rauscht es (beim Original nicht), DMR tut noch nichts.
+
+- **Mikrofon wie im Original abgestimmt:** Vor dem Senden schreibt die Firmware jetzt den vollständigen FM-Sendesatz
+  der Originalfirmware in den AT1846S: 0x58 = 0x800D (Sendefilter), 0x0A = 0x7720, 0x44 = 0x0FFF, 0x41 = Stufe aus
+  Menü › Mikrofon, 0x59 = Hub, 0x4E = 0x2082 (ohne Subton). Bisher fehlten 0x58, 0x0A und 0x4E – daher die
+  Übersteuerung. Stufen und Hub-Werte nachgeprüft (docs/at1846s.md, „Senden“). Erst in eine Dummy-Last testen.
+- **Kein Rauschen mehr beim Kanalwechsel:** Lautsprecher zu (B22/B21), dann umstimmen; der AT1846S kommt wie im
+  Original mit 0x30 = 0x4026 (NF aus) auf den neuen Kanal. Die Rauschsperre misst danach neu (erste Messung nach
+  30 ms, ohne die alten Mittelwerte) und gibt die NF erst bei Signal frei.
+- **Lautstärke:** Der Ablauf (Codec 0xDF und AT1846S 0x44 = 0x07xx bei FM) ist Byte für Byte mit dem Original
+  verglichen und gleich, auch die Tabellen. Zur Fehlersuche zeigt **INFO** jetzt die Zeile **NF**: den
+  zurückgelesenen Wert von 0x44 (Stufe 4 = 0788, Stufe 8 = 07EE) und die Tonquelle (ANALOG/CPU). Ändert sich der
+  Wert mit + / −, aber nicht der Ton, liegt die Lautstärke woanders.
+- **DMR-Sprache startet auch ohne erkannte Kopfdaten:** Sobald das Basisband Rahmen meldet (Unterbrechungsbits in
+  SYS 0x3B0), läuft der Decoder, nicht erst nach einem gelesenen LC; nach 0,4 s ohne Rahmen wieder aus.
+- **DMR-TEST** zeigt statt 404/408 die Zeile **SPRACHE**: geholte Bursts / dekodierte Rahmen / davon fehlerhaft.
+
 ## 1.4.2 – 09.12.2026 – DMR-Sprache über den Wiedergabepuffer
 
 **Am Gerät bestätigt (Daniel, 09.12. 00:45, mit 1.4.1):** CODEC-TEST zeigt SLOT BEREIT, CHIP 0X7A ANTWORTET,

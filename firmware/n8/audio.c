@@ -19,6 +19,8 @@ void audio_route(int codec) {
 	route_apply();
 }
 
+int audio_route_analog(void) { return !(route_codec || pcm_on); }
+
 static void ms(uint32_t n) { delay(40000u * n); }
 
 void audio_init(void) {

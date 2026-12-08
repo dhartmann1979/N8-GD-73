@@ -14,6 +14,7 @@ struct dmr_hw_raw {
 	uint32_t r41c, r400, r404, r408;
 	uint32_t n_irq[4]; // gezählte Unterbrechungen je Bit
 	uint32_t n_lc, n_err;
+	uint32_t v_bursts, v_frames, v_err; // Sprache: geholte Bursts, dekodierte Rahmen, davon mit Fehlern (main.c)
 	uint8_t lc[12]; // zuletzt gelesene LC (9 Byte + 3 Byte Prüfteil)
 	uint8_t cc;	// Farbcode aus st390
 };

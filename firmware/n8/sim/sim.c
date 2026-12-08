@@ -17,7 +17,7 @@ void keys_hw_init(void) {}
 
 static uint32_t now;
 static uint32_t held;
-static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 18, 0x120C, 23};
+static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 18, 0x120C, 23, 0x07AA, 1};
 
 static void shot(const char *name);
 static void tap(enum key k);

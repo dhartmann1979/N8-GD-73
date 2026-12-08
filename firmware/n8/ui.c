@@ -787,9 +787,14 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 	char t[12];
 	bar("INFO", st->usb ? "USB" : "N8");
 	line(12, "FIRMWARE", FW_VERSION);
-	gfx_fmt_hex(t, st->clock_action, 3);
-	line(21, st->timer == 2 ? "TAKT/APB" : st->timer ? "TAKT/CORET" : "TAKT (GESCH.)",
-	     (st->clock_action & 0xC0) ? "FEHLER" : (st->clock_action & 1) ? "GESTELLT" : "OK 168MHZ");
+	{ // NF: Lautstärke-Register des AT1846S zurückgelesen und Tonquelle (B18), zur Fehlersuche Lautstärke
+		char n[20] = "44=";
+		if (st->rf44 >= 0) gfx_fmt_hex(n + 3, (uint32_t)st->rf44, 4);
+		else append(n, "-");
+		append(n, st->route ? " ANALOG" : " CPU");
+		line(21, "NF", n);
+	}
+	(void)t;
 
 	{ // Akku: geschätzte Spannung, Messwert, Laden
 		char b[20] = "-";
@@ -851,10 +856,17 @@ static void draw_dmrtest(void) {
 	line(10, "390", t);
 	gfx_fmt_hex(t, r->r41c, 8);
 	line(18, "41C", t);
-	gfx_fmt_hex(t, r->r404, 4);
-	t[4] = ' ';
-	gfx_fmt_hex(t + 5, r->r408, 4);
-	line(26, "404/408", t);
+	{ // Sprache: Bursts aus dem Sprachpuffer / dekodierte Rahmen / davon mit Fehlern
+		char *q = t;
+		gfx_fmt_uint(q, r->v_bursts % 1000u);
+		while (*q) q++;
+		*q++ = '/';
+		gfx_fmt_uint(q, r->v_frames % 10000u);
+		while (*q) q++;
+		*q++ = '/';
+		gfx_fmt_uint(q, r->v_err % 10000u);
+		line(26, "SPRACHE", t);
+	}
 	// Unterbrechungen je Bit, gekürzt auf 3 Stellen
 	char *p = t;
 	for (int b = 0; b < 4; b++) {
