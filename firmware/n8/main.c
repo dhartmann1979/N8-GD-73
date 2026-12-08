@@ -9,6 +9,7 @@
 #include "cal.h"
 #include "dmr.h"
 #include "dmr_hw.h"
+#include "led.h"
 #include "gfx.h"
 #include "hw.h"
 #include "keys.h"
@@ -64,6 +65,7 @@ int main(void) {
 	int lcd = !skip(ST_LCD);
 	if (lcd) lcd_init(ui_contrast());
 	keys_hw_init();
+	led_init();
 	ui_init(millis());
 	ui_rssi(-999); // bis der RF-Teil misst: S-Meter leer
 	stage = ST_USB;
@@ -235,6 +237,22 @@ int main(void) {
 				audio_open(0);
 			}
 			ui_voc_result(ms, h, audio ? (ok ? 1 : 2) : 0);
+		}
+		// ── LED: grün Empfang, rot Senden, gelb blitzt bei unbestätigtem Hinweis (Daniel, 08.12.) ──
+		{
+			int lt = ui_led_test();
+			if (lt >= 0) {
+				int alt = (now / 5) & 1; // "wechselnd": für eine gegensinnig geschaltete Zweifarben-LED
+				led_raw(lt == 1 || lt == 3 || (lt == 4 && alt), lt == 2 || lt == 3 || (lt == 4 && !alt));
+			} else if (tx == UI_TX_ON) {
+				led_set(0, 1);
+			} else if (dmr_hw_active() ? dmr_call.active : (rf && sq_open)) {
+				led_set(1, 0);
+			} else if (ui_hint() && now % 1000u < 80u) {
+				led_set(1, 1);
+			} else {
+				led_set(0, 0);
+			}
 		}
 		wdt_feed();
 	}

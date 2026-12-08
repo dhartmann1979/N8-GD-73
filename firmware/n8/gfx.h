@@ -27,3 +27,5 @@ void gfx_fmt_hex(char *buf, uint32_t v, int digits);
 void gfx_fmt_uint(char *buf, uint32_t v);
 // Kleine Ziffern 3 x 5 (Raster 4), nur 0-9, + und -. Liefert das x dahinter.
 int gfx_tiny(int x, int y, const char *s);
+int gfx_small(int x, int y, const char *s); // kleine Großbuchstaben 3 x 5, gibt das Ende zurück
+int gfx_small_width(const char *s);

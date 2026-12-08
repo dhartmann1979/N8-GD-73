@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.12 – 08.12.2026 – N8-Firmware 0.12: stimmigere Optik und LED
+
+- **Kopfleiste durchgehend:** Der Zustand (RUHE / EMPFANG / SENDEN) steht jetzt in kleiner Schrift (eigene 3×5-Schrift)
+  in einem hellen Feld mit runden Ecken, rundum vom dunklen Rand umschlossen. Die Leiste wird nicht mehr unterbrochen.
+- **Trennleiste zur Fußzeile:** durchgehende Linie unter dem S-Meter; der Rauschabstand (nur in Ruhe) macht sie nach
+  unten dicker statt einer gepunkteten Spur. In Frei DMR sitzt „CC1“ direkt neben „0.5W“.
+- **LED:** grün bei Empfang (FM: Squelch offen, DMR: laufender Ruf), rot beim Senden, gelb blitzt bei einem Hinweis
+  (z. B. „Kein Sendekanal“, „Zeit um“), bis eine Taste ihn bestätigt. Der Hinweis bleibt so lange auch in der Fußzeile.
+- **LED-Pins:** in der Originalfirmware nachgesehen: B0 und B1 (siehe docs/originalfirmware-analyse.md). Welche Farbe an
+  welchem Pin hängt, ist noch nicht bestätigt; dafür gibt es **Menü › LED-Test** (aus, nur B0, nur B1, beide,
+  wechselnd). Vermutung bis dahin: B0 grün, B1 rot.
+- Simulator: Menü-Szenen springen jetzt per Name zum Menüpunkt; Display-Hinweis „ESC“ nicht mehr abgeschnitten.
+
 ## 0.6.11 – 08.12.2026 – N8-Firmware 0.11: DMR auch im Freifunk (PMR446)
 
 Daniel kann nur auf PMR446 testen (Kanal 1). Deshalb gibt es DMR jetzt auch in der Betriebsart Freifunk:

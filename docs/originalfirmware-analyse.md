@@ -158,7 +158,7 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 |---|---|---|
 | A5, A6, A7, A8 (5–8) | I2C-Leitungen (Ruhe: high) | gesichert |
 | A18 (18) | Chip-Select des Datenflash | gesichert |
-| B0, B1 (32, 33) | von zwei Zeitzählern geschaltet (Blinken). **Vermutung: LEDs** | Vermutung |
+| B0, B1 (32, 33) | von zwei Zeitzählern geschaltet: läuft Zähler 1, ist B0 high, sonst low; ebenso Zähler 2 für B1. Beim Start beide Ausgang, dann B0 = 0 und B1 = 1. Die Hilfsfunktion „Pin setzen“ ruft für 0 bzw. 1 dieselben zwei Unterfunktionen auf wie diese Stellen, die Pegel sind damit gesichert. **Vermutung: zweifarbige LED** (grün/rot; ob zwei Anoden oder gegensinnig zwischen B0 und B1, klärt Menü › LED-Test ab 0.12) | Vermutung |
 | B2, B3, B4 (34, 35, 36) | zusammen nach einem Betriebszustand geschaltet (Zustand 1: B2 und B4 an; Zustand 3: B2 und B3 an). **Vermutung: Umschaltung Sende-/Empfangsweg im RF-Teil** | Vermutung |
 | B17 (49) | **Hintergrundlicht**, zusammen mit B27: an = 1, bei der Display-Einrichtung 0, die Licht-Zeitschaltung legt beide gemeinsam auf 1 bzw. 0 (und schickt beim Abschalten 0xAE ans Display) | gesichert (Originalfirmware) |
 | B18 (50) | ein/aus nach Zustand 1. **Vermutung: Audioverstärker** | Vermutung |

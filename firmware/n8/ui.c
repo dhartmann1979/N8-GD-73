@@ -48,8 +48,8 @@ static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintra
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
 static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"SENDEN", "DISPLAY",
-					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_INFO, M_OFF };
+					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_LEDTEST, M_INFO, M_OFF };
 static int voc_state;	      // 0 = noch nicht gemessen, 1 = läuft, 2 = Ergebnis da
 static uint32_t voc_ms, voc_hash;
 static int voc_tone;
@@ -70,7 +70,16 @@ int ui_volume(void) { return volume; }
 int ui_squelch(void) { return squelch; }
 int ui_tx_enabled(void) { return tx_enabled; }
 int ui_ptt(void) { return screen == SCR_MAIN && (keys_state() & (1u << K_PTT)); }
-void ui_tx(enum ui_tx s, uint32_t secs) { tx_state = s, tx_secs = secs; }
+// Hinweis (Sendesperre, Zeit um): bleibt stehen und lässt die LED gelb blitzen, bis eine Taste ihn bestätigt
+static enum ui_tx hint;
+static int led_test; // Menü › LED-Test: 0 aus, 1 nur B0, 2 nur B1, 3 beide, 4 wechselnd
+void ui_tx(enum ui_tx s, uint32_t secs) {
+	tx_state = s, tx_secs = secs;
+	if (s > UI_TX_ON) hint = s;
+}
+const char *ui_menu_item(void) { return menu_items[menu_pos]; }
+int ui_hint(void) { return hint != UI_TX_IDLE; }
+int ui_led_test(void) { return screen == SCR_LEDTEST ? led_test : -1; }
 void ui_squelch_open(int open) { sq_open = open; }
 void ui_cal(int ok, int dac) { cal_ok_ = ok, pa_dac = dac; }
 
@@ -123,6 +132,10 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		return;
 	}
 	if (tx_state == UI_TX_ON && k != K_PTT) return; // beim Senden keine Kanalwechsel
+	if (hint && tx_state <= UI_TX_ON && k != K_PTT && e == KE_PRESS) { // erster Tastendruck bestätigt den Hinweis
+		hint = UI_TX_IDLE;
+		return;
+	}
 	if (screen == SCR_KEYTEST && k == K_ESC && e == KE_LONG) { // ESC lang: zurück (kurz bleibt testbar)
 		screen = SCR_MENU;
 		return;
@@ -151,6 +164,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_MODE) next_mode();
 			if (menu_pos == M_INFO) screen = SCR_INFO;
 			if (menu_pos == M_DMRTEST) screen = SCR_DMRTEST;
+			if (menu_pos == M_LEDTEST) screen = SCR_LEDTEST, led_test = 1;
 			if (menu_pos == M_VOCTEST) screen = SCR_VOCTEST, voc_state = 1, request = UI_REQ_VOCBENCH;
 			if (menu_pos == M_OFF) power_off(now);
 		}
@@ -162,6 +176,11 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_DOWN && contrast > 0) contrast--, request = UI_REQ_CONTRAST;
 		if (k == K_MENU && e == KE_PRESS) light = !light, request = UI_REQ_LIGHT;
 		if (k == K_ESC) screen = SCR_MENU;
+		break;
+	case SCR_LEDTEST:
+		if (k == K_UP) led_test = (led_test + 1) % 5;
+		if (k == K_DOWN) led_test = (led_test + 4) % 5;
+		if (k == K_ESC || k == K_MENU) screen = SCR_MENU;
 		break;
 	case SCR_INFO:
 	case SCR_DMRTEST:
@@ -305,10 +324,11 @@ static void s_meter(int y, uint32_t now) {
 	// Rauschabstand: schmaler Balken unter den Kästchen, 0..40 dB über die ganze Breite
 	int w = x0 + BOXES * bw + 2 - 1 - x0;
 	// Nur in Ruhe (Squelch zu, kein Senden) live: zeigt schwache Signale unter der Squelch-Schwelle (Daniel, 08.12.)
+	// Darunter die durchgehende Trennleiste zur Fußzeile; der Rauschabstand macht sie nach unten dicker.
+	gfx_hline(0, y + 11, 128);
 	if (tx_state == UI_TX_ON || sq_open) return;
 	int sv = snr_v, sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
-	for (int x = x0; x < x0 + w; x += 2) gfx_pixel(x, y + 12, 1); // Spur gepunktet
-	gfx_fill(x0, y + 11, sw, 2, 1);
+	gfx_fill(x0, y + 12, sw, 1, 1);
 }
 
 void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
@@ -365,17 +385,19 @@ static void draw_main(uint32_t now) {
 	const struct dmr_call *call = is_dmr && dmr_now && dmr_now->active ? dmr_now : 0;
 	// Statuszeile
 	const char *state = tx_state == UI_TX_ON ? "SENDEN" : (call || (!is_dmr && sq_open)) ? "EMPFANG" : "RUHE";
-	int x = gfx_text_width(state, 1) + 4;
-	gfx_text(2, 1, state, 1);
-	x = gfx_text(x + 3, 1, is_dmr ? "DMR" : "FM", 1);
-	gfx_text(x + 6, 1, afu ? "AFU" : "FREI", 1);
+	// Kopfleiste durchgehend dunkel; der Zustand steht klein in einem hellen Rahmen mit runden Ecken (Daniel, 08.12.)
+	int bw = gfx_small_width(state) + 6; // helles Feld mit runden Ecken, rundum vom dunklen Rand umschlossen
+	int x = gfx_text(bw + 6, 1, is_dmr ? "DMR" : "FM", 1);
+	gfx_text(x + 5, 1, afu ? "AFU" : "FREI", 1);
 	{
 		char v[4] = {'\x14', (char)('0' + volume), 0};
 		gfx_text(128 - 2 - 5 - 4 - gfx_text_width(v, 1), 1, v, 1); // Lautsprecher + Stufe, daneben Akku
 		gfx_text(128 - 2 - 5, 1, "\x07", 1);
 	}
 	gfx_invert(0, 0, 128, 9);
-	gfx_invert(0, 0, gfx_text_width(state, 1) + 4, 9); // Zustand hell abgesetzt wie beim GD-88
+	gfx_invert(2, 1, bw, 7);
+	gfx_pixel(2, 1, 1), gfx_pixel(bw + 1, 1, 1), gfx_pixel(2, 7, 1), gfx_pixel(bw + 1, 7, 1);
+	gfx_small(5, 2, state);
 	// Zone (beim Ruf: Ziel des Rufs) und Zähler
 	int n = afu ? AFU_N : PMR_N;
 	gfx_fmt_uint(f, (uint32_t)channel + 1);
@@ -434,16 +456,18 @@ static void draw_main(uint32_t now) {
 		f[0] = '\x13';
 		gfx_text(0, 34, f, 1);
 		chip(128 - 34, 33, "\x16" "0.5W");
-		chip(128 - 34 - 2 - 34, 33, is_dmr ? "CC1" : "12.5K");
+		if (is_dmr) chip(128 - 34 - 2 - 22, 33, "CC1");
+		else chip(128 - 34 - 2 - 34, 33, "12.5K");
 	}
 	gfx_hline(0, 43, 128);
 	s_meter(44, now);
 	// Fußzeile: Sendesperre, Lautstärke, beim DMR-Ruf Position bzw. ID, sonst Hinweise / zuletzt gehört
 	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
-	if (tx_state > UI_TX_ON) {
+	if (tx_state > UI_TX_ON || hint) {
 		static const char *const why[] = {"", "", "Senden aus: MENU", "Kein Sendekanal", "Abgleich fehlt",
 						  "Zeit um: PTT los", "RF fehlt"};
-		gfx_text_center(57, why[tx_state], 1);
+		gfx_fill(0, 56, 128, 8, 0); // Rauschabstand-Strich nicht mit invertieren
+		gfx_text_center(57, why[tx_state > UI_TX_ON ? tx_state : hint], 1);
 		gfx_invert(0, 56, 128, 8);
 	} else if (vol_shown) {
 		gfx_text(0, 57, "\x14", 1);
@@ -590,7 +614,7 @@ static void draw_display(void) {
 	gfx_fill(4, 26, contrast * 120 / 63, 4, 1);
 	gfx_text(2, 36, "LICHT (MENU)", 1);
 	gfx_text(128 - 2 - gfx_text_width(light ? "AN" : "AUS", 1), 36, light ? "AN" : "AUS", 1);
-	gfx_text(2, 56, "\x04\x05 KONTRAST   ESC ENDE", 1);
+	gfx_text(2, 56, "\x04\x05 KONTRAST    ESC", 1);
 }
 
 static void line(int y, const char *k, const char *v) {
@@ -675,6 +699,18 @@ static void draw_dmrtest(void) {
 }
 
 // Vocoder-Test: Rechenzeit je 20-ms-Rahmen und Prüfwert gegen den PC
+// LED-Test: Pins B0/B1 einzeln schalten, damit am Gerät klar wird, welche Farbe wo hängt
+static void draw_ledtest(void) {
+	static const char *const st[] = {"AUS", "NUR B0", "NUR B1", "B0 + B1", "WECHSELND"};
+	bar("LED-TEST", "ESC");
+	gfx_text_center(14, "WELCHE FARBE?", 1);
+	gfx_text_center(26, st[led_test], 2);
+	gfx_text_center(46, "\x04\x05 WEITER", 1);
+	char t[8] = "1 / 5";
+	t[0] = (char)('1' + led_test);
+	gfx_text_center(56, t, 1);
+}
+
 static void draw_voctest(void) {
 	char t[20];
 	bar("VOCODER-TEST", "");
@@ -719,6 +755,7 @@ void ui_draw(const struct ui_status *st, uint32_t now) {
 	case SCR_INFO: draw_info(st, now); break;
 	case SCR_DMRTEST: draw_dmrtest(); break;
 	case SCR_VOCTEST: draw_voctest(); break;
+	case SCR_LEDTEST: draw_ledtest(); break;
 	case SCR_OFF: draw_off(now); break;
 	case SCR_CONTACTS: draw_list(1); break;
 	case SCR_TGS: draw_list(0); break;

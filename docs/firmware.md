@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.11: DMR auch im Freifunk** (P1 oder Menü › Betrieb: AFU → Frei FM → Frei DMR; DMR-Empfang auf den 16 PMR446-Kanälen, Senden in DMR noch gesperrt).
+> **Neu in 0.12: Optik und LED** (Kopfleiste durchgehend, Zustand klein im hellen Feld; LED grün Empfang, rot Senden, gelb blitzt bis ein Hinweis bestätigt ist; Menü › LED-Test).
+> **0.11: DMR auch im Freifunk** (P1 oder Menü › Betrieb: AFU → Frei FM → Frei DMR; DMR-Empfang auf den 16 PMR446-Kanälen, Senden in DMR noch gesperrt).
 > **0.10: Vocoder an Bord** (Menü › Vocoder-Test: Rechenzeit, Vergleich mit dem PC, 1 s Ton über den Tonpuffer; [dmr.md](dmr.md#vocoder-und-lizenz)).
 > **0.9: erster DMR-Empfangstest** (Menü › DMR-Test, Ablauf in [dmr.md](dmr.md#basisband-im-hr_c7000-nachgesehen-am-08122026)).
 > **Seit 0.8: DMR-Anzeige** mit Kontakten, Sprechgruppen, Talker Alias und Position aus inband GPS, bisher nur im
@@ -29,7 +30,7 @@ Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles fl
 
 | Zeile (Punkte) | GD-88 | GD-73 |
 |---|---|---|
-| 0–8 | Statuszeile: Zustand, Betriebsart, Band, Signal, Akku | invertiert; Zustand **RUHE / EMPFANG / SENDEN** hell abgesetzt, „FM“ bzw. „DMR“, AFU/FREI, Lautsprecher mit Stufe, Akku |
+| 0–8 | Statuszeile: Zustand, Betriebsart, Band, Signal, Akku | invertiert; Zustand **RUHE / EMPFANG / SENDEN** hell abgesetzt, „FM“ bzw. „DMR“, AFU/FREI, Zustand in kleiner Schrift im hellen Feld mit runden Ecken (Leiste bleibt durchgehend), Lautsprecher mit Stufe, Akku |
 | 10–16 | Zone mit Zähler rechts | „Simplex 70cm“ bzw. „PMR446“, rechts Kanal x/n |
 | 18–31 | Kanalnummer + Name groß | Nummer klein, Name doppelt groß |
 | 33–41 | Ziel und Chips (TS, CC, Leistung) | Pfeil + Frequenz, Chips „12.5K“ und Leistung mit Balken |
@@ -70,6 +71,8 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | Menü › DMR-Test: Rohwerte des Basisbands | Menü › Vocoder-Test (Beispielwerte) | Menü › Betrieb (auch P1) |
 | ![Frei DMR PMR 1](screenshots/firmware/21-frei-dmr-pmr1.png) | ![Frei DMR Ruf](screenshots/firmware/22-frei-dmr-ruf.png) | |
 | Frei DMR: PMR446 Kanal 1 in Ruhe | Frei DMR: Ruf auf PMR446 | |
+| ![LED-Test](screenshots/firmware/24-led-test.png) | ![Hinweis](screenshots/firmware/25-hinweis.png) | |
+| Menü › LED-Test: B0/B1 einzeln | Hinweis bleibt bis zur Bestätigung (LED blitzt gelb) | |
 
 Mehr zum DMR-Teil: [dmr.md](dmr.md). Tests der Protokollschicht am PC: `make -C firmware/n8 test`.
 

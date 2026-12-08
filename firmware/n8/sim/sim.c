@@ -4,6 +4,7 @@
 // Simulator für die Oberfläche: spielt Tastendrücke durch und schreibt jeden Bildschirm als PPM-Bild (4-fach
 // vergrößert, Farben wie ein graues LCD). Aufruf über "make sim"; die PNGs für die Doku entstehen mit ImageMagick.
 #include <stdio.h>
+#include <string.h>
 #include "../contacts.h"
 #include "../dmr.h"
 #include "../dmr_hw.h"
@@ -19,6 +20,11 @@ static uint32_t held;
 static const struct ui_status st = {0x100, 1, 1, 0, 1, 0x1846, 52};
 
 static void shot(const char *name);
+static void tap(enum key k);
+// Im Menü bis zum Punkt mit diesem Namen weiterschalten
+static void menu_to(const char *name) {
+	for (int i = 0; i < 20 && strcmp(ui_menu_item(), name); i++) tap(K_DOWN);
+}
 static void run(uint32_t ms) {
 	for (uint32_t i = 0; i < ms; i += 5) {
 		now += 5;
@@ -87,6 +93,7 @@ int main(void) {
 	shot("03-ptt-gesperrt");
 	release(K_PTT);
 	ui_tx(UI_TX_IDLE, 0);
+	tap(K_ESC); // Hinweis bestätigen
 	tap(K_P1);
 	tap(K_UP);
 	tap(K_UP);
@@ -95,10 +102,7 @@ int main(void) {
 	shot("05-lautstaerke");
 	run(1600);
 	tap(K_MENU);
-	tap(K_DOWN);
-	tap(K_DOWN);
-	tap(K_DOWN);
-	tap(K_DOWN);
+	menu_to("SENDEN");
 	tap(K_MENU); // SENDEN: AN
 	shot("06-menue");
 	tap(K_ESC);
@@ -108,9 +112,8 @@ int main(void) {
 	shot("07-senden");
 	release(K_PTT);
 	ui_tx(UI_TX_IDLE, 0);
-	tap(K_MENU); // Menü steht auf SENDEN
-	tap(K_DOWN);
-	tap(K_DOWN);
+	tap(K_MENU);
+	menu_to("TASTENTEST");
 	tap(K_MENU);
 	press(K_MENU);
 	shot("08-tastentest");
@@ -118,12 +121,11 @@ int main(void) {
 	press(K_ESC);
 	run(1000);
 	release(K_ESC);
-	tap(K_UP);
+	menu_to("DISPLAY");
 	tap(K_MENU);
 	shot("09-display");
 	tap(K_ESC);
-	tap(K_DOWN);
-	tap(K_DOWN);
+	menu_to("INFO");
 	tap(K_MENU);
 	run(61000);
 	shot("10-info");
@@ -141,11 +143,11 @@ int main(void) {
 	};
 	static uint8_t blk[512];
 	if (!contacts_load(blk, contacts_build(blk, sizeof blk, cs, 8, tgs, 7))) printf("Kontaktblock ungültig\n");
-	for (int i = 0; i < 6; i++) tap(K_UP);
+	menu_to("KONTAKTE"); // steht noch im Menü (nach INFO)
 	tap(K_MENU);
 	shot("12-kontakte");
 	tap(K_ESC);
-	tap(K_DOWN);
+	menu_to("SPRECHGRUPPEN");
 	tap(K_MENU);
 	shot("13-sprechgruppen");
 	tap(K_ESC);
@@ -225,9 +227,22 @@ int main(void) {
 	ui_rssi(-127);
 	run(800);
 	tap(K_MENU);
-	tap(K_UP); // Menü stand auf SPRECHGRUPPEN
-	tap(K_UP);
+	menu_to("BETRIEB");
 	shot("23-menue-betrieb");
+	menu_to("LED-TEST");
+	tap(K_MENU);
+	tap(K_UP);
+	tap(K_UP);
+	shot("24-led-test");
+	tap(K_ESC);
+	tap(K_ESC);
+	// Hinweis bleibt nach dem Loslassen der PTT stehen, bis eine Taste ihn bestätigt (LED blitzt gelb)
+	press(K_PTT);
+	ui_tx(UI_TX_BAND, 0);
+	release(K_PTT);
+	ui_tx(UI_TX_IDLE, 0);
+	run(300);
+	shot("25-hinweis");
 	tap(K_ESC);
 
 	press(K_POWER);

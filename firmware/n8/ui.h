@@ -40,6 +40,9 @@ int ui_tx_channel_ok(void);   // gewählter Kanal darf senden
 int ui_ptt(void);	      // PTT gedrückt und Hauptanzeige sichtbar
 void ui_tx(enum ui_tx s, uint32_t secs); // secs: verbleibende Sendezeit
 void ui_squelch_open(int open);
+const char *ui_menu_item(void); // markierter Menüpunkt (Simulator)
+int ui_hint(void);     // unbestätigter Hinweis (LED blitzt gelb)
+int ui_led_test(void); // Menü › LED-Test aktiv: 0..4, sonst -1
 void ui_cal(int ok, int dac);
 struct dmr_call;
 void ui_dmr(const struct dmr_call *c); // laufender oder letzter DMR-Ruf (NULL: keiner)
@@ -51,5 +54,5 @@ int ui_channel_dmr(void);	   // gewählter Kanal ist DMR	      // Abgleich geles
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz
 
 // Für Simulator und Tests: Bildschirm direkt wählen
-enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST, SCR_VOCTEST };
+enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST, SCR_VOCTEST, SCR_LEDTEST };
 void ui_show(enum ui_screen s);
