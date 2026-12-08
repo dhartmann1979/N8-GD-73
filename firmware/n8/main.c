@@ -250,6 +250,25 @@ int main(void) {
 			}
 			ui_voc_result(ms, h, audio ? (ok ? 1 : 2) : 0);
 		}
+		// ── Menü › Audio-Test: Schalter anwenden, Ton nachfüllen; danach Normalzustand ──
+		{
+			static int at_prev = -1;
+			int at = ui_audio_test();
+			if (audio && at != at_prev) {
+				if (at >= 0) audio_test((unsigned)at);
+				else {
+					audio_test(0);
+					audio_open(sq_open);
+				}
+				at_prev = at;
+			}
+			if (audio && at >= 0 && (at & AT_TONE) && audio_pcm_ready()) {
+				static const int16_t sine8[8] = {0, 5657, 8000, 5657, 0, -5657, -8000, -5657};
+				int16_t blk[32];
+				for (int i = 0; i < 32; i++) blk[i] = sine8[i & 7];
+				audio_pcm_write(blk, 32);
+			}
+		}
 		// ── LED: grün Empfang, rot Senden, gelb blitzt bei unbestätigtem Hinweis (Daniel, 08.12.) ──
 		{
 			int lt = ui_led_test();

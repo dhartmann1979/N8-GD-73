@@ -2,6 +2,22 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.1.1 – 08.12.2026 – Audio-Test
+
+Daniels Test von 1.0.2: Lautstärke, Ton und Mikrofon gehen weiter nicht. Der Vocoder-Test spielte den Ton nach
+Meldung der Firmware ab (der Tonpuffer nahm alle Blöcke an), zu hören war aber nichts. Die Schaltfolge im Original
+(Verstärker B18 = 0, Audioschalter B21 = 1, 60 ms, Stummschaltung B22 = 0, Codec-Pegel 0xDF, AT1846S 0x44) bildet
+die Firmware schon genau nach. Deshalb gibt es jetzt eine Testseite, auf der jedes Glied einzeln schaltbar ist.
+
+- **Menü › Audio-Test:** sieben Schalter – Verstärker B18, Schalter B21, Stummschaltung B22, NF des AT1846S
+  (0x30 Bit 7), 1-kHz-Ton über den Tonpuffer (läuft, solange er an ist), Aufnahmeweg (SYS 0x084 Bit 1 und 0x080 Bit 5,
+  so schaltet das Original bei offenem Squelch zusätzlich) und Codec 0xDF Bit 7. ▲▼ wählen, MENU schaltet, P1 alle
+  an/aus, + / − Lautstärke. Beim Verlassen stellt die Firmware den Normalzustand wieder her.
+- Nachgesehen: Das Original schaltet bei offenem Squelch außer den Pins auch einen Aufnahmeweg im HR_C7000 ein
+  (SYS 0x084 Bit 1, 0x080 Bit 5, DMR-Interrupt 0x3B0 Bit 5); für Töne spielt es Samples über den Tonpuffer mit
+  Interrupt (0x084 Bit 0, 0x080 Bit 4, 0x3B0 Bit 4). Ob FM-Ton im GD-73 durch den HR_C7000 läuft, klärt der
+  Audio-Test.
+
 ## 1.1.0 – 08.12.2026 – App aktualisiert sich selbst, neueste Firmware von GitHub
 
 - **Selbst-Update wie beim N8-Client:** Beim Start fragt die App das neueste Release auf GitHub ab. Ist es neuer,

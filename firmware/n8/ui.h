@@ -37,6 +37,7 @@ int ui_inverted(void);
 int ui_volume(void);	      // 0..8
 int ui_mic(void);	      // 1..UI_MIC_MAX
 void ui_battery(int raw, int charging); // Akku-Messwert (ADC, -1 = keiner) und Ladegerät
+int ui_audio_test(void);       // Menü › Audio-Test: Schalter (AT_* in audio.h), sonst -1
 int ui_squelch(void);	      // 0 = aus (immer offen), 1..9
 int ui_tx_enabled(void);      // Menü SENDEN (nach dem Einschalten immer AUS)
 int ui_tx_channel_ok(void);   // gewählter Kanal darf senden
@@ -57,5 +58,5 @@ int ui_channel_dmr(void);	   // gewählter Kanal ist DMR	      // Abgleich geles
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz
 
 // Für Simulator und Tests: Bildschirm direkt wählen
-enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST, SCR_VOCTEST, SCR_LEDTEST };
+enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST, SCR_VOCTEST, SCR_LEDTEST, SCR_AUDIOTEST };
 void ui_show(enum ui_screen s);

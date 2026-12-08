@@ -50,8 +50,8 @@ static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintra
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
 static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "SENDEN", "DISPLAY",
-					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_LEDTEST, M_INFO, M_OFF };
+					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
 static int voc_state;	      // 0 = noch nicht gemessen, 1 = läuft, 2 = Ergebnis da
 static uint32_t voc_ms, voc_hash;
 static int voc_tone;
@@ -87,6 +87,8 @@ void ui_tx(enum ui_tx s, uint32_t secs) {
 const char *ui_menu_item(void) { return menu_items[menu_pos]; }
 int ui_hint(void) { return hint != UI_TX_IDLE; }
 int ui_led_test(void) { return screen == SCR_LEDTEST ? led_test : -1; }
+static int at_bits = 0x4F, at_sel; // Audio-Test: Vorgabe wie "Lautsprecher an" plus Codec-Bit
+int ui_audio_test(void) { return screen == SCR_AUDIOTEST ? at_bits : -1; }
 void ui_squelch_open(int open) { sq_open = open; }
 void ui_cal(int ok, int dac) { cal_ok_ = ok, pa_dac = dac; }
 
@@ -173,6 +175,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_INFO) screen = SCR_INFO;
 			if (menu_pos == M_DMRTEST) screen = SCR_DMRTEST;
 			if (menu_pos == M_LEDTEST) screen = SCR_LEDTEST, led_test = 1;
+			if (menu_pos == M_AUDIOTEST) screen = SCR_AUDIOTEST, at_sel = 0;
 			if (menu_pos == M_VOCTEST) screen = SCR_VOCTEST, voc_state = 1, request = UI_REQ_VOCBENCH;
 			if (menu_pos == M_OFF) power_off(now);
 		}
@@ -183,6 +186,13 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_UP && contrast < 63) contrast++, request = UI_REQ_CONTRAST;
 		if (k == K_DOWN && contrast > 0) contrast--, request = UI_REQ_CONTRAST;
 		if (k == K_MENU && e == KE_PRESS) light = !light, request = UI_REQ_LIGHT;
+		if (k == K_ESC) screen = SCR_MENU;
+		break;
+	case SCR_AUDIOTEST:
+		if (k == K_UP) at_sel = (at_sel + 7 - 1) % 7;
+		if (k == K_DOWN) at_sel = (at_sel + 1) % 7;
+		if (k == K_MENU && e == KE_PRESS) at_bits ^= 1 << at_sel;
+		if (k == K_P1 && e == KE_PRESS) at_bits = at_bits == 0x7F ? 0 : 0x7F;
 		if (k == K_ESC) screen = SCR_MENU;
 		break;
 	case SCR_LEDTEST:
@@ -826,6 +836,21 @@ static void draw_off(uint32_t now) {
 	}
 }
 
+// Audio-Test: sieben Schalter des NF-Wegs, ▲▼ wählen, MENU schalten, P1 alle an/aus. Lautstärke mit + / −.
+static void draw_audiotest(void) {
+	static const char *const n[7] = {"VERST\x01RKER B18", "SCHALTER B21", "STUMM AUS B22", "RF-NF 0x30",
+					 "TON 1 KHZ", "AUFNAHME 084", "CODEC DF.7"};
+	char v[12] = "LAUT ";
+	gfx_fmt_uint(v + 5, (uint32_t)volume);
+	bar("AUDIO", v);
+	for (int i = 0; i < 7; i++) {
+		int y = 10 + i * 7;
+		gfx_small(4, y + 1, n[i]);
+		gfx_small(128 - 3 - gfx_small_width((at_bits >> i) & 1 ? "AN" : "AUS"), y + 1, (at_bits >> i) & 1 ? "AN" : "AUS");
+		if (i == at_sel) gfx_invert(0, y, 128, 7);
+	}
+}
+
 void ui_draw(const struct ui_status *st, uint32_t now) {
 	now_draw = now;
 	gfx_clear();
@@ -839,6 +864,7 @@ void ui_draw(const struct ui_status *st, uint32_t now) {
 	case SCR_DMRTEST: draw_dmrtest(); break;
 	case SCR_VOCTEST: draw_voctest(); break;
 	case SCR_LEDTEST: draw_ledtest(); break;
+	case SCR_AUDIOTEST: draw_audiotest(); break;
 	case SCR_OFF: draw_off(now); break;
 	case SCR_CONTACTS: draw_list(1); break;
 	case SCR_TGS: draw_list(0); break;

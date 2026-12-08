@@ -7,6 +7,7 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
+> **1.1.1: Menü › Audio-Test** – jedes Glied des NF-Wegs einzeln schalten (Verstärker, Schalter, Stumm, RF-NF, 1-kHz-Ton, Aufnahmeweg, Codec).
 > **1.1.0:** Ladeerkennung mit der Pinfunktion wie im Original; die App holt neue Firmware automatisch von GitHub.
 > **1.0.2: richtige Uhr** (Zeitgeber 1 wie im Original; vorher lief die Zeit geschätzt und viel zu schnell, deshalb sprangen Kanal und Lautstärke), **Akku- und Ladeanzeige**, **Menü › Mikrofon** 1–6, Hub-Register korrigiert.
 > **1.0.1:** neues Startlogo (Mond mit Sternen, fettes geglättetes N8).
@@ -93,6 +94,8 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | AFU DMR direkt: TS1/2 | | |
 | ![LED-Test](screenshots/firmware/24-led-test.png) | ![Hinweis](screenshots/firmware/25-hinweis.png) | ![Mikrofon](screenshots/firmware/27-menue-mikrofon.png) |
 | Menü › LED-Test: B0/B1 einzeln | Hinweis bleibt bis zur Bestätigung (LED blitzt gelb) | Menü › Mikrofon 1–6 |
+| ![Audio-Test](screenshots/firmware/30-audio-test.png) | | |
+| Menü › Audio-Test: NF-Weg Glied für Glied | | |
 | ![Akku lädt](screenshots/firmware/28-akku-laedt.png) | ![Akku leer](screenshots/firmware/29-akku-leer.png) | |
 | Laden: Balken laufen durch | Akku leer: Symbol blinkt | |
 

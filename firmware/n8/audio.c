@@ -103,3 +103,19 @@ int audio_pcm_write(const int16_t *s, int n) {
 	}
 	return 1;
 }
+
+int audio_pcm_ready(void) { return !(SYS_080 & 0x80000000u); }
+
+// Menü › Audio-Test: jedes Glied des NF-Wegs einzeln schalten (Bits wie AT_* in audio.h)
+void audio_test(unsigned bits) {
+	pin_out(GPIO_B, AMP_PIN, (bits & AT_AMP) ? 0 : 1);
+	pin_out(GPIO_B, AUDIO_PIN, (bits & AT_SWITCH) ? 1 : 0);
+	pin_out(GPIO_B, MUTE_PIN, (bits & AT_UNMUTE) ? 0 : 1);
+	rf_mute(!(bits & AT_RFAF));
+	if (bits & AT_REC) REG(SYS + 0x084) |= 2u, SYS_080 |= 1u << 5;
+	else REG(SYS + 0x084) &= ~2u, SYS_080 &= ~(1u << 5);
+	if (bits & AT_TONE) audio_pcm_start();
+	else audio_pcm_stop();
+	CODEC_B(0xDF) = (uint8_t)((CODEC_B(0xDF) & 0x7Fu) | ((bits & AT_ANALOG) ? 0x80u : 0u));
+	open_ = -1; // danach stellt audio_open den Normalzustand wieder her
+}

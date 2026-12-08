@@ -260,6 +260,15 @@ int main(void) {
 	menu_to("MIKROFON");
 	tap(K_MENU);
 	shot("27-menue-mikrofon");
+	menu_to("AUDIO-TEST");
+	tap(K_MENU);
+	tap(K_DOWN);
+	tap(K_DOWN);
+	tap(K_DOWN);
+	tap(K_DOWN);
+	tap(K_MENU);
+	shot("30-audio-test");
+	tap(K_ESC);
 	tap(K_ESC);
 	ui_battery(440, 1);
 	run(700);

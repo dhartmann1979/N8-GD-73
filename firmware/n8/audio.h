@@ -18,3 +18,15 @@ int audio_is_open(void);
 void audio_pcm_start(void);
 void audio_pcm_stop(void);
 int audio_pcm_write(const int16_t *s, int n); // n Vielfaches von 32
+int audio_pcm_ready(void); // Tonpuffer nimmt den nächsten Block
+
+// Menü › Audio-Test (am Gerät herausfinden, welches Glied fehlt)
+#define AT_AMP 1u	// NF-Verstärker B18 an (Pegel 0)
+#define AT_SWITCH 2u	// Audioschalter B21 = 1
+#define AT_UNMUTE 4u	// Stummschaltung B22 = 0
+#define AT_RFAF 8u	// AT1846S NF frei (0x30 Bit 7)
+#define AT_TONE 16u	// 1-kHz-Ton über den Tonpuffer
+#define AT_REC 32u	// Aufnahmeweg SYS 0x084 Bit 1 + 0x080 Bit 5 (wie das Original bei offenem Squelch)
+#define AT_ANALOG 64u	// Codec 0xDF Bit 7
+#define AT_N 7
+void audio_test(unsigned bits);

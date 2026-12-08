@@ -132,6 +132,7 @@ kommt später per CPS ins Gerät.
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
 | VOCODER-TEST | rechnet 5 s Sprache mit dem N8schicht-Vocoder, spielt 1 s Ton |
+| AUDIO-TEST | schaltet Verstärker, Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton, Aufnahmeweg und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
 | INFO | Firmware, Zeitquelle (TAKT/APB), Abgleich, Akku (Spannung geschätzt, Messwert, LÄDT/VOLL), RF-Chip, Laufzeit; „USB“ oben, wenn verbunden |
 | AUSSCHALTEN | Gerät aus |
