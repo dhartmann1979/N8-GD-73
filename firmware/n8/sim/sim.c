@@ -17,7 +17,7 @@ void keys_hw_init(void) {}
 
 static uint32_t now;
 static uint32_t held;
-static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 18, 0x120C};
+static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 18, 0x120C, 23};
 
 static void shot(const char *name);
 static void tap(enum key k);
@@ -209,12 +209,12 @@ int main(void) {
 	run(100);
 	shot("19-dmr-test");
 	{ // Beispielwerte, nur für das Bild: Codec-Slot fehlt bzw. geladen
-		struct ui_codec c = {0};
+		struct ui_codec c = {0, 0, {0, 0, 0}, 0, 0, 0, 0, 0x3022000u, 0xFFFFFFFFu};
 		ui_codec_result(&c);
 		ui_show(SCR_CODECTEST);
 		run(100);
 		shot("20b-codec-fehlt");
-		c = (struct ui_codec){3, 3, {1, 1, 1}, 412, 1, 1, 0x00000000u};
+		c = (struct ui_codec){3, 3, {1, 1, 1}, 412, 1, 1, 0x00000000u, 0x3022000u, 0x4F43384Eu};
 		ui_codec_result(&c);
 		run(100);
 		shot("20-codec-test");

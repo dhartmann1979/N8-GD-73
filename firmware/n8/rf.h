@@ -15,6 +15,9 @@ void rf_dmr(int on);			// vor rf_rx: AT1846S für DMR (1) oder FM (0) einstellen
 void rf_mute(int m);			// NF im AT1846S sperren (0x30 Bit 7)
 // Original: S-Balken 1–5 ab Rohwert 21/31/45/55/64, Kanal belegt ab 45 -> oberster Balken (64) als S9 = -93 dBm
 #define RF_RSSI_OFFSET 157
+// Rauschsperre: Schwelle im AT1846S (Rohwert-Einheit von 0x1B, laut Datenblatt Rohwert = 137 + dBm)
+void rf_sq_threshold(int open_raw);
+int rf_sq_cmp(void); // Register 0x1C (Bit 0 sq_cmp laut Datenblatt), -1 ohne Chip
 int rf_rssi_raw(void);			// Register 0x1B Bits 15:8, -1 ohne Chip
 int rf_rssi_reg(void);			// Register 0x1B ganz (Bits 7:0 zum Vergleich in INFO), -1 ohne Chip
 int rf_mic_level_raw(void); // beim Senden: Mikrofonpegel roh (0x1A Bits 15:8), -1 ohne Chip

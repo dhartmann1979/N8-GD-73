@@ -2,6 +2,32 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.3.1 – 08.12.2026 – FM-Ton, Rauschsperre und Codec-Spender
+
+Daniels Rückmeldung zu 1.3.0: Codec-Test „FEHLT“, kein Ton aus dem Gerät (nur der vorletzte Audio-Schalter macht
+Krach), S-Meter zu hoch, Rauschsperre schließt nie. Alles in der Originalfirmware nachgesehen (in eigenen Worten in
+docs/originalfirmware-analyse.md, Abschnitte NF-Weg, Rauschsperre, AT1846S-Einschaltfolge):
+
+- **FM-Ton:** B18 ist die **Tonquelle**, nicht der Verstärker. Das Original legt B18 bei FM auf 1 (Ton vom AT1846S)
+  und nur bei DMR und Pieptönen auf 0 (Ton aus dem HR_C7000). Die N8-Firmware hatte B18 bei FM auf 0 – der
+  Lautsprecher hing am stummen Prozessorausgang. Jetzt wie im Original, bei DMR-Kanälen automatisch 0.
+- **Ton aus dem Prozessor:** Wiedergabe ist SYS 0x080 **Bit 5** (Bit 4 ist das Mikrofon). Der 1-kHz-Testton nutzt
+  jetzt Bit 5, B18 = 0 und schaltet den Lautsprecher selbst ein. Damit ist der Weg für die DMR-Sprache bereit.
+- **Audio-Test:** Schalter heißen jetzt QUELLE B18 CPU, SCHALTER B21, STUMM AUS B22, RF-NF 0x30, TON 1 KHZ,
+  MIKRO 080.4, CODEC DF.7.
+- **Rauschsperre wie im Original:** Öffnungsschwelle je Frequenzbereich aus dem Abgleich des Geräts (Datenflash ab
+  Byte 0x7A), in den AT1846S geschrieben (Register 0x49) und in der Firmware verglichen. Stufe 1 = Abgleichwert,
+  jede Stufe darüber +2 dB; ohne Abgleich -120 dBm. Die Rauschpegel-Spur nimmt dieselbe Schwelle. INFO zeigt die
+  Schwelle als „Q“ hinter den RSSI-Rohwerten.
+- **AT1846S-Einschaltfolge** Register für Register mit dem Original verglichen: 0x57 = 0x1C00 (war 0x00E0),
+  zusätzlich 0x33 = 0x45F5; Register 0x05 bei 511,875 MHz korrigiert. Die Frequenzformel ist identisch mit dem
+  Original (Hz / 62,5), auch das Original hat keinen Frequenzabgleich.
+- **Codec-Spender:** Die App erkennt die N8-Firmware jetzt am Text im Abbild statt am Dateinamen, lädt v1.06 beim
+  Flashen selbst von Radioddity, wenn sie fehlt (SHA-256 geprüft), und nimmt eine von Hand geladene v1.06 als
+  Spender (die N8-Firmware bleibt gewählt). CODEC-TEST zeigt bei FEHLT Slot-Adresse und erstes Wort
+  (FFFFFFFF = nichts mitgeschrieben).
+- **Bitte zuerst die App auf 1.3.1 aktualisieren, dann flashen.** Ältere Apps schreiben den Codec nicht mit.
+
 ## 1.3.0 – 08.12.2026 – DMR-Codec aus der Spenderfirmware v1.06
 
 Daniels Entscheidung: Der N8schicht-Vocoder ist am GD-73 zu langsam (226,8 ms je 20-ms-Rahmen), der DMR-Codec kommt

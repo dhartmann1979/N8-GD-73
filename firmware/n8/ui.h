@@ -15,6 +15,7 @@ struct ui_status {
 	uint16_t rf_id;
 	int rssi_raw;
 	int rssi_reg; // AT1846S 0x1B ganz (INFO zeigt beide Bytes)
+	int sq_thr;   // Rauschsperre: Öffnungsschwelle als Rohwert (0 = aus)
 };
 
 enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_CODECTEST };
@@ -68,6 +69,8 @@ struct ui_codec {
 	int chip_ack; // Sicherheitschip hat auf 0x7A geantwortet
 	int flag;
 	uint32_t key;
+	uint32_t addr;	// Slot-Adresse im Flash
+	uint32_t word0; // erstes Wort dort (0xFFFFFFFF = leer, nichts mitgeschrieben)
 };
 void ui_codec_result(const struct ui_codec *r);
 int ui_channel_cc(void);			   // Farbcode des DMR-Kanals

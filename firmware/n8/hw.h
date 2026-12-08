@@ -72,7 +72,7 @@
 #define CODEC_B(o) (*(volatile uint8_t *)(uintptr_t)(CODEC + (o)))
 #define SYS_AUDIO REG(SYS + 0x088) // Bit 0: NF-Ausgang an (Lautstärke > 0); Bit 31: Codec noch nicht bereit
 #define SYS_080 REG(SYS + 0x080)
-#define AMP_PIN 18u
+#define ROUTE_PIN 18u // Tonquelle: 1 = AT1846S (FM), 0 = HR_C7000 (DMR, Töne)
 #define AUDIO_PIN 21u
 #define MUTE_PIN 22u
 

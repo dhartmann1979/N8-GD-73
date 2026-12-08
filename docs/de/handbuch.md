@@ -84,7 +84,7 @@ Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bev
 | 12 | S / T | **S** beim Empfang, **T** beim Senden |
 | 13 | S-Meter | 9 Kästchen S1–S9, 4 Kästchen bis +40 dB, Strich = Spitzenwert; beim Senden (Feld „M“) der Mikrofonpegel mit Rohwert, die Spur darunter zeigt die Restzeit |
 | 14 | Wert | S1–S9, +10…+40, „--“ ohne Signal; beim Senden Sekunden bis zur 180-s-Grenze |
-| 15 | Rauschpegel | gepunktete Spur, in Ruhe live: zeigt den Pegel am Empfänger, volle Breite = Squelch-Schwelle. Bei Empfang leer, beim Senden die Restzeit |
+| 15 | Rauschpegel | gepunktete Spur, in Ruhe live: zeigt den Pegel am Empfänger, volle Breite = Squelch-Schwelle (aus dem Abgleich des Geräts wie im Original). Bei Empfang leer, beim Senden die Restzeit |
 | 16 | Belegungsleiste | Tasten als dunkle Badges mit ihrer Aufgabe; Hinweise, Lautstärke, beim Ruf ID und Dauer |
 
 ### DMR-Ruf
@@ -138,7 +138,7 @@ kommt später per CPS ins Gerät.
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
 | CODEC-TEST | zeigt, ob der DMR-Codec aus v1.06 mitgeschrieben wurde (SLOT), ob der Sicherheitschip des Geräts antwortet (CHIP 0X7A) und das Ergebnis der Echtheitsprüfung des Codecs |
-| AUDIO-TEST | schaltet Verstärker, Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton, Aufnahmeweg und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
+| AUDIO-TEST | schaltet Tonquelle B18 (CPU statt AT1846S), Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton (schaltet den Lautsprecher selbst ein), Mikrofonweg und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
 | INFO | Firmware, Zeitquelle (TAKT/APB), Abgleich, Akku (Spannung geschätzt, Messwert, LÄDT/VOLL), RF-Chip, Laufzeit; „USB“ oben, wenn verbunden |
 | AUSSCHALTEN | Gerät aus |

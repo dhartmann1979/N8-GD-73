@@ -20,3 +20,6 @@ uint16_t cal_pa_level_from(const uint8_t *raw, uint32_t hz, int step);
 // Ohne Hardware testbar: Tabellen auswerten
 uint16_t cal_pa_from(const uint8_t *raw, uint32_t hz);
 int cal_check(const uint8_t *raw);
+// Rauschsperre: Öffnungsschwelle in -dBm aus dem Abgleich (Byte 0x7A + 2 * Bereich + breit), 0 = unbekannt
+int cal_sq(uint32_t hz, int wide);
+int cal_sq_from(const uint8_t *raw, uint32_t hz, int wide);

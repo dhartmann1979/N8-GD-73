@@ -7,13 +7,23 @@
 #include "hw.h"
 #include "rf.h"
 
-static int level = 4, open_ = -1;
+static int level = 4, open_ = -1, route_codec, pcm_on;
+
+// B18 wählt die Tonquelle für den Lautsprecherverstärker (nachgesehen 08.12. spät): 1 = analog vom AT1846S (FM),
+// 0 = Ton aus dem HR_C7000 (DMR-Sprache, Pieptöne). Die Originalfirmware legt B18 beim Start und bei jedem
+// FM-Kanal auf 1, bei DMR-Kanälen und während eines Pieptons auf 0. Bis 1.3.0 stand B18 bei FM falsch auf 0.
+static void route_apply(void) { pin_out(GPIO_B, ROUTE_PIN, (route_codec || pcm_on) ? 0 : 1); }
+
+void audio_route(int codec) {
+	route_codec = codec;
+	route_apply();
+}
 
 static void ms(uint32_t n) { delay(40000u * n); }
 
 void audio_init(void) {
-	// Ruhezustand: Verstärker aus (B18 = 1), Audioschalter aus (B21 = 0), stumm (B22 = 1)
-	pin_out(GPIO_B, AMP_PIN, 1);
+	// Ruhezustand: Tonquelle analog (B18 = 1), Audioschalter aus (B21 = 0), stumm (B22 = 1)
+	pin_out(GPIO_B, ROUTE_PIN, 1);
 	pin_out(GPIO_B, AUDIO_PIN, 0);
 	pin_out(GPIO_B, MUTE_PIN, 1);
 	// Grundeinstellung des Basisband-/Audioteils, wie die Originalfirmware sie beim Start VOR dem Codec setzt
@@ -71,14 +81,13 @@ void audio_open(int on) {
 	if (on) {
 		audio_volume(level); // Original: bei offenem Squelch Lautstärke (Codec 0xDF, AT1846S 0x44) neu setzen
 		rf_mute(0);
-		pin_out(GPIO_B, AMP_PIN, 0); // Verstärker an
+		route_apply();
 		pin_out(GPIO_B, AUDIO_PIN, 1);
 		ms(60);
 		pin_out(GPIO_B, MUTE_PIN, 0);
 	} else {
 		pin_out(GPIO_B, MUTE_PIN, 1);
 		pin_out(GPIO_B, AUDIO_PIN, 0);
-		pin_out(GPIO_B, AMP_PIN, 1); // Verstärker aus
 		rf_mute(1);
 	}
 }
@@ -87,13 +96,37 @@ int audio_is_open(void) { return open_ == 1; }
 
 #define PCM_FIFO ((volatile uint8_t *)(uintptr_t)0x16000980u)
 
+// Wiedergabe wie das Original beim Piepton: B18 = 0 (Ton aus dem Prozessor), SYS 0x080 Bit 5 an, dann je 32 Samples
+// in den Tonpuffer, sobald SYS 0x080 Bit 31 frei ist. Bit 4 ist der Aufnahmeweg (Mikrofon), nicht die Wiedergabe.
 void audio_pcm_start(void) {
-	REG(SYS + 0x084) |= 1u;
-	SYS_080 |= 1u << 4;
+	pcm_on = 1;
+	route_apply();
+	SYS_080 |= 1u << 5;
 }
 
 void audio_pcm_stop(void) {
-	SYS_080 &= ~(1u << 4); // SYS 0x084 bleibt 3 wie im Original
+	SYS_080 &= ~(1u << 5); // SYS 0x084 bleibt 3 wie im Original
+	pcm_on = 0;
+	route_apply();
+}
+
+// Kurzer Piepton über den Tonpuffer (blockiert ms Millisekunden), Lautsprecher dabei an
+void audio_beep(int hz, int ms_len) {
+	int was = open_;
+	audio_open(1);
+	audio_pcm_start();
+	uint32_t ph = 0, step = (uint32_t)hz * 65536u / 8000u;
+	for (int n = 0; n < ms_len * 8; n += 32) {
+		int16_t blk[32];
+		for (int i = 0; i < 32; i++, ph += step) {
+			int q = (int)((ph >> 14) & 3u), f = (int)(ph & 0x3FFFu); // Dreieck, reicht für einen Piepton
+			int v = q == 0 ? f : q == 1 ? 0x4000 - f : q == 2 ? -f : f - 0x4000;
+			blk[i] = (int16_t)(v / 2);
+		}
+		if (!audio_pcm_write(blk, 32)) break;
+	}
+	audio_pcm_stop();
+	if (was != 1) audio_open(0);
 }
 
 int audio_pcm_write(const int16_t *s, int n) {
@@ -116,14 +149,16 @@ int audio_pcm_ready(void) { return !(SYS_080 & 0x80000000u); }
 
 // Menü › Audio-Test: jedes Glied des NF-Wegs einzeln schalten (Bits wie AT_* in audio.h)
 void audio_test(unsigned bits) {
-	pin_out(GPIO_B, AMP_PIN, (bits & AT_AMP) ? 0 : 1);
-	pin_out(GPIO_B, AUDIO_PIN, (bits & AT_SWITCH) ? 1 : 0);
-	pin_out(GPIO_B, MUTE_PIN, (bits & AT_UNMUTE) ? 0 : 1);
+	pin_out(GPIO_B, ROUTE_PIN, (bits & (AT_ROUTE | AT_TONE)) ? 0 : 1);
+	// TON schaltet den Lautsprecher selbst mit ein (B21 = 1, B22 = 0), damit er allein hörbar ist
+	pin_out(GPIO_B, AUDIO_PIN, (bits & (AT_SWITCH | AT_TONE)) ? 1 : 0);
+	pin_out(GPIO_B, MUTE_PIN, (bits & (AT_UNMUTE | AT_TONE)) ? 0 : 1);
 	rf_mute(!(bits & AT_RFAF));
-	if (bits & AT_REC) SYS_080 |= 1u << 5; // SYS 0x084 bleibt 3 (Grundeinstellung)
+	if (bits & AT_REC) SYS_080 |= 1u << 4; // Aufnahmeweg (Mikrofon); SYS 0x084 bleibt 3 (Grundeinstellung)
+	else SYS_080 &= ~(1u << 4);
+	if (bits & AT_TONE) SYS_080 |= 1u << 5; // Wiedergabe, Ton aus main.c in den Tonpuffer
 	else SYS_080 &= ~(1u << 5);
-	if (bits & AT_TONE) audio_pcm_start();
-	else audio_pcm_stop();
+	pcm_on = 0;
 	CODEC_B(0xDF) = (uint8_t)((CODEC_B(0xDF) & 0x7Fu) | ((bits & AT_ANALOG) ? 0x80u : 0u));
 	open_ = -1; // danach stellt audio_open den Normalzustand wieder her
 }

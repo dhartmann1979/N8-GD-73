@@ -28,6 +28,16 @@ static uint32_t clock_action;
 static struct dmr_hw_raw dmr_raw;
 static struct dmr_call dmr_call;
 static uint32_t codec_test_at;
+// Rauschsperre wie die Originalfirmware: Öffnungsschwelle (in -dBm) aus dem Abgleich je Frequenzbereich, minus
+// Stufe; Rohwert = 137 - Schwelle (Einheit von AT1846S 0x1B/0x49). Ohne Abgleich 120 dBm. Stufe 1 = empfindlich,
+// jede Stufe 2 dB mehr (Original: 1 dB je Stufe bei 0..9, dort ohne "aus").
+static int sq_thr_set = -1;
+static int sq_open_raw(uint32_t hz, int sq) {
+	int a = cal_sq(hz, 0);
+	if (!a) a = 120;
+	return 137 - a + 2 * (sq > 0 ? sq - 1 : 0);
+}
+
 int main(void);
 
 // Aus fault_entry (entry.S). Merkt sich die Ausnahme und startet main neu; der Schritt, in dem sie passierte,
@@ -166,6 +176,7 @@ int main(void) {
 			if (!dmr_ch && dmr_hw_active()) dmr_hw_stop();
 			rf_dmr(dmr_ch);
 			rf_rx(rx_hz);
+			if (audio) audio_route(dmr_ch); // B18: FM analog, DMR aus dem Prozessor (wie Original)
 			if (dmr_ch) {
 				if (audio) audio_open(0); // kein Vocoder bisher: Lautsprecher bleibt zu
 				dmr_hw_start(ui_channel_cc());
@@ -198,10 +209,12 @@ int main(void) {
 			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - RF_RSSI_OFFSET);
 			rs[rsi++ & 3] = st.rssi_raw < 0 ? 0 : st.rssi_raw;
 			int avg = (rs[0] + rs[1] + rs[2] + rs[3]) / 4, sq = ui_squelch();
-			int thr = 25 + 5 * sq; // Stufe 4 = 45 (Schwelle der Originalfirmware)
+			int thr = sq_open_raw(rx_hz, sq);
+			if (thr != sq_thr_set) rf_sq_threshold(sq_thr_set = thr);
+			st.sq_thr = sq ? thr : 0;
 			if (!sq || avg >= thr) {
 				sq_open = 1, sq_below_at = 0;
-			} else if (avg >= thr - 3) {
+			} else if (avg >= thr - 2) {
 				sq_below_at = 0;
 			} else if (sq_open) {
 				if (!sq_below_at) sq_below_at = now;
@@ -236,7 +249,7 @@ int main(void) {
 			struct codec_auth a;
 			codec_auth_run(&a);
 			struct ui_codec r = {(int)codec_status(), a.runs, {a.ret[0], a.ret[1], a.ret[2]}, a.ms, a.chip_ack, a.flag,
-					     a.key};
+					     a.key, codec_slot_addr(), *(const volatile uint32_t *)(uintptr_t)codec_slot_addr()};
 			ui_codec_result(&r);
 		}
 		// ── Menü › Audio-Test: Schalter anwenden, Ton nachfüllen; danach Normalzustand ──

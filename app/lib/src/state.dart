@@ -26,7 +26,20 @@ class FirmwareFile {
   bool get loaderStarts => hasLoaderSignature(bytes);
   bool get isSonde => !isStock && loaderStarts && bytes.length < 65536 && name.toLowerCase().contains('sonde');
   /// Die eigene N8-GD-73-Firmware aus der App (firmware/n8).
-  bool get isN8 => !isStock && loaderStarts && name.toLowerCase().startsWith('n8-gd73') && !isSonde;
+  /// Erkannt am Text "N8-GD-73 Firmware" im Abbild (nicht am Dateinamen: umbenannte Dateien bekamen bis 1.3.0 keinen
+  /// Codec).
+  bool get isN8 => !isStock && loaderStarts && !isSonde && _contains(bytes, _n8Text);
+  static final _n8Text = 'N8-GD-73 Firmware '.codeUnits;
+  static bool _contains(Uint8List b, List<int> pat) {
+    outer:
+    for (var i = 0; i + pat.length <= b.length; i++) {
+      for (var j = 0; j < pat.length; j++) {
+        if (b[i + j] != pat[j]) continue outer;
+      }
+      return true;
+    }
+    return false;
+  }
   BaseResult get base => findBase(bytes);
 }
 
@@ -308,6 +321,12 @@ class AppState extends ChangeNotifier {
     if (f == null) return false;
     flashPhase = FlashPhase.writing;
     var image = f.bytes;
+    if (f.isN8 && stocks[stock106.version] == null) {
+      // Spender fehlt: v1.06 von Radioddity laden (Prüfsumme wird geprüft), sonst ginge der Codec verloren
+      say('Für den DMR-Codec fehlt die Originalfirmware v1.06 – lade sie jetzt als Spender …');
+      await fetchStock(stock106);
+      busy = false;
+    }
     final donor = stocks[stock106.version];
     if (f.isN8 && donor != null) {
       // DMR-Codec aus der Spenderfirmware v1.06 anhängen (docs/codec.md)
@@ -333,6 +352,18 @@ class AppState extends ChangeNotifier {
     if (f.bytes.isEmpty || f.bytes.length > maxImageSize) {
       say('${f.name}: Größe ${f.bytes.length} Byte passt nicht.', error: true);
       return;
+    }
+    if (f.isStock) {
+      // eigene Originaldatei: im Datenordner merken, v1.06 dient dann als Codec-Spender
+      stocks[f.stockRelease!.version] = f;
+      try {
+        File(p.join(dataDir, f.stockRelease!.fileName)).writeAsBytesSync(f.bytes);
+      } catch (_) {}
+      if (firmware?.isN8 == true) {
+        say('${f.name}: Originalfirmware ${f.stockRelease!.label} erkannt, dient als Codec-Spender. N8-Firmware bleibt gewählt.');
+        notifyListeners();
+        return;
+      }
     }
     firmware = f;
     flashPhase = FlashPhase.idle;

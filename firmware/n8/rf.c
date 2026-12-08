@@ -55,7 +55,7 @@ static uint16_t tx_dac;
 static const uint8_t init_reg[] = {0x04, 0x0A, 0x1F, 0x31, 0x33, 0x34, 0x41, 0x42, 0x43, 0x44, 0x3A, 0x59, 0x47,
 				   0x4F, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x5A, 0x63};
 static const uint16_t init_val[] = {0x0FD0, 0x4C20, 0x1001, 0x0031, 0x44A5, 0x2B8B, 0x470F, 0x1036, 0x00BB, 0x07F7,
-				    0x00C3, 0x0B90, 0x7F2F, 0x2C62, 0x0094, 0x2A18, 0x0081, 0x0B02, 0x00E0, 0x8405,
+				    0x00C3, 0x0B90, 0x7F2F, 0x2C62, 0x0094, 0x2A18, 0x0081, 0x0B02, 0x1C00, 0x8405,
 				    0x0ADD, 0x3FFF};
 // Satz für 12,5 kHz (Tabellenzeile 0 der Originalfirmware), auch beim Frequenzwechsel geschrieben
 static const uint8_t band_reg[] = {0x15, 0x32, 0x3A, 0x3C, 0x3F, 0x48, 0x60, 0x62, 0x65, 0x66, 0x7F, 0x06,
@@ -74,7 +74,7 @@ static void path_rx(void) {
 // Register 0x05 hängt von der Frequenz ab: an Vielfachen von 11,375 MHz (409,5 ... 511,875 MHz) schaltet die
 // Originalfirmware um, sonst 0x8763.
 static uint16_t reg05(uint32_t hz) {
-	if (hz == 455000000u) return 0x8643;
+	if (hz == 455000000u || hz == 511875000u) return 0x8643;
 	if (hz >= 409500000u && hz <= 511875000u && (hz - 409500000u) % 11375000u == 0) return 0x8543;
 	return 0x8763;
 }
@@ -116,6 +116,7 @@ int rf_init(void) {
 	wr(0x30, 0x4006);
 	ms(100);
 	wr(0x40, 0x0031);
+	wr(0x33, 0x45F5);
 	for (unsigned i = 0; i < sizeof band_reg; i++) wr(band_reg[i], band_val[i]);
 	return 1;
 }
@@ -217,6 +218,20 @@ void rf_tx_off(uint32_t rx_hz) {
 }
 
 int rf_tx_active(void) { return tx_on_hz != 0; }
+
+// Rauschsperre im AT1846S: Register 0x49 Bits 13:7 Öffnen, 6:0 Schließen, Einheit wie 0x1B (Rohwert = 137 + dBm),
+// geschrieben wie die Originalfirmware (Schließen 1 dB unter Öffnen).
+void rf_sq_threshold(int open_raw) {
+	if (!present) return;
+	if (open_raw < 1) open_raw = 1;
+	if (open_raw > 127) open_raw = 127;
+	wr(0x49, (uint16_t)((open_raw << 7) | (open_raw - 1)));
+}
+
+int rf_sq_cmp(void) {
+	int v = present ? rd(0x1C) : -1;
+	return v < 0 ? -1 : v;
+}
 
 int rf_rssi_reg(void) { return present ? rd(0x1B) : -1; }
 

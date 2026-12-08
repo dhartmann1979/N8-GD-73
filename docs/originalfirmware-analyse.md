@@ -238,9 +238,40 @@ In eigenen Worten, nur Abläufe und Registerwerte:
   0x80 (0x8E, 0x88, 0x82, 0xBC, 0xB7, 0xB4, 0xB0, 0xAE, 0xAA); AT1846S 0x44 = 0x0700 | (0x00 … 0xEE, siehe
   [at1846s.md](at1846s.md)); SYS 0x080 Bit 7 wieder löschen. In der digitalen Betriebsart nur der Codec-Pegel.
 - **Lautsprecher bei belegtem Kanal:** B21 = 1, 60 ms warten, B22 = 0; zum Stummschalten B22 = 1, B21 = 0. Beim Start
-  B22 = 1, B21 = 0. Der **NF-Verstärker B18 ist bei 0 an** (Funktion „Lautsprecher an“ legt B18 auf 0).
-  B21/B22 sind damit **vermutlich keine LEDs**, sondern Audioschalter und Stummschaltung (die 60 ms Pause dazwischen
-  passt zu einem Schutz gegen Knacken). Leuchtet am Gerät beim Empfang stattdessen eine LED, sind es doch LEDs.
+  B22 = 1, B21 = 0. B21/B22 sind Audioschalter und Stummschaltung (die 60 ms Pause dazwischen passt zu einem Schutz
+  gegen Knacken).
+- **B18 ist die Tonquelle, kein Verstärker-Ein (korrigiert 08.12.2026 spät):** Die Funktion, die B18 schaltet, legt
+  bei Argument 0 B18 = 1 und bei Argument 1 B18 = 0. Beim Start und bei jedem **FM-Kanal** ruft das Original sie mit
+  0 auf (**B18 = 1, Ton analog vom AT1846S**), bei **DMR-Kanälen** und für die Dauer eines **Pieptons** mit 1
+  (**B18 = 0, Ton aus dem HR_C7000**). Bis 1.3.0 legte die N8-Firmware B18 bei FM auf 0 – damit hing der Lautsprecher
+  am (stummen) Prozessorausgang, deshalb kam kein FM-Ton.
+- **Piepton / Ton aus dem Prozessor:** B18 = 0, Lautsprecher an (B21/B22 wie oben), SYS 0x3B0 Bit 5 und **SYS 0x080
+  Bit 5** setzen (Wiedergabe). Dann je 32 Samples (16 Bit, 8 kHz) in den Tonpuffer 0x16000980–0x160009BF, jeweils
+  erst wenn SYS 0x080 Bit 31 frei ist. Danach Bit 5 löschen und B18 zurück. **Bit 4** von SYS 0x080 ist der
+  Aufnahmeweg (Mikrofon), nicht die Wiedergabe – die N8-Firmware hatte bis 1.3.0 Bit 4 für den Testton benutzt.
+  Daniels Audio-Test passt dazu: nur der Schalter mit Bit 5 machte Krach (Puffer ohne Daten).
+
+## Rauschsperre (nachgesehen am 08.12.2026 spät)
+
+- Das Original schreibt die Schwellen in **AT1846S 0x49**: Bits 13:7 Öffnen, Bits 6:0 Schließen, beide in der
+  Einheit von 0x1B (Rohwert = 137 + dBm, wie im Datenblatt). Schließen liegt 1 dB unter Öffnen.
+- Die Öffnungsschwelle in -dBm steht im **Abgleich** (154 Byte aus dem Datenflash) ab **Byte 0x7A**: je
+  Frequenzbereich zwei Bytes (12,5 / 25 kHz), Bereiche bis 405,025 / 415,025 / … / 475,025 MHz (erste Stützstelle,
+  die nicht unter der Frequenz liegt; darüber die letzte). Davon zieht das Original die Squelch-Stufe des Kanals ab.
+- Bei offenem Squelch 0x30 = 0x40A6 (NF frei), sonst 0x4026; bei 25-kHz-Kanälen 0x70A6/0x7026.
+- **N8-Firmware ab 1.3.1:** Schwelle aus dem Abgleich (ohne Abgleich -120 dBm), jede Stufe über 1 hebt sie um 2 dB;
+  0x49 wird wie im Original geschrieben, der Vergleich läuft zusätzlich in der Firmware über den gemittelten
+  RSSI (offen ab Schwelle, zu nach 150 ms unter Schwelle − 2). INFO zeigt sie als „Q“ hinter den Rohwerten.
+
+## AT1846S-Einschaltfolge (nachgeprüft am 08.12.2026 spät)
+
+- Register für Register mit der eigenen Folge verglichen: **0x57 muss 0x1C00 sein** (die N8-Firmware hatte bis 1.3.0
+  0x00E0), nach 0x40 = 0x0031 folgt noch 0x33 = 0x45F5. Der Rest stimmt, auch die Bandtabelle (Zeile 0 = 12,5 kHz;
+  Zeile 1 für 25 kHz hat u. a. 0x48 = 0x1F3C).
+- **Frequenz:** gleiche Formel wie die N8-Firmware (Hz / 62,5, 30 Bit in 0x29/0x2A), kein Abgleich-Versatz. Der
+  Quarz-DAC (Kanal +0x10) bleibt beim Original fest auf 1950; die Funktion zum Ändern wird nirgends aufgerufen.
+- **0x05** je Frequenz: 0x8543 an Vielfachen von 11,375 MHz (409,5 … 500,5 MHz sowie 136,5 / 147,875 / 159,25 MHz),
+  0x8643 bei 455 / 511,875 / 170,625 MHz, sonst 0x8763. 1.3.1 korrigiert 511,875 MHz.
 
 ## Senden (nachgesehen am 08.12.2026)
 

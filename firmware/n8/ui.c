@@ -17,6 +17,7 @@ static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel;
 static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
+static int sq_thr_now;
 static int volume = 4, squelch = 4, tx_enabled, mic = 3;
 static int bat_raw = -1, bat_lvl = 3, bat_chg; // Akku: Messwert, Stufe (bat.h), Ladegerät steckt
 static uint32_t vol_shown_at;
@@ -436,9 +437,9 @@ static void s_meter(int y, uint32_t now) {
 		return;
 	}
 	if (sq_open || (ui_channel_dmr() && dmr_now && dmr_now->active)) return; // Empfang: leer
-	// Ruhe: Rauschpegel live (Daniel, 08.12. abends), volle Breite = Squelch-Schwelle (Rohwert 25 + 5 × Stufe)
+	// Ruhe: Rauschpegel live (Daniel, 08.12. abends), volle Breite = Squelch-Schwelle (Rohwert aus main.c)
 	(void)snr_v;
-	int thr = 25 + 5 * (squelch ? squelch : 4), raw = rssi_now <= -200 ? 0 : rssi_now + RF_RSSI_OFFSET;
+	int thr = sq_thr_now > 0 ? sq_thr_now : 20, raw = rssi_now <= -200 ? 0 : rssi_now + RF_RSSI_OFFSET;
 	int sw = raw <= 0 ? 0 : raw >= thr ? w : w * raw / thr;
 	gfx_fill(x0, ty, sw, 2, 1);
 }
@@ -803,7 +804,7 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 		line(30 + 9, "AKKU", b);
 	}
 	if (st->rf) {
-		char r[16] = "AT";
+		char r[24] = "AT";
 		gfx_fmt_hex(r + 2, st->rf_id, 4);
 		int n = 6;
 		r[n++] = ' ', r[n++] = 'R';
@@ -811,6 +812,11 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 		while (r[n]) n++;
 		r[n++] = '/';
 		gfx_fmt_uint(r + n, st->rssi_reg < 0 ? 0 : (uint32_t)(st->rssi_reg & 0xFF));
+		if (st->sq_thr) {
+			while (r[n]) n++;
+			r[n++] = ' ', r[n++] = 'Q';
+			gfx_fmt_uint(r + n, (uint32_t)st->sq_thr);
+		}
 		line(48, "RF", r);
 	} else {
 		line(48, "RF", "KEINE ANTWORT");
@@ -896,9 +902,15 @@ static void draw_codectest(void) {
 	}
 	line(12, "SLOT V1.06", slot[r->slot & 3]);
 	if (r->slot != 3) {
-		gfx_text_center(30, "OHNE CODEC GEFLASHT?", 1);
-		gfx_text_center(40, "APP: V1.06 LADEN", 1);
-		gfx_text_center(50, "UND NEU SCHREIBEN", 1);
+		gfx_fmt_hex(t, r->addr, 7);
+		char *q = t;
+		while (*q) q++;
+		*q++ = ' ';
+		gfx_fmt_hex(q, r->word0, 8);
+		line(21, "ADR", t);
+		gfx_text_center(33, r->word0 == 0xFFFFFFFFu ? "NICHTS MITGESCHRIEBEN" : "SLOT BESCH\x01" "DIGT", 1);
+		gfx_text_center(43, "APP 1.3.1+: FLASHEN", 1);
+		gfx_text_center(53, "HOLT V1.06 SELBST", 1);
 		return;
 	}
 	line(21, "CHIP 0X7A", r->chip_ack ? "ANTWORTET" : "STUMM");
@@ -928,8 +940,8 @@ static void draw_off(uint32_t now) {
 
 // Audio-Test: sieben Schalter des NF-Wegs, ▲▼ wählen, MENU schalten, P1 alle an/aus. Lautstärke mit + / −.
 static void draw_audiotest(void) {
-	static const char *const n[7] = {"VERST\x01RKER B18", "SCHALTER B21", "STUMM AUS B22", "RF-NF 0x30",
-					 "TON 1 KHZ", "AUFNAHME 084", "CODEC DF.7"};
+	static const char *const n[7] = {"QUELLE B18 CPU", "SCHALTER B21", "STUMM AUS B22", "RF-NF 0x30",
+					 "TON 1 KHZ", "MIKRO 080.4", "CODEC DF.7"};
 	char v[12] = "LAUT ";
 	gfx_fmt_uint(v + 5, (uint32_t)volume);
 	bar("AUDIO", v);
@@ -942,6 +954,7 @@ static void draw_audiotest(void) {
 }
 
 void ui_draw(const struct ui_status *st, uint32_t now) {
+	sq_thr_now = st->sq_thr;
 	now_draw = now;
 	gfx_clear();
 	switch (screen) {

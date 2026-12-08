@@ -122,3 +122,19 @@ uint16_t cal_pa_level_from(const uint8_t *r, uint32_t hz, int step) {
 }
 
 uint16_t cal_pa_level(uint32_t hz, int step) { return ok ? cal_pa_level_from(raw, hz, step) : 0; }
+
+// Rauschsperre wie die Originalfirmware (nachgesehen 08.12. spät): je Frequenzbereich ein Byte ab 0x7A, zwei
+// Spalten (12,5 / 25 kHz). Stützstellen 405,025 ... 475,025 MHz; genommen wird die erste Stützstelle, die nicht
+// unter der Frequenz liegt (ab der achten immer die letzte). Wert = Öffnungsschwelle in -dBm.
+static const uint32_t sq_points[8] = {405025000u, 415025000u, 425025000u, 435025000u,
+				      445025000u, 455025000u, 465025000u, 475025000u};
+
+int cal_sq_from(const uint8_t *r, uint32_t hz, int wide) {
+	unsigned i = 0;
+	while (i < 8 && sq_points[i] < hz) i++;
+	if (i > 7) i = 7;
+	int v = r[0x7A + 2 * i + (wide ? 1 : 0)];
+	return v >= 90 && v <= 136 ? v : 0; // leer oder unplausibel: 0
+}
+
+int cal_sq(uint32_t hz, int wide) { return ok ? cal_sq_from(raw, hz, wide) : 0; }
