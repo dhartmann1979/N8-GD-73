@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.16: schlanke Belegungsleiste** (Taste als dunkles Badge, Aufgabe in kleiner Schrift; links MENU, rechts P1/PTT).
+> **Neu in 0.17: immer 1 Pixel Luft** zwischen allen Bereichen (Gestaltungsregel, gilt für alle Ansichten).
+> **0.16: schlanke Belegungsleiste** (Taste als dunkles Badge, Aufgabe in kleiner Schrift; links MENU, rechts P1/PTT).
 > **0.15: schlanke Zonen- und Statuszeile** (kleine 3×5-Schrift, Großbuchstaben).
 > **0.14: weiche große Schrift** (Kantenglättung nach Scale2x/EPX bei doppelter Größe).
 > **0.13: schlankere Badges** (TS/CC/Leistung/Raster in kleiner Schrift, 7 Punkte hoch, runde Ecken; Rauschabstand-Spur bleibt beim Empfang stehen, nur leer).
@@ -26,6 +27,14 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 > 70-cm-Simplex-Kanälen (AFU), immer mit der **kleinsten Leistung** aus dem Abgleich des Geräts und höchstens
 > **180 s** am Stück. Fehlt der Abgleich, sendet die Firmware nicht. Erste Sendeversuche nur in eine Dummy-Last.
 > Zurück zur Originalfirmware geht es jederzeit: PTT halten, einschalten, v1.06 schreiben.
+
+## Gestaltungsregeln (Daniel, 08.12.2026)
+
+- Zwischen allen Abteilen und Bereichen der Anzeige immer mindestens **1 Pixel Luft** (auch zu Linien, Rahmen und
+  Bildlaufleisten).
+- Leisten laufen durch und werden nicht unterbrochen.
+- Kleine 3×5-Schrift für Zone, Status und Belegungsleiste; schlanke Badges (7 Punkte hoch, runde Ecken); große Schrift
+  geglättet.
 
 ## Leitlinie (Daniel, 08.12.2026)
 

@@ -2,6 +2,17 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.17 – 08.12.2026 – N8-Firmware 0.17: immer 1 Pixel Luft
+
+Neue feste Gestaltungsregel von Daniel: zwischen allen Abteilen mindestens ein Pixel Luft. Alle Ansichten nachgezogen:
+
+- **Hauptanzeige:** Kanalname eine Zeile höher, Frequenz-/TG-Zeile mit Badges eine Zeile höher, Trennlinie über dem
+  S-Meter eine Zeile höher – die Skalenziffern berühren die Linie nicht mehr.
+- **Menü:** Werte rechts (AN, 4, FREI FM) und der markierte Balken halten 1 Pixel Abstand zur Bildlaufleiste.
+- **Kontakte / Sprechgruppen:** 5 Zeilen à 10 Punkte statt 6 à 9 – zwischen Schrift und gepunkteter Trennlinie ist
+  jetzt oben und unten Luft.
+- Regeln stehen in docs/firmware.md („Gestaltungsregeln“).
+
 ## 0.6.16 – 08.12.2026 – N8-Firmware 0.16: schlanke Belegungsleiste
 
 - **Belegungsleiste unten** in der kleinen Schrift wie die Zonenzeile: die Taste als dunkles Badge mit runden Ecken
