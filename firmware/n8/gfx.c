@@ -65,12 +65,41 @@ static void glyph_smooth2(int x, int y, const uint8_t *g) {
 		}
 }
 
+// Vierfache Größe weich: zweimal EPX hintereinander (Scale4x), für das Startlogo
+static void glyph_smooth4(int x, int y, const uint8_t *g) {
+	uint8_t m[14][10]; // erst doppelt (EPX) in ein Zwischenbild ...
+	for (int cy = 0; cy < 7; cy++)
+		for (int cx = 0; cx < 5; cx++) {
+			int p = glyph_px(g, cx, cy), a = glyph_px(g, cx, cy - 1), b = glyph_px(g, cx + 1, cy);
+			int c = glyph_px(g, cx - 1, cy), d = glyph_px(g, cx, cy + 1);
+			m[2 * cy][2 * cx] = (uint8_t)(c == a && c != d && a != b ? a : p);
+			m[2 * cy][2 * cx + 1] = (uint8_t)(a == b && a != c && b != d ? b : p);
+			m[2 * cy + 1][2 * cx] = (uint8_t)(d == c && d != b && c != a ? c : p);
+			m[2 * cy + 1][2 * cx + 1] = (uint8_t)(b == d && b != a && d != c ? d : p);
+		}
+	for (int cy = 0; cy < 14; cy++) // ... dann noch einmal doppelt auf den Schirm
+		for (int cx = 0; cx < 10; cx++) {
+			int p = m[cy][cx], a = cy ? m[cy - 1][cx] : 0, b = cx < 9 ? m[cy][cx + 1] : 0;
+			int c = cx ? m[cy][cx - 1] : 0, d = cy < 13 ? m[cy + 1][cx] : 0;
+			int px = x + 2 * cx, py = y + 2 * cy;
+			if (c == a && c != d && a != b ? a : p) gfx_pixel(px, py, 1);
+			if (a == b && a != c && b != d ? b : p) gfx_pixel(px + 1, py, 1);
+			if (d == c && d != b && c != a ? c : p) gfx_pixel(px, py + 1, 1);
+			if (b == d && b != a && d != c ? d : p) gfx_pixel(px + 1, py + 1, 1);
+		}
+}
+
 int gfx_text(int x, int y, const char *s, int scale) {
 	for (; *s; s++) {
 		const uint8_t *g = font5x7[(uint8_t)*s & 0x7F];
 		if (scale == 2) {
 			glyph_smooth2(x, y, g);
 			x += 12;
+			continue;
+		}
+		if (scale == 4) {
+			glyph_smooth4(x, y, g);
+			x += 24;
 			continue;
 		}
 		for (int cx = 0; cx < 5; cx++)

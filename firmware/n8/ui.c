@@ -210,11 +210,29 @@ static void bar(const char *left, const char *mid) {
 	gfx_invert(0, 0, 128, 9);
 }
 
+// Startlogo im N8-Stil: Mond mit Sternen links, groß und geglättet „N8“, darunter GD-73 und die Version
+static void boot_star(int x, int y, int big) {
+	gfx_pixel(x, y, 1), gfx_pixel(x - 1, y, 1), gfx_pixel(x + 1, y, 1), gfx_pixel(x, y - 1, 1), gfx_pixel(x, y + 1, 1);
+	if (big) gfx_pixel(x - 2, y, 1), gfx_pixel(x + 2, y, 1), gfx_pixel(x, y - 2, 1), gfx_pixel(x, y + 2, 1);
+}
 static void draw_boot(void) {
 	gfx_rect(0, 0, 128, 64);
-	gfx_text_center(6, "N8", 4);
-	gfx_text_center(40, "GD-73", 1);
-	gfx_text_center(50, "FIRMWARE " FW_VERSION, 1);
+	gfx_pixel(0, 0, 0), gfx_pixel(127, 0, 0), gfx_pixel(0, 63, 0), gfx_pixel(127, 63, 0);
+	const int cx = 25, cy = 27, r = 15, ox = cx + 7, oy = cy - 5, r2 = 13; // Sichel: Kreis minus versetzter Kreis
+	for (int y = cy - r; y <= cy + r; y++)
+		for (int x = cx - r; x <= cx + r; x++) {
+			int dx = x - cx, dy = y - cy, ex = x - ox, ey = y - oy;
+			if (dx * dx + dy * dy <= r * r && ex * ex + ey * ey > r2 * r2) gfx_pixel(x, y, 1);
+		}
+	boot_star(42, 10, 1);
+	boot_star(37, 28, 0);
+	boot_star(47, 22, 0);
+	gfx_text(59, 7, "N8", 4); // zweimal versetzt = fett wie im N8-Logo
+	gfx_text(61, 7, "N8", 4);
+	gfx_text(60, 7, "N8", 4);
+	gfx_text(82 - gfx_text_width("GD-73", 1) / 2, 40, "GD-73", 1);
+	const char *v = "FIRMWARE " FW_VERSION;
+	gfx_small((128 - gfx_small_width(v)) / 2, 54, v);
 }
 
 // ───────────── Hauptanzeige im Aufbau des N8-GD-88 (schwarzweiß, 128 × 64) ─────────────
