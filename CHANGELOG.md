@@ -2,6 +2,17 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.0.1 – 08.12.2026 – Startlogo, Iconset und Banner
+
+Daniel hat das neue Erscheinungsbild freigegeben; es gilt ab jetzt überall.
+
+- **Startlogo der Firmware 1.0.1:** Mondsichel mit Sternen, fettes geglättetes „N8“ (Scale4x), darunter GD-73 und die
+  Version in der kleinen Schrift.
+- **Iconset N8-GD-73** (Nachtblau, hellblauer Mond mit Sternen, Handfunkgerät) in 16–1024 px und als .ico – jetzt das
+  App-Symbol unter Linux, Windows und macOS sowie die Web-Symbole in `docs/icons`.
+- **Bannerlogos** 21:9, 4:1 und breites Logo in `docs/branding`; das README zeigt das 4:1-Banner. Alles erzeugt
+  `tools/branding.py`.
+
 ## 1.0.0 – 08.12.2026 – First Release: N8-Firmware 1.0 mit Handbuch
 
 Das erste richtige Release des N8-GD-73: eigene Firmware im N8-Design für das Radioddity GD-73 und das PC-Werkzeug

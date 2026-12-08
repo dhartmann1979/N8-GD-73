@@ -18,6 +18,8 @@ if [ -z "${DIST:-}" ] || [ -f "$DIST/N8-GD-73-macos.zip" ]; then MAC="| macOS | 
 "; fi
 
 cat <<TXT
+<p align="center"><img src="https://raw.githubusercontent.com/$REPO/$TAG/docs/branding/banner-4x1.png" width="800" alt="N8-GD-73"></p>
+
 ## Download
 
 | System | Datei |
