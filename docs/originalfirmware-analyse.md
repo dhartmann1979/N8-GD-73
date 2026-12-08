@@ -200,7 +200,7 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 | P1 | Matrix: Spalte B24 (56) × Zeile B15 (47) |
 | Pfeil ab | Matrix: Spalte B24 (56) × Zeile B16 (48) |
 | P2 | Matrix: Spalte B24 (56) × Zeile B14 (46) |
-| Kopfhörer | C16 (80), wechselt beim Stecken; welcher Pegel „gesteckt“ bedeutet, wird noch bestätigt |
+| Kopfhörer/Headset-Buchse | **keine Steckererkennung.** Beim Stecken zucken nur kurz B11 (PTT, die Buchse führt die PTT-Leitung eines Headsets parallel zur eingebauten PTT) und C16 (80, Impuls von etwa 50 ms, vermutlich Kontaktberührung an der Mikrofon-/Tonleitung). Ein dauerhafter Pegel „gesteckt“ existiert nicht |
 
 Die Matrix hat also 2 Spalten × 3 Zeilen. So fragt die eigene Firmware sie ab: Zeilen B14–B16 als Eingänge mit
 Pull-up, eine Spalte nach der anderen als Ausgang auf 0 legen, die übrigen Spalten als Eingang lassen. Eine Zeile,
