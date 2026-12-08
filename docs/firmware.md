@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.17: immer 1 Pixel Luft** zwischen allen Bereichen (Gestaltungsregel, gilt für alle Ansichten).
+> **Neu in 0.18: Zeitschlitz-Badge** TS1, TS2 oder TS1/2 auf allen DMR-Kanälen.
+> **0.17: immer 1 Pixel Luft** zwischen allen Bereichen (Gestaltungsregel, gilt für alle Ansichten).
 > **0.16: schlanke Belegungsleiste** (Taste als dunkles Badge, Aufgabe in kleiner Schrift; links MENU, rechts P1/PTT).
 > **0.15: schlanke Zonen- und Statuszeile** (kleine 3×5-Schrift, Großbuchstaben).
 > **0.14: weiche große Schrift** (Kantenglättung nach Scale2x/EPX bei doppelter Größe).
@@ -84,6 +85,8 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | Menü › DMR-Test: Rohwerte des Basisbands | Menü › Vocoder-Test (Beispielwerte) | Menü › Betrieb (auch P1) |
 | ![Frei DMR PMR 1](screenshots/firmware/21-frei-dmr-pmr1.png) | ![Frei DMR Ruf](screenshots/firmware/22-frei-dmr-ruf.png) | |
 | Frei DMR: PMR446 Kanal 1 in Ruhe | Frei DMR: Ruf auf PMR446 | |
+| ![DMR direkt](screenshots/firmware/26-dmr-direkt.png) | | |
+| AFU DMR direkt: TS1/2 | | |
 | ![LED-Test](screenshots/firmware/24-led-test.png) | ![Hinweis](screenshots/firmware/25-hinweis.png) | |
 | Menü › LED-Test: B0/B1 einzeln | Hinweis bleibt bis zur Bestätigung (LED blitzt gelb) | |
 

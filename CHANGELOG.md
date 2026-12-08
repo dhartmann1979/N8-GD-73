@@ -2,6 +2,12 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.18 – 08.12.2026 – N8-Firmware 0.18: Zeitschlitz-Badge
+
+- **TS-Badge auf allen DMR-Kanälen:** TS1 oder TS2 auf Relaiskanälen, **TS1/2** im Direktbetrieb mit beiden
+  Zeitschlitzen (AFU-Kanal „DMR DIREKT“) und in Frei DMR auf PMR446. Auch beim laufenden Ruf steht das Badge rechts.
+- Rauschabstand-Spur bleibt auch bei einem DMR-Ruf leer (bisher nur bei offenem FM-Squelch).
+
 ## 0.6.17 – 08.12.2026 – N8-Firmware 0.17: immer 1 Pixel Luft
 
 Neue feste Gestaltungsregel von Daniel: zwischen allen Abteilen mindestens ein Pixel Luft. Alle Ansichten nachgezogen:

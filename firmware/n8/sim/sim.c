@@ -245,6 +245,15 @@ int main(void) {
 	shot("25-hinweis");
 	tap(K_ESC);
 
+	// AFU DMR-Direktkanal: beide Zeitschlitze (TS1/2)
+	tap(K_P1);
+	tap(K_UP);
+	tap(K_UP);
+	tap(K_UP);
+	ui_dmr(0);
+	run(500);
+	shot("26-dmr-direkt");
+
 	press(K_POWER);
 	run(3100);
 	shot("11-aus");

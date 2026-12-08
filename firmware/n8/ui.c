@@ -30,7 +30,7 @@ static enum key_event last_ev;
 
 // Kanallisten nur zur Anzeige (kein Funk in 0.1). Frequenzen in kHz.
 // AFU-Kanäle (fest, bis das CPS die Kanalliste schreibt). tx = 0: Relaisausgabe, nur hören. DMR-Kanäle: noch nur
-// Anzeige, Senden in DMR folgt.
+// Anzeige, Senden in DMR folgt. ts: 1 oder 2, 0 = beide Zeitschlitze (Direktbetrieb).
 struct chan {
 	uint32_t khz;
 	const char *name;
@@ -39,7 +39,7 @@ struct chan {
 };
 static const struct chan afu_list[] = {
 	{433500, "ANRUF 70CM", 1, 0, 0, 0, 0},	 {433400, "SIMPLEX", 1, 0, 0, 0, 0},
-	{433600, "SIMPLEX", 1, 0, 0, 0, 0},	 {433450, "DMR DIREKT", 1, 1, 1, 1, 9},
+	{433600, "SIMPLEX", 1, 0, 0, 0, 0},	 {433450, "DMR DIREKT", 1, 1, 0, 1, 9},
 	{438400, "RELAIS", 0, 0, 0, 0, 0},	 {439100, "RELAIS DMR", 0, 1, 1, 1, 262},
 };
 #define AFU_N (int)(sizeof afu_list / sizeof afu_list[0])
@@ -332,7 +332,7 @@ static void s_meter(int y, uint32_t now) {
 	// Gepunktete Spur, beim Empfang und Senden bleibt sie stehen, nur leer (Daniel, 08.12.)
 	int ty = y + 12;
 	for (int x = x0; x < x0 + w; x += 2) gfx_pixel(x, ty + 1, 1);
-	if (tx_state == UI_TX_ON || sq_open) return;
+	if (tx_state == UI_TX_ON || sq_open || (ui_channel_dmr() && dmr_now && dmr_now->active)) return; // Empfang: leer
 	int sv = snr_v, sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
 	gfx_fill(x0, ty, sw, 2, 1);
 }
@@ -340,6 +340,11 @@ static void s_meter(int y, uint32_t now) {
 void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
 void ui_dmr_raw(const struct dmr_hw_raw *r) { dmr_raw = r; }
 void ui_voc_result(uint32_t ms, uint32_t hash, int tone) { voc_ms = ms, voc_hash = hash, voc_tone = tone, voc_state = 2; }
+// Zeitschlitz-Badge: TS1, TS2 oder TS1/2 (Direktbetrieb, beide Schlitze; Freifunk-DMR auf PMR446 immer beide)
+static const char *ts_text(void) {
+	if (!afu || !afu_list[channel].ts) return "TS1/2";
+	return afu_list[channel].ts == 2 ? "TS2" : "TS1";
+}
 int ui_channel_cc(void) { return afu ? (afu_list[channel].dmr ? afu_list[channel].cc : 0) : (pmr_dmr ? 1 : 0); }
 int ui_channel_dmr(void) { return afu ? afu_list[channel].dmr : pmr_dmr; }
 
@@ -461,7 +466,7 @@ static void draw_main(uint32_t now) {
 	if (call) {
 		nm[14] = 0;
 		gfx_text(0, 32, nm[0] ? nm : (call->group ? "Gruppenruf" : "Einzelruf"), 1);
-		chip(128, 32, afu && afu_list[channel].ts == 2 ? "TS2" : "TS1");
+		chip(128, 32, ts_text());
 	} else if (is_dmr && afu) {
 		const struct chan *c = &afu_list[channel];
 		f[0] = '\x13', f[1] = 'T', f[2] = 'G', f[3] = ' ';
@@ -469,7 +474,7 @@ static void draw_main(uint32_t now) {
 		gfx_text(0, 32, f, 1);
 		int cx = chip(128, 32, "0.5W");
 		cx = chip(cx - 2, 32, c->cc ? "CC1" : "CC0");
-		chip(cx - 2, 32, c->ts == 2 ? "TS2" : "TS1");
+		chip(cx - 2, 32, ts_text());
 	} else {
 		if (afu) {
 			gfx_fmt_fixed(f + 1, afu_list[channel].khz, 3);
@@ -480,7 +485,8 @@ static void draw_main(uint32_t now) {
 		f[0] = '\x13';
 		gfx_text(0, 32, f, 1);
 		int cx = chip(128, 32, "0.5W");
-		chip(cx - 2, 32, is_dmr ? "CC1" : "12.5K");
+		cx = chip(cx - 2, 32, is_dmr ? "CC1" : "12.5K");
+		if (is_dmr) chip(cx - 2, 32, ts_text());
 	}
 	gfx_hline(0, 40, 128); // Regel (Daniel): zwischen allen Bereichen mindestens 1 Pixel Luft
 	s_meter(42, now);
