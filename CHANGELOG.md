@@ -2,6 +2,15 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.15 – 08.12.2026 – N8-Firmware 0.15: schlanke Zonen- und Statuszeile
+
+- **Zonenzeile** (z. B. „SIMPLEX 70CM“, beim Ruf „→TG 262 DEUTSCHLAND“) und Zähler (1/6) in der kleinen 3×5-Schrift,
+  Großbuchstaben; lange Ziele werden passend gekürzt statt nach Zeichenzahl. Dadurch passt jetzt meist der ganze Name.
+- **Statuszeile:** Betriebsart (FM/DMR, AFU/FREI) und Lautstärkestufe ebenfalls klein; Lautsprecher- und Akku-Symbol
+  bleiben.
+- Kleine Schrift um J, Q, X, Ä, Ö, Ü, Pfeil, Doppelpunkt, Plus und Klammern ergänzt; Kleinbuchstaben werden groß
+  dargestellt.
+
 ## 0.6.14 – 08.12.2026 – N8-Firmware 0.14: weiche große Schrift
 
 - **Große Schrift weicher** (Daniel): Die doppelt große Schrift (Kanalname, Rufzeichen, Testseiten) wird nicht mehr nur

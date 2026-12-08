@@ -393,11 +393,12 @@ static void draw_main(uint32_t now) {
 	const char *state = tx_state == UI_TX_ON ? "SENDEN" : (call || (!is_dmr && sq_open)) ? "EMPFANG" : "RUHE";
 	// Kopfleiste durchgehend dunkel; der Zustand steht klein in einem hellen Rahmen mit runden Ecken (Daniel, 08.12.)
 	int bw = gfx_small_width(state) + 6; // helles Feld mit runden Ecken, rundum vom dunklen Rand umschlossen
-	int x = gfx_text(bw + 6, 1, is_dmr ? "DMR" : "FM", 1);
-	gfx_text(x + 5, 1, afu ? "AFU" : "FREI", 1);
+	int x = gfx_small(bw + 7, 2, is_dmr ? "DMR" : "FM");
+	gfx_small(x + 4, 2, afu ? "AFU" : "FREI");
 	{
-		char v[4] = {'\x14', (char)('0' + volume), 0};
-		gfx_text(128 - 2 - 5 - 4 - gfx_text_width(v, 1), 1, v, 1); // Lautsprecher + Stufe, daneben Akku
+		char v[2] = {(char)('0' + volume), 0};
+		gfx_small(128 - 2 - 5 - 4 - 3, 2, v); // Stufe klein, davor Lautsprecher, daneben Akku
+		gfx_text(128 - 2 - 5 - 4 - 3 - 2 - 5, 1, "\x14", 1);
 		gfx_text(128 - 2 - 5, 1, "\x07", 1);
 	}
 	gfx_invert(0, 0, 128, 9);
@@ -413,16 +414,20 @@ static void draw_main(uint32_t now) {
 		f[k++] = '/';
 		gfx_fmt_uint(f + k, (uint32_t)n);
 	}
-	int cw = gfx_text_width(f, 1);
+	int cw = gfx_small_width(f); // Zonenzeile schlank in kleiner Schrift (Daniel, 08.12.)
 	if (call) {
 		t[0] = '\x13', t[1] = 0;
 		target_text(t + 1, call->group, call->dst);
-		t[(128 - cw - 4) / 6] = 0; // nicht in den Zähler schreiben
-		gfx_text(0, 10, t, 1);
+		while (t[0] && gfx_small_width(t) > 128 - cw - 6) { // nicht in den Zähler schreiben
+			int k = 0;
+			while (t[k]) k++;
+			t[k - 1] = 0;
+		}
+		gfx_small(0, 11, t);
 	} else {
-		gfx_text(0, 10, afu ? (is_dmr ? "DMR 70cm" : "Simplex 70cm") : (is_dmr ? "PMR446 DMR" : "PMR446"), 1);
+		gfx_small(0, 11, afu ? (is_dmr ? "DMR 70cm" : "Simplex 70cm") : (is_dmr ? "PMR446 DMR" : "PMR446"));
 	}
-	gfx_text(128 - cw, 10, f, 1);
+	gfx_small(128 - cw, 11, f);
 	// groß: beim Ruf das Rufzeichen, sonst Kanalnummer + Name
 	char cs[12], nm[24];
 	if (call) {

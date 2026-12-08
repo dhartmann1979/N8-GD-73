@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.14: weiche große Schrift** (Kantenglättung nach Scale2x/EPX bei doppelter Größe).
+> **Neu in 0.15: schlanke Zonen- und Statuszeile** (kleine 3×5-Schrift, Großbuchstaben).
+> **0.14: weiche große Schrift** (Kantenglättung nach Scale2x/EPX bei doppelter Größe).
 > **0.13: schlankere Badges** (TS/CC/Leistung/Raster in kleiner Schrift, 7 Punkte hoch, runde Ecken; Rauschabstand-Spur bleibt beim Empfang stehen, nur leer).
 > **0.12: Optik und LED** (Kopfleiste durchgehend, Zustand klein im hellen Feld; LED grün Empfang, rot Senden, gelb blitzt bis ein Hinweis bestätigt ist; Menü › LED-Test).
 > **0.11: DMR auch im Freifunk** (P1 oder Menü › Betrieb: AFU → Frei FM → Frei DMR; DMR-Empfang auf den 16 PMR446-Kanälen, Senden in DMR noch gesperrt).
