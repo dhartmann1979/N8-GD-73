@@ -33,13 +33,13 @@ void voice_start(void) {
 	for (int i = 0; i < 27; i++) last[i] = 0;
 	audio_route(1);
 	audio_open(1);
-	audio_pcm_start();
+	audio_buf_start(millis());
 }
 
 void voice_stop(void) {
 	if (!on) return;
 	on = 0;
-	audio_pcm_stop();
+	audio_buf_stop();
 	audio_open(0);
 }
 
@@ -63,12 +63,14 @@ static int fetch(uint32_t irq_sum, uint32_t now) {
 
 void voice_poll(uint32_t irq_sum, uint32_t now) {
 	if (!on) return;
-	// Ausgabe: je 32 Samples, sobald der Tonpuffer frei ist
-	while (fill() >= 32u && audio_pcm_ready()) {
-		int16_t b[32];
-		for (int i = 0; i < 32; i++) b[i] = ring[(rd + (uint32_t)i) & (RING - 1u)];
-		if (!audio_pcm_write(b, 32)) break;
-		rd += 32;
+	// Ausgabe: je 80 Samples in den Wiedergabepuffer, wenn die Hardware (oder die eigene Uhr) nachfragt;
+	// ist nichts dekodiert, Stille
+	if (audio_buf_due(now)) {
+		int16_t b[80];
+		int have = fill() >= 80u;
+		for (int i = 0; i < 80; i++) b[i] = have ? ring[(rd + (uint32_t)i) & (RING - 1u)] : 0;
+		audio_buf_write(b);
+		if (have) rd += 80;
 	}
 	// Nachschub: ein Rahmen (160 Samples), wenn Platz ist
 	if (RING - fill() < 160u) return;

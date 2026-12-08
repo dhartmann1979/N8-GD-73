@@ -17,7 +17,8 @@ static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel;
 static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
-static int sq_thr_now;
+static int sq_thr_now, at_mode;
+void ui_audio_mode(int m) { at_mode = m; }
 static int volume = 4, squelch = 4, tx_enabled, mic = 3;
 static int bat_raw = -1, bat_lvl = 3, bat_chg; // Akku: Messwert, Stufe (bat.h), Ladegerät steckt
 static uint32_t vol_shown_at;
@@ -974,14 +975,16 @@ static void draw_off(uint32_t now) {
 // Audio-Test: sieben Schalter des NF-Wegs, ▲▼ wählen, MENU schalten, P1 alle an/aus. Lautstärke mit + / −.
 static void draw_audiotest(void) {
 	static const char *const n[7] = {"QUELLE B18 CPU", "SCHALTER B21", "STUMM AUS B22", "RF-NF 0x30",
-					 "TON FIFO 980", "TON PUFFER A0", "CODEC DF.7"};
+					 "TON TAKT A0", "TON PUFFER A0", "CODEC DF.7"};
 	char v[12] = "LAUT ";
 	gfx_fmt_uint(v + 5, (uint32_t)volume);
 	bar("AUDIO", v);
 	for (int i = 0; i < 7; i++) {
 		int y = 10 + i * 7;
 		gfx_small(4, y + 1, n[i]);
-		gfx_small(128 - 3 - gfx_small_width((at_bits >> i) & 1 ? "AN" : "AUS"), y + 1, (at_bits >> i) & 1 ? "AN" : "AUS");
+		const char *v = (at_bits >> i) & 1 ? "AN" : "AUS";
+		if (i == 4 && ((at_bits >> i) & 1)) v = at_mode == 2 ? "AN HW" : at_mode == 1 ? "AN UHR" : "AN ?";
+		gfx_small(128 - 3 - gfx_small_width(v), y + 1, v);
 		if (i == at_sel) gfx_invert(0, y, 128, 7);
 	}
 }

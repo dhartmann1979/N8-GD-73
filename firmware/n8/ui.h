@@ -78,6 +78,7 @@ struct ui_codec {
 	uint32_t code_crc;
 };
 void ui_codec_result(const struct ui_codec *r);
+void ui_audio_mode(int m); // AUDIO-TEST: 2 = Takt der Hardware, 1 = eigene Uhr
 int ui_channel_cc(void);			   // Farbcode des DMR-Kanals
 int ui_channel_dmr(void);	   // gewählter Kanal ist DMR	      // Abgleich gelesen, DAC-Wert kleine Leistung für den Kanal
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz

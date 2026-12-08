@@ -162,8 +162,12 @@ In eigenen Worten, was die Decoder-Aufgabe der v1.06 tut, und wie die N8-Firmwar
 - **N8-Firmware:** ohne Unterbrechungen. Während eines DMR-Rufs holt voice.c einen neuen Burst aus 0x16000960,
   sobald sich sein Inhalt ändert oder eine Basisband-Unterbrechung kam (mindestens 50 ms Abstand), dekodiert
   Rahmen für Rahmen in einen eigenen Ring (128 ms) und schreibt je 32 Samples in den Tonpuffer 0x16000980, sobald
-  er frei ist. Die Echtheitsprüfung läuft beim ersten Ruf (bzw. im CODEC-TEST), nicht beim Einschalten.
-- **Welcher Ausgabeweg am Gerät klingt**, klärt Menü › AUDIO-TEST: TON FIFO 980 (Tonpuffer) und TON PUFFER A0
-  (Wiedergabepuffer, fest mit 1 kHz gefüllt). Spielt nur A0, stellt die nächste Version die Sprache auf diesen Weg um.
+  er frei ist (bis 1.4.1; ab 1.4.2 Wiedergabepuffer, siehe unten). Die Echtheitsprüfung läuft beim ersten Ruf (bzw. im CODEC-TEST), nicht beim Einschalten.
+- **Ausgabeweg (am Gerät geklärt 09.12.):** Nur der Wiedergabepuffer 0x180000A0 klingt (TON PUFFER A0), der
+  Tonpuffer 0x16000980 bleibt stumm. Ab 1.4.2 läuft die Sprache über 0x180000A0: nachfüllen, sobald sich SYS 0x3B0
+  Bit 5 von selbst ändert (dann Bit 5 wieder setzen), sonst nach eigener Uhr alle 10 ms. AUDIO-TEST › TON TAKT A0
+  prüft das mit 440 Hz und zeigt AN HW bzw. AN UHR.
+- **Am Gerät bestätigt (1.4.1):** Slot BEREIT, Chip antwortet, Prüfung beim ersten Durchlauf bestanden, Decoder
+  27 ms für 200 ms Sprache.
 
 Noch offen: Kodieren und DMR-Senden (erst nach Freigabe und nur in eine Dummy-Last).

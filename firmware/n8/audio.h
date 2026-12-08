@@ -22,12 +22,19 @@ void audio_pcm_stop(void);
 int audio_pcm_write(const int16_t *s, int n); // n Vielfaches von 32
 int audio_pcm_ready(void); // Tonpuffer nimmt den nächsten Block
 
+// Wiedergabepuffer 0x180000A0 (80 Samples, 10 ms, Weg des Originals für DMR-Sprache; am Gerät hörbar)
+void audio_buf_start(uint32_t now);
+void audio_buf_stop(void);
+int audio_buf_due(uint32_t now);	  // 1 = jetzt 80 neue Samples schreiben
+void audio_buf_write(const int16_t *s80);
+int audio_buf_mode(void);		  // 2 = Takt aus der Hardware, 1 = eigene Uhr, 0 = noch unbekannt
+
 // Menü › Audio-Test (am Gerät herausfinden, welches Glied fehlt)
 #define AT_ROUTE 1u	// Tonquelle B18 = 0 (Prozessor statt AT1846S)
 #define AT_SWITCH 2u	// Audioschalter B21 = 1
 #define AT_UNMUTE 4u	// Stummschaltung B22 = 0
 #define AT_RFAF 8u	// AT1846S NF frei (0x30 Bit 7)
-#define AT_TONE 16u	// 1-kHz-Ton über den Tonpuffer (SYS 0x080 Bit 5, B18 = 0)
+#define AT_TONE 16u	// 440 Hz laufend in den Wiedergabepuffer nachgefüllt (Takt-Test für die Sprache)
 #define AT_TONEBUF 32u	// 1 kHz fest im Wiedergabepuffer 0x180000A0 (Weg des Originals für Sprache)
 #define AT_ANALOG 64u	// Codec 0xDF Bit 7
 #define AT_N 7

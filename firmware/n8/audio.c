@@ -150,6 +150,58 @@ int audio_pcm_write(const int16_t *s, int n) {
 
 int audio_pcm_ready(void) { return !(SYS_080 & 0x80000000u); }
 
+// ───────── Wiedergabepuffer 0x180000A0 (am Gerät bestätigt: TON PUFFER A0 piept, 09.12.) ─────────
+// Die Hardware spielt die 80 Samples darin im Kreis (10 ms). Das Original füllt ihn in Unterbrechung 59 nach,
+// freigegeben über SYS 0x3B0 Bit 5. Wir arbeiten ohne Unterbrechungen und achten stattdessen darauf, ob sich
+// Bit 5 von selbst ändert (Hardware löscht die Freigabe bzw. meldet das Ereignis): dann nachfüllen und Bit 5
+// wieder setzen, wie es die Unterbrechung des Originals als Erstes tut. Ändert es sich nie, füllen wir nach
+// eigener Uhr alle 10 ms nach.
+#define IRQ3B0 REG(SYS + 0x3B0)
+static uint32_t buf_bit, buf_last, buf_events;
+static int buf_timer;
+
+void audio_buf_start(uint32_t now) {
+	volatile int16_t *pb = (volatile int16_t *)(uintptr_t)PLAY_BUF;
+	for (int i = 0; i < 80; i++) pb[i] = 0;
+	pin_out(GPIO_B, ROUTE_PIN, 0);
+	IRQ3B0 |= 1u << 5;
+	SYS_080 |= 1u << 5;
+	buf_bit = IRQ3B0 & (1u << 5);
+	buf_last = now, buf_events = 0, buf_timer = 0;
+}
+
+void audio_buf_stop(void) {
+	SYS_080 &= ~(1u << 5);
+	volatile int16_t *pb = (volatile int16_t *)(uintptr_t)PLAY_BUF;
+	for (int i = 0; i < 80; i++) pb[i] = 0;
+	route_apply();
+}
+
+int audio_buf_due(uint32_t now) {
+	uint32_t b = IRQ3B0 & (1u << 5);
+	if (b != buf_bit) { // Ereignis der Hardware
+		IRQ3B0 |= 1u << 5;
+		buf_bit = IRQ3B0 & (1u << 5);
+		buf_events++;
+		buf_last = now;
+		return 1;
+	}
+	if (!buf_events && now - buf_last >= 25u) buf_timer = 1; // keine Ereignisse: eigene Uhr
+	if (buf_timer && now - buf_last >= 10u) {
+		buf_last += 10u;
+		if (now - buf_last >= 10u) buf_last = now; // weit zurück: nicht aufholen
+		return 1;
+	}
+	return 0;
+}
+
+void audio_buf_write(const int16_t *s80) {
+	volatile int16_t *pb = (volatile int16_t *)(uintptr_t)PLAY_BUF;
+	for (int i = 0; i < 80; i++) pb[i] = s80[i];
+}
+
+int audio_buf_mode(void) { return buf_events ? 2 : buf_timer ? 1 : 0; }
+
 // Menü › Audio-Test: jedes Glied des NF-Wegs einzeln schalten (Bits wie AT_* in audio.h)
 void audio_test(unsigned bits) {
 	pin_out(GPIO_B, ROUTE_PIN, (bits & (AT_ROUTE | AT_TONE | AT_TONEBUF)) ? 0 : 1);
@@ -163,7 +215,7 @@ void audio_test(unsigned bits) {
 	static const int16_t sine8[8] = {0, 5657, 8000, 5657, 0, -5657, -8000, -5657};
 	volatile int16_t *pb = (volatile int16_t *)(uintptr_t)PLAY_BUF;
 	for (int i = 0; i < 80; i++) pb[i] = (bits & AT_TONEBUF) ? sine8[i & 7] : 0;
-	if (bits & (AT_TONE | AT_TONEBUF)) SYS_080 |= 1u << 5; // Wiedergabe
+	if (bits & (AT_TONE | AT_TONEBUF)) SYS_080 |= 1u << 5; // Wiedergabe (TON TAKT füllt main.c nach)
 	else SYS_080 &= ~(1u << 5);
 	pcm_on = 0;
 	CODEC_B(0xDF) = (uint8_t)((CODEC_B(0xDF) & 0x7Fu) | ((bits & AT_ANALOG) ? 0x80u : 0u));

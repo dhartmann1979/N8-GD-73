@@ -2,6 +2,22 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.4.2 – 09.12.2026 – DMR-Sprache über den Wiedergabepuffer
+
+**Am Gerät bestätigt (Daniel, 09.12. 00:45, mit 1.4.1):** CODEC-TEST zeigt SLOT BEREIT, CHIP 0X7A ANTWORTET,
+Echtheitsprüfung beim ersten Durchlauf bestanden (Rückgabe 0, Merker 1, 48 ms), DEKODER 27 ms für 200 ms Sprache
+(gut siebenmal schneller als nötig), keine Fehler. Im AUDIO-TEST piept **TON PUFFER A0**, der Tonpuffer
+0x16000980 bleibt stumm.
+
+- **Sprache jetzt über den Wiedergabepuffer 0x180000A0** (80 Samples, 10 ms), wie im Original. Das Original füllt
+  ihn in Unterbrechung 59 nach; die N8-Firmware läuft ohne Unterbrechungen und beobachtet stattdessen SYS 0x3B0
+  Bit 5: ändert es sich von selbst, füllt sie nach und setzt es wieder (wie die Unterbrechung des Originals).
+  Ändert es sich nie, füllt sie nach eigener Uhr alle 10 ms nach.
+- **AUDIO-TEST, TON TAKT A0** (ersetzt TON FIFO 980): 440 Hz laufend nachgefüllt. Sauberer Ton = Takt stimmt,
+  Knacken = Nachfüllen im falschen Moment. Die Zeile zeigt „AN HW“ (Takt aus der Hardware) oder „AN UHR“
+  (eigene Uhr).
+- Die DMR-Abfrage quittiert Bit 5 von SYS 0x3B0 nicht mehr mit (gehört der Wiedergabe).
+
 ## 1.4.1 – 09.12.2026 – Fehlersuche Codec-Slot „FALSCH“
 
 Daniels Foto vom CODEC-TEST (Firmware 1.3.1): SLOT V1.06 **FALSCH**, Kopf „N8CODEC1“ an 0x3022000 ist da, aber die

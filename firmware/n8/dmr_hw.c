@@ -102,7 +102,7 @@ int dmr_hw_poll(struct dmr_hw_raw *r) {
 	if (!pend) return 0;
 	for (int b = 0; b < 4; b++)
 		if (pend & (1u << b)) r->n_irq[b]++;
-	D(0x3B0) = r->irq3b0; // quittieren wie im Original (Bit setzen)
+	D(0x3B0) = r->irq3b0 & ~(1u << 5); // quittieren wie im Original (Bit setzen); Bit 5 gehört der Wiedergabe
 	uint8_t lc[12];
 	int same = 1;
 	for (int i = 0; i < 12; i++) {

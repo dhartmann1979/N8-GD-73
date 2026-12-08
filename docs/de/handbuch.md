@@ -138,7 +138,7 @@ kommt später per CPS ins Gerät.
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
 | CODEC-TEST | zeigt, ob der DMR-Codec aus v1.06 mitgeschrieben wurde (SLOT), ob der Sicherheitschip des Geräts antwortet (CHIP 0X7A), das Ergebnis der Echtheitsprüfung und eine Probe des Decoders (DEKODER: Zeit für 200 ms Sprache, Fehler, Spitzenwert) |
-| AUDIO-TEST | schaltet Tonquelle B18 (CPU statt AT1846S), Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton über den Tonpuffer (TON FIFO 980) und über den Wiedergabepuffer (TON PUFFER A0) – beide schalten den Lautsprecher selbst ein – und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
+| AUDIO-TEST | schaltet Tonquelle B18 (CPU statt AT1846S), Audioschalter, Stummschaltung, RF-NF, 440-Hz-Ton laufend nachgefüllt (TON TAKT A0, zeigt AN HW oder AN UHR) und fester 1-kHz-Ton im Wiedergabepuffer (TON PUFFER A0) – beide schalten den Lautsprecher selbst ein – und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
 | INFO | Firmware, Zeitquelle (TAKT/APB), Abgleich, Akku (Spannung geschätzt, Messwert, LÄDT/VOLL), RF-Chip, Laufzeit; „USB“ oben, wenn verbunden |
 | AUSSCHALTEN | Gerät aus |

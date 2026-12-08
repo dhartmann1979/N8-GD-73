@@ -284,19 +284,28 @@ int main(void) {
 			static int at_prev = -1;
 			int at = ui_audio_test();
 			if (audio && at != at_prev) {
-				if (at >= 0) audio_test((unsigned)at);
-				else {
+				if (at >= 0) {
+					audio_test((unsigned)at);
+					if (at & AT_TONE) audio_buf_start(now); // Takt-Test über den Wiedergabepuffer
+				} else {
 					audio_test(0);
 					audio_open(sq_open);
 				}
 				at_prev = at;
 			}
-			if (audio && at >= 0 && (at & AT_TONE) && audio_pcm_ready()) {
-				static const int16_t sine8[8] = {0, 5657, 8000, 5657, 0, -5657, -8000, -5657};
-				int16_t blk[32];
-				for (int i = 0; i < 32; i++) blk[i] = sine8[i & 7];
-				audio_pcm_write(blk, 32);
+			// TON TAKT A0: 440 Hz laufend nachgefüllt (passt nicht glatt in 80 Samples: klingt nur sauber, wenn das
+			// Nachfüllen im Takt der Hardware klappt; sonst knackt es)
+			if (audio && at >= 0 && (at & AT_TONE) && audio_buf_due(now)) {
+				static uint32_t ph;
+				int16_t b[80];
+				for (int i = 0; i < 80; i++, ph += 440u * 65536u / 8000u) {
+					uint32_t q = (ph >> 14) & 3u, f = ph & 0x3FFFu;
+					int v = q == 0 ? (int)f : q == 1 ? 0x4000 - (int)f : q == 2 ? -(int)f : (int)f - 0x4000;
+					b[i] = (int16_t)(v / 3);
+				}
+				audio_buf_write(b);
 			}
+			ui_audio_mode(audio_buf_mode());
 		}
 		// ── LED: grün Empfang, rot Senden, gelb blitzt bei unbestätigtem Hinweis (Daniel, 08.12.) ──
 		{
