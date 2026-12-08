@@ -109,7 +109,8 @@ int main(void) {
 	tap(K_ESC);
 	press(K_PTT);
 	ui_tx(UI_TX_ON, 173);
-	ui_rssi(-999);
+	ui_mic_level(58); // Sprechen: Mikrofonpegel statt S-Meter
+	run(400);
 	shot("07-senden");
 	release(K_PTT);
 	ui_tx(UI_TX_IDLE, 0);

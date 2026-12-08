@@ -216,6 +216,11 @@ int main(void) {
 			if (audio) audio_open(sq_open);
 			ui_squelch_open(sq_open);
 		}
+		// ── Senden: Mikrofonpegel statt S-Meter, 20-mal je Sekunde ──
+		if (rf && tx == UI_TX_ON && (int32_t)(now - next_rssi) >= 0) {
+			next_rssi = now + 50;
+			ui_mic_level(rf_mic_level_raw());
+		}
 		// ── Akku einmal je Sekunde (nicht beim Senden: dort bricht die Spannung kurz ein) ──
 		if ((int32_t)(now - next_bat) >= 0 && tx != UI_TX_ON) {
 			next_bat = now + 1000;

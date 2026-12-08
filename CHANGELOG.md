@@ -2,6 +2,15 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.1.3 – 08.12.2026 – Mikrofonpegel beim Senden
+
+- **S-Meter wird beim Senden zum Mikrofonpegel (Daniels Wunsch):** Feld „M“ statt „S“, Überschrift „MIKROFON“,
+  die 13 Kästchen zeigen den Pegel weich animiert mit Spitzenwert-Marke, darüber rechts der Rohwert. Die
+  gepunktete Spur darunter zeigt jetzt die Restzeit bis zur Sendezeitgrenze, rechts stehen weiter die Sekunden.
+- Quelle: AT1846S Register 0x1A, Bits 15:8, 20-mal je Sekunde (so lesen es freie Firmwares für andere Geräte mit
+  diesem Chip). Am GD-73 noch nicht bestätigt; die Skala (8 Rohwert-Schritte je Kästchen) ist eine Annahme und wird
+  nach Daniels Messung (Rohwert still und laut gesprochen) angepasst.
+
 ## 1.1.2 – 08.12.2026 – Akku in Prozent, Lade-LED, Licht-Abschaltzeit
 
 - **Akku in Prozent:** Die Kopfleiste zeigt den Ladestand jetzt zusätzlich in Prozent vor dem Akku-Symbol (kleine

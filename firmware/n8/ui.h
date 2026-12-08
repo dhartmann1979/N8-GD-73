@@ -32,6 +32,7 @@ void ui_rssi(int dbm);
 void ui_draw(const struct ui_status *st, uint32_t now);
 enum ui_request ui_take_request(void);
 uint8_t ui_contrast(void);
+void ui_mic_level(int raw); // beim Senden: Mikrofonpegel roh (-1: keiner) statt S-Meter
 int ui_light(void);
 int ui_light_timeout(void); // Sekunden bis Licht aus; 0 = immer aus, -1 = immer an
 int ui_inverted(void);

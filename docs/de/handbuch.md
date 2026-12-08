@@ -77,7 +77,7 @@ Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bev
 | 10 | Frequenz / Ziel | → Frequenz in MHz; auf DMR-Kanälen → TG |
 | 11 | Badges | Raster (12.5K), Farbcode (CC1), Zeitschlitz (TS1, TS2, TS1/2), Leistung (0.5W) |
 | 12 | S / T | **S** beim Empfang, **T** beim Senden |
-| 13 | S-Meter | 9 Kästchen S1–S9, 4 Kästchen bis +40 dB, Strich = Spitzenwert; beim Senden die Restzeit |
+| 13 | S-Meter | 9 Kästchen S1–S9, 4 Kästchen bis +40 dB, Strich = Spitzenwert; beim Senden (Feld „M“) der Mikrofonpegel mit Rohwert, die Spur darunter zeigt die Restzeit |
 | 14 | Wert | S1–S9, +10…+40, „--“ ohne Signal; beim Senden Sekunden bis zur 180-s-Grenze |
 | 15 | Rauschabstand | gepunktete Spur, füllt sich nur in Ruhe live (zeigt schwache Signale unter der Squelch-Schwelle), bei Empfang leer |
 | 16 | Belegungsleiste | Tasten als dunkle Badges mit ihrer Aufgabe; Hinweise, Lautstärke, beim Ruf ID und Dauer |

@@ -319,6 +319,8 @@ static int rssi_now = -999;			// letzter Messwert in dBm (unter -200: keiner)
 static int lvl_t, lvl_v, peak_v;		// Pegel in 1/100 Kästchen: Ziel, angezeigt, Spitze
 static int snr_v, snr_t, floor_c = -12000;	// Rauschabstand in 1/100 dB; Grundrauschen in 1/100 dBm
 static uint32_t peak_at, anim_at;
+static int mic_raw = -1;			// Mikrofonpegel beim Senden (AT1846S 0x1A Bits 15:8, roh)
+#define MIC_PER_BOX 8			// Annahme bis zur Messung am Gerät: 13 Kästchen = Rohwert 104
 
 #define BOXES 13
 // dBm -> Kästchen (×100): S1 = -141 dBm ... S9 = -93 dBm (6 dB je Stufe), darüber 10 dB je Kästchen
@@ -370,15 +372,23 @@ static int chip(int xr, int y, const char *t) {
 static void s_meter(int y, uint32_t now) {
 	const int x0 = 12, bw = 7; // Kästchen 6 breit + 1 Lücke; nach S9 2 Punkte Abstand
 	(void)now;
-	// Feld links: „S“ beim Empfang, „T“ beim Senden
-	gfx_text(2, y + 2, tx_state == UI_TX_ON ? "T" : "S", 1);
+	// Feld links: „S“ beim Empfang, „M“ (Mikrofon) beim Senden
+	gfx_text(2, y + 2, tx_state == UI_TX_ON ? "M" : "S", 1);
 	gfx_invert(0, y + 1, 10, 9);
-	// Skala
-	static const char *const lab[] = {"1", "3", "5", "7", "9"};
-	for (int i = 0; i < 5; i++) gfx_tiny(x0 + (2 * i) * bw + 1, y, lab[i]);
-	gfx_tiny(x0 + 9 * bw + 2 + 2 * bw + 2, y, "+40");
+	// Skala: beim Empfang S-Stufen, beim Senden Mikrofonpegel (Daniel, 08.12.) mit Rohwert rechts
+	if (tx_state == UI_TX_ON) {
+		gfx_small(x0 + 1, y, "MIKROFON");
+		if (mic_raw >= 0) {
+			char m[6];
+			gfx_fmt_uint(m, (uint32_t)mic_raw);
+			gfx_tiny(x0 + BOXES * bw + 2 - 1 - 4 * (int)(m[1] ? m[2] ? 3 : 2 : 1), y, m);
+		}
+	} else {
+		static const char *const lab[] = {"1", "3", "5", "7", "9"};
+		for (int i = 0; i < 5; i++) gfx_tiny(x0 + (2 * i) * bw + 1, y, lab[i]);
+		gfx_tiny(x0 + 9 * bw + 2 + 2 * bw + 2, y, "+40");
+	}
 	int lv = lvl_v, pk = peak_v;
-	if (tx_state == UI_TX_ON) lv = pk = (int)(tx_secs * BOXES * 100 / UI_TX_LIMIT_S); // Restzeit als Balken
 	for (int i = 0; i < BOXES; i++) {
 		int x = x0 + i * bw + (i >= 9 ? 2 : 0), by = y + 6;
 		int fill = lv - i * 100; // 0..100: Anteil dieses Kästchens
@@ -416,7 +426,11 @@ static void s_meter(int y, uint32_t now) {
 	// Gepunktete Spur, beim Empfang und Senden bleibt sie stehen, nur leer (Daniel, 08.12.)
 	int ty = y + 12;
 	for (int x = x0; x < x0 + w; x += 2) gfx_pixel(x, ty + 1, 1);
-	if (tx_state == UI_TX_ON || sq_open || (ui_channel_dmr() && dmr_now && dmr_now->active)) return; // Empfang: leer
+	if (tx_state == UI_TX_ON) { // Senden: Spur zeigt die Restzeit bis zur Zeitgrenze
+		gfx_fill(x0, ty, (int)(tx_secs * (uint32_t)w / UI_TX_LIMIT_S), 2, 1);
+		return;
+	}
+	if (sq_open || (ui_channel_dmr() && dmr_now && dmr_now->active)) return; // Empfang: leer
 	int sv = snr_v, sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
 	gfx_fill(x0, ty, sw, 2, 1);
 }
@@ -683,6 +697,12 @@ static void draw_list(int contacts) {
 void ui_rssi(int dbm) {
 	rssi_now = dbm;
 	lvl_t = dbm_to_lvl(dbm);
+}
+
+void ui_mic_level(int raw) {
+	mic_raw = raw;
+	int v = raw < 0 ? 0 : raw * 100 / MIC_PER_BOX;
+	lvl_t = v > BOXES * 100 ? BOXES * 100 : v;
 }
 
 uint32_t ui_freq_hz(void) {

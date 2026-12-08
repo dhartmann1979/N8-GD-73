@@ -54,7 +54,7 @@ Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles fl
 | 18–31 | Kanalnummer + Name groß | Nummer klein, Name doppelt groß |
 | 33–41 | Ziel und Chips (TS, CC, Leistung) | Pfeil + Frequenz, Chips „12.5K“ und Leistung mit Balken |
 | – | Mittelbereich „letzter Ruf“ | entfällt (kein Platz; bei FM gibt es keine Rufkennung) |
-| 44–53 | S-Meter mit Skala | Feld „S“ (beim Senden „T“), Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen, 4 × 10 dB), Wert rechts |
+| 44–53 | S-Meter mit Skala | Feld „S“, Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen, 4 × 10 dB), Wert rechts; beim Senden Feld „M“: Mikrofonpegel (AT1846S 0x1A Bits 15:8, Rohwert über dem Balken, 8 je Kästchen angenommen), Spur darunter = Restzeit, rechts Sekunden |
 | 55–56 | schmaler Balken darunter | **Rauschabstand** 0–40 dB, live nur in Ruhe (zeigt schwache Signale unter der Squelch-Schwelle); bei Empfang und Senden ausgeblendet |
 | 57–63 | Belegungsleiste | kleine Schrift: [MENU] MENÜ links, [P1] BETRIEB bzw. [PTT] SENDEN / NUR EMPFANG rechts; Hinweise dunkel mit runden Ecken; beim Ruf ID und Dauer, Position; nach + / − die Lautstärke |
 
@@ -79,7 +79,7 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | ![PTT](screenshots/firmware/03-ptt-gesperrt.png) | ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Lautstärke](screenshots/firmware/05-lautstaerke.png) |
 | PTT bei Menü › Senden = AUS | P1: Freifunk (PMR446) | + / −: Lautstärke 0–8 |
 | ![Menü](screenshots/firmware/06-menue.png) | ![Senden](screenshots/firmware/07-senden.png) | ![Tastentest](screenshots/firmware/08-tastentest.png) |
-| Menü: Squelch, Senden | Senden: „T“, Balken = Restzeit | Tastentest |
+| Menü: Squelch, Senden | Senden: „M“, Balken = Mikrofonpegel, Spur = Restzeit | Tastentest |
 | ![Display](screenshots/firmware/09-display.png) | ![Info](screenshots/firmware/10-info.png) | ![Aus](screenshots/firmware/11-aus.png) |
 | Kontrast, Licht-Abschaltzeit | Version, Zeitquelle, Abgleich, Akku, RF (USB oben) | Ausschalten |
 | ![Kontakte](screenshots/firmware/12-kontakte.png) | ![Sprechgruppen](screenshots/firmware/13-sprechgruppen.png) | ![DMR Ruhe](screenshots/firmware/14-dmr-ruhe.png) |

@@ -15,4 +15,4 @@ export 'src/stock.dart';
 export 'src/tasten.dart';
 export 'src/update.dart';
 
-const String n8Gd73Version = '1.1.2';
+const String n8Gd73Version = '1.1.3';

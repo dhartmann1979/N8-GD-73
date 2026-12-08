@@ -308,6 +308,13 @@ int rf_rssi_raw(void) {
 	return v < 0 ? -1 : (v >> 8) & 0xFF;
 }
 
+// Mikrofonpegel beim Senden: 0x1A Bits 15:8 (wie freie GD-77-Firmware es liest; am GD-73 noch zu bestätigen)
+int rf_mic_level_raw(void) {
+	if (!present) return -1;
+	int v = rd(0x1A);
+	return v < 0 ? -1 : (v >> 8) & 0xFF;
+}
+
 int rf_rssi_dbm(void) {
 	int r = rf_rssi_raw();
 	return r < 0 ? -999 : r - 135;
