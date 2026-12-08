@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.18: Zeitschlitz-Badge** TS1, TS2 oder TS1/2 auf allen DMR-Kanälen.
+> **1.0 – First Release** (08.12.2026): Handbuch mit Display-Erklärung in [de/handbuch.md](de/handbuch.md).
+> **0.18: Zeitschlitz-Badge** TS1, TS2 oder TS1/2 auf allen DMR-Kanälen.
 > **0.17: immer 1 Pixel Luft** zwischen allen Bereichen (Gestaltungsregel, gilt für alle Ansichten).
 > **0.16: schlanke Belegungsleiste** (Taste als dunkles Badge, Aufgabe in kleiner Schrift; links MENU, rechts P1/PTT).
 > **0.15: schlanke Zonen- und Statuszeile** (kleine 3×5-Schrift, Großbuchstaben).

@@ -24,7 +24,7 @@ cat <<TXT
 |---|---|
 | Windows (64 Bit) | [N8-GD-73-windows-x64.zip]($DL/N8-GD-73-windows-x64.zip) |
 | Linux (x64) | [N8-GD-73-linux-x64.tar.gz]($DL/N8-GD-73-linux-x64.tar.gz) |
-$MAC| N8-Firmware fürs GD-73 (Test) | [n8-gd73.bin]($DL/n8-gd73.bin) |
+$MAC| N8-Firmware fürs GD-73 | [n8-gd73.bin]($DL/n8-gd73.bin) |
 | Sonde (Messwerkzeug fürs GD-73) | [n8-gd73-sonde.bin]($DL/n8-gd73-sonde.bin) |
 | Prüfsummen | [SHA256SUMS]($DL/SHA256SUMS) |
 
@@ -36,12 +36,18 @@ awk -v v="$V" '$0 ~ "^## "v"( |$)" {print "## Neu in " v; f=1; next} /^## / && f
 if [ -s /tmp/notes-section.md ]; then sed "s#](docs/#](https://github.com/$REPO/blob/$TAG/docs/#g" /tmp/notes-section.md; else echo "Siehe CHANGELOG.md"; fi
 
 echo
+echo "## Handbuch"
+echo
+echo "[Handbuch (Deutsch)](https://github.com/$REPO/blob/$TAG/docs/de/handbuch.md) – Bedienung, Display-Erklärung, Flashen und Rückweg zur Originalfirmware."
+echo
+echo "<img src=\"https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/handbuch/display-fm.png\" width=\"560\" alt=\"Display-Erklärung\">"
+echo
 echo "## Screenshots"
 echo
 shot() { printf '<img src="%s/%s.png" width="420" alt="%s"> ' "$RAW" "$1" "$2"; }
 echo '<p align="center">'
 FW="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/firmware"
-for f in 26-dmr-direkt 02-afu 02b-empfang 07-senden 25-hinweis 24-led-test 21-frei-dmr-pmr1 22-frei-dmr-ruf 23-menue-betrieb 20-vocoder-test 19-dmr-test 15-dmr-ruf 16-dmr-alias 17-dmr-position 18-dmr-zuletzt 12-kontakte 13-sprechgruppen ; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
+for f in 02-afu 02b-empfang 15-dmr-ruf 26-dmr-direkt 07-senden 25-hinweis 24-led-test 21-frei-dmr-pmr1 22-frei-dmr-ruf 23-menue-betrieb 20-vocoder-test 19-dmr-test 16-dmr-alias 17-dmr-position 18-dmr-zuletzt 12-kontakte 13-sprechgruppen ; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
 shot tasten "Tasten-Assistent"; shot sonde "Sonde: am Gerät messen"; echo
 shot flash "Firmware flashen"; shot analyse "Firmware-Analyse"; echo
 shot betriebsart "Betriebsart AFU / Freifunk"; shot kanaele "Kanäle"; echo

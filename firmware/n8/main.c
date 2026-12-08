@@ -163,6 +163,9 @@ int main(void) {
 		if (rf && tx != UI_TX_ON && (ui_freq_hz() != rx_hz || ui_channel_dmr() != rx_dmr)) {
 			int dmr_ch = ui_channel_dmr();
 			rx_dmr = dmr_ch;
+			// Kanalwechsel: Ruf und "zuletzt gehört" gehören zum alten Kanal
+			for (unsigned i = 0; i < sizeof dmr_call; i++) ((uint8_t *)&dmr_call)[i] = 0;
+			ui_dmr(0);
 			rx_hz = ui_freq_hz();
 			if (!dmr_ch && dmr_hw_active()) dmr_hw_stop();
 			rf_dmr(dmr_ch);

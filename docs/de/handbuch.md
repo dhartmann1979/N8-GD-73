@@ -1,0 +1,179 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Die N8schicht -->
+# N8-GD-73 – Handbuch
+
+Eigene Firmware im N8-Design für das **Radioddity GD-73** (GD-73A, 70 cm) und das PC-Werkzeug **N8-GD-73**
+(App für Linux, Windows und macOS sowie Kommandozeile). Dieses Handbuch beschreibt das erste Release **1.0.0**
+(Firmware 1.0).
+
+> **Stand der Firmware:** FM-Empfang und FM-Senden (nur mit Abgleich, nur erlaubte Kanäle), DMR-Anzeige mit
+> Kontakten, Sprechgruppen, Talker Alias und Position, erster DMR-Empfangstest am Basisband, N8schicht-Vocoder an Bord.
+> DMR-Sprache hören und DMR-Senden folgen. Erste Sendeversuche bitte nur an einer Dummy-Last.
+
+## Inhalt
+
+1. [Sicherheit und Regeln](#1-sicherheit-und-regeln)
+2. [Firmware aufspielen und zurück zur Originalfirmware](#2-firmware-aufspielen)
+3. [Tasten](#3-tasten)
+4. [Die Anzeige erklärt](#4-die-anzeige-erklärt)
+5. [Betriebsarten AFU und Freifunk](#5-betriebsarten)
+6. [Menü](#6-menü)
+7. [DMR](#7-dmr)
+8. [LED](#8-led)
+9. [Testseiten](#9-testseiten)
+10. [Bekannte Grenzen](#10-bekannte-grenzen)
+
+## 1. Sicherheit und Regeln
+
+- **Senden ist nach dem Einschalten immer AUS.** Erst *Menü › Senden = AN* gibt die PTT frei.
+- Gesendet wird nur auf erlaubten Kanälen: **AFU** auf den Simplex-Kanälen im 70-cm-Band (430–440 MHz, Relais-
+  ausgaben nur hören), **Freifunk** nur auf **PMR446** mit höchstens **500 mW** und **180 s** am Stück.
+- Ohne gelesenen Abgleich (Leistungstabelle aus dem Datenflash des Geräts) sendet die Firmware nicht.
+- AFU-Betrieb nur mit gültiger Zulassung. Erste Versuche an einer Dummy-Last.
+
+## 2. Firmware aufspielen
+
+**Update-Modus:** Gerät aus, **PTT halten**, einschalten (die LED leuchtet rot), USB-Kabel anstecken.
+
+- **App:** *Firmware › Flashen* – „N8-Firmware“ wählen und schreiben. Danach startet das Gerät neu.
+- **Kommandozeile:** `n8gd73 write n8-gd73.bin` (die Datei liegt jedem Release bei).
+- Unter Linux einmal die udev-Regel installieren (`packaging/linux/install-udev.sh`), siehe
+  [linux-udev.md](../linux-udev.md).
+
+**Zurück zur Originalfirmware:** genauso in den Update-Modus, dann in der App *Originalfirmware v1.06* laden und
+schreiben (oder `n8gd73 fetch` und `n8gd73 write GD-73_v1.06.bin`). Der Bootloader des Geräts wird nie verändert.
+
+## 3. Tasten
+
+| Taste | Hauptanzeige | Menü |
+|---|---|---|
+| ▲ / ▼ | Kanal weiter / zurück | Menüpunkt wählen |
+| MENU | Menü öffnen | Punkt öffnen / umschalten |
+| ESC | – (bestätigt Hinweise) | zurück |
+| P1 | Betriebsart: AFU → Frei FM → Frei DMR → AFU | – |
+| PTT | Senden (wenn erlaubt) | – |
+| + / − | Lautstärke 0–8 | Lautstärke |
+| Ein/Aus | 3 s halten: ausschalten | 3 s halten: ausschalten |
+
+Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bevor sie wieder ihre Aufgabe hat.
+
+## 4. Die Anzeige erklärt
+
+### FM-Kanal
+
+![Display FM, nummeriert](../screenshots/handbuch/display-fm.png)
+
+| Nr. | Bereich | Bedeutung |
+|---|---|---|
+| 1 | Zustand | **RUHE**, **EMPFANG** (Squelch offen bzw. DMR-Ruf) oder **SENDEN** – kleines helles Feld in der Kopfleiste |
+| 2 | Art | **FM** oder **DMR** |
+| 3 | Betriebsart | **AFU** oder **FREI** (Freifunk) |
+| 4 | Lautstärke | Lautsprecher-Symbol und Stufe 0–8 |
+| 5 | Akku | Akku-Symbol (Stand wird noch nicht gemessen) |
+| 6 | Zone | Art der Kanalliste: SIMPLEX 70CM, DMR 70CM, PMR446, PMR446 DMR; beim Ruf das Ziel |
+| 7 | Zähler | Kanal / Anzahl Kanäle |
+| 8 | Kanalnummer | klein vor dem Namen |
+| 9 | Kanalname | groß, geglättete Schrift; beim DMR-Ruf das Rufzeichen |
+| 10 | Frequenz / Ziel | → Frequenz in MHz; auf DMR-Kanälen → TG |
+| 11 | Badges | Raster (12.5K), Farbcode (CC1), Zeitschlitz (TS1, TS2, TS1/2), Leistung (0.5W) |
+| 12 | S / T | **S** beim Empfang, **T** beim Senden |
+| 13 | S-Meter | 9 Kästchen S1–S9, 4 Kästchen bis +40 dB, Strich = Spitzenwert; beim Senden die Restzeit |
+| 14 | Wert | S1–S9, +10…+40, „--“ ohne Signal; beim Senden Sekunden bis zur 180-s-Grenze |
+| 15 | Rauschabstand | gepunktete Spur, füllt sich nur in Ruhe live (zeigt schwache Signale unter der Squelch-Schwelle), bei Empfang leer |
+| 16 | Belegungsleiste | Tasten als dunkle Badges mit ihrer Aufgabe; Hinweise, Lautstärke, beim Ruf ID und Dauer |
+
+### DMR-Ruf
+
+![Display DMR-Ruf, nummeriert](../screenshots/handbuch/display-dmr.png)
+
+| Nr. | Bereich | Bedeutung |
+|---|---|---|
+| 1 | Zustand | EMPFANG während des Rufs |
+| 2 | Ziel | → TG mit Name aus der Sprechgruppenliste bzw. Einzelruf |
+| 3 | Rufzeichen | aus der Kontaktliste, sonst aus dem Talker Alias, sonst die ID |
+| 4 | Name / Alias | Name aus der Kontaktliste oder Talker Alias |
+| 5 | Zeitschlitz | TS1, TS2 oder TS1/2 |
+| 6 | ID | DMR-ID des Rufers; mit GPS statt dessen Locator, km/h und Richtung |
+| 7 | Dauer | Sekunden seit Rufbeginn |
+
+Nach dem Ruf steht unten **ZULETZT** mit Rufzeichen und Zeit.
+
+**Gestaltung:** Leisten laufen durch, zwischen allen Bereichen bleibt mindestens ein Pixel Luft, kleine Schrift für
+Zone, Status und Belegungsleiste.
+
+## 5. Betriebsarten
+
+| Betriebsart | Kanäle | Senden |
+|---|---|---|
+| **AFU** | Anruf 433,500, Simplex 433,400 / 433,600, DMR direkt 433,450 (TS1/2), Relais 438,400 (FM), Relais DMR 439,100 (TS1, TG 262) | FM-Simplex, Relais nur hören, DMR noch nicht |
+| **Frei FM** | PMR446 Kanal 1–16 (446,00625 MHz + n × 12,5 kHz) | FM, 500 mW, 180 s |
+| **Frei DMR** | PMR446 Kanal 1–16, Farbcode 1, beide Zeitschlitze | noch nicht |
+
+Umschalten mit **P1** oder *Menü › Betrieb*. Zwischen Frei FM und Frei DMR bleibt der Kanal stehen. Die Kanalliste
+kommt später per CPS ins Gerät.
+
+| ![AFU](../screenshots/firmware/02-afu.png) | ![Frei FM](../screenshots/firmware/04-freifunk-pmr3.png) | ![Frei DMR](../screenshots/firmware/21-frei-dmr-pmr1.png) |
+|---|---|---|
+| AFU, FM-Simplex | Frei FM, PMR446 | Frei DMR, PMR446 |
+
+## 6. Menü
+
+![Menü](../screenshots/firmware/06-menue.png)
+
+| Punkt | Wirkung |
+|---|---|
+| BETRIEB | AFU / FREI FM / FREI DMR (wie P1) |
+| KONTAKTE | Kontaktliste (Rufzeichen, Name, ID), ▲▼ blättern |
+| SPRECHGRUPPEN | Sprechgruppen (TG und Name) |
+| SQUELCH | AUS oder Stufe 1–9 (4 = wie Originalfirmware) |
+| SENDEN | AN / AUS – nach dem Einschalten immer AUS |
+| DISPLAY | Kontrast ▲▼, Licht mit MENU |
+| TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
+| DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
+| VOCODER-TEST | rechnet 5 s Sprache mit dem N8schicht-Vocoder, spielt 1 s Ton |
+| LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
+| INFO | Firmware, Takt, Abgleich, USB, RF-Chip, Laufzeit |
+| AUSSCHALTEN | Gerät aus |
+
+| ![Kontakte](../screenshots/firmware/12-kontakte.png) | ![Sprechgruppen](../screenshots/firmware/13-sprechgruppen.png) | ![Info](../screenshots/firmware/10-info.png) |
+|---|---|---|
+
+## 7. DMR
+
+- Rufe zeigen Ziel, Rufzeichen, Name bzw. **Talker Alias**, Zeitschlitz und ID.
+- Sendet die Gegenstation ihre **Position** mit (GPS im Embedded LC), stehen unten Locator, Geschwindigkeit und
+  Richtung.
+- Kontakte und Sprechgruppen liegen im Einstellungsblock (Beispieldaten, bis das CPS die Listen schreibt).
+
+| ![Ruf](../screenshots/firmware/15-dmr-ruf.png) | ![Alias](../screenshots/firmware/16-dmr-alias.png) | ![Position](../screenshots/firmware/17-dmr-position.png) |
+|---|---|---|
+| Ruf eines Kontakts | Talker Alias | Position, km/h, Richtung |
+
+## 8. LED
+
+| Farbe | Bedeutung |
+|---|---|
+| Grün | Empfang (FM: Squelch offen, DMR: laufender Ruf) |
+| Rot | Senden |
+| Gelb, blitzend | offener Hinweis, z. B. „KEIN SENDEKANAL“ oder „ZEIT UM“ – blitzt, bis eine Taste ihn bestätigt |
+
+![Hinweis](../screenshots/firmware/25-hinweis.png)
+
+Die LED hängt an zwei Pins (B0, B1). Falls Farben vertauscht sind: *Menü › LED-Test* durchschalten und die Farben
+melden.
+
+## 9. Testseiten
+
+| ![Tastentest](../screenshots/firmware/08-tastentest.png) | ![DMR-Test](../screenshots/firmware/19-dmr-test.png) | ![Vocoder-Test](../screenshots/firmware/20-vocoder-test.png) |
+|---|---|---|
+| Tastentest | DMR-Test | Vocoder-Test |
+
+## 10. Bekannte Grenzen
+
+- DMR: Sprache wird noch nicht ausgegeben, Senden in DMR fehlt.
+- Kanalliste, Kontakte und Sprechgruppen sind fest eingebaut, bis das CPS sie schreibt.
+- Akkuanzeige ohne Messung; LED-Farben noch nicht am Gerät bestätigt.
+- Die Originalfirmware lässt sich jederzeit zurückspielen (Abschnitt 2).
+
+---
+Firmware: GPL-3.0-or-later (enthält den N8schicht-Vocoder) · App und CPS: MIT · © 2026 Die N8schicht

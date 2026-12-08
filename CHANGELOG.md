@@ -2,6 +2,23 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.0.0 – 08.12.2026 – First Release: N8-Firmware 1.0 mit Handbuch
+
+Das erste richtige Release des N8-GD-73: eigene Firmware im N8-Design für das Radioddity GD-73 und das PC-Werkzeug
+(App für Linux, Windows, macOS und Kommandozeile).
+
+- **Handbuch** (`docs/de/handbuch.md`): Sicherheit und Senderegeln, Firmware aufspielen und zurück zur
+  Originalfirmware, Tasten, **Display-Erklärung mit nummerierten Bereichen** (FM-Kanal und DMR-Ruf), Betriebsarten,
+  Menü, DMR, LED, Testseiten und bekannte Grenzen. Die nummerierten Bilder erzeugt `tools/display-legende.py` aus den
+  Simulator-Bildern.
+- **Firmware 1.0:** FM-Empfang mit S-Meter, Squelch und Rauschabstand; FM-Senden nur mit Abgleich auf erlaubten
+  Kanälen (AFU-Simplex, Freifunk PMR446 mit 500 mW und 180 s); Betriebsarten AFU, Frei FM und Frei DMR; DMR-Anzeige
+  mit Kontakten, Sprechgruppen, Talker Alias, Position, Zeitschlitz- und Farbcode-Badges; DMR-Empfangstest am
+  Basisband; N8schicht-Vocoder an Bord; LED grün/rot/gelb; schlanke N8-Optik mit geglätteter großer Schrift.
+- **Fehler behoben:** Beim Kanalwechsel blieb der letzte DMR-Ruf („ZULETZT …“) vom alten Kanal stehen; jetzt
+  beginnt jeder Kanal leer.
+- Noch offen (folgt in 1.x): DMR-Sprache hören, DMR senden, Kanalliste und Kontakte per CPS, Akkuanzeige.
+
 ## 0.6.18 – 08.12.2026 – N8-Firmware 0.18: Zeitschlitz-Badge
 
 - **TS-Badge auf allen DMR-Kanälen:** TS1 oder TS2 auf Relaiskanälen, **TS1/2** im Direktbetrieb mit beiden
