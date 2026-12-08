@@ -31,6 +31,18 @@ void main() {
     expect(t, [const Treffer(42, 39, true)]);
     expect(t.first.text, 'Matrix: Spalte PTB7 (39) × Zeile PTB10 (42)');
   });
+  test('Matrix wie am GD-73 gemessen: Spalte liest ohne Abtastung 1, nur der Matrix-Treffer zählt', () {
+    // Ruhe: Spalte B13 (45) liest 0; gedrückt (MENU): B13 liest 1, unter Spalte B13 fällt Zeile B15 (47) auf 0.
+    final ruhe = Abtastung({
+      -1: pins({45}),
+      for (final sp in matrixSpalten) sp: pins({sp, 45}),
+    });
+    final jetzt = Abtastung({
+      -1: pins({}),
+      for (final sp in matrixSpalten) sp: pins({sp, if (sp == 45) 47}),
+    });
+    expect(erkenne(ruhe, jetzt), [const Treffer(47, 45, true)]);
+  });
   test('Tabelle zum Kopieren', () {
     final txt = tastenTabelle({'ptt': [const Treffer(43, null, true)], 'menu': []});
     expect(txt, contains('PTT          PTB11 (43) direkt, gedrückt = 0'));

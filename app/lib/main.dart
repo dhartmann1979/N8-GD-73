@@ -17,7 +17,7 @@ import 'ui/tasten_page.dart';
 import 'ui/pages.dart';
 import 'ui/theme.dart';
 
-const appVersion = '0.5.6';
+const appVersion = '0.5.7';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

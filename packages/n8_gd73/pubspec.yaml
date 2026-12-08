@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Die N8schicht
 name: n8_gd73
 description: "N8-GD-73 – Kern in Dart: USB-Update-Protokoll, libusb-Anbindung, Analyse der Herstellerfirmware, Kommandozeile"
-version: 0.5.6
+version: 0.5.7
 publish_to: 'none'
 
 environment:

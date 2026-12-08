@@ -99,6 +99,12 @@ List<Treffer> erkenne(Abtastung ruhe, Abtastung jetzt) {
       if (a == 1 && b == 0) out.add(Treffer(pin, sp, true));
     }
   }
+  // Eine Matrix-Taste verbindet Zeile und Spalte: Die nicht getriebene Spalte liest dann schon ohne Abtastung den
+  // Pegel der Zeile (gemessen am GD-73: B13/B24 gehen auf 1). Gibt es einen Matrix-Treffer, ist diese Änderung an
+  // der Spalte nur eine Folge davon und wird nicht als eigene, direkt angeschlossene Taste gemeldet.
+  if (out.any((t) => t.spalte != null)) {
+    out.removeWhere((t) => t.spalte == null && matrixSpalten.contains(t.pin));
+  }
   return out;
 }
 

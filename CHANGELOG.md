@@ -2,6 +2,21 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.7 – 08.12.2026 – Tastenbelegung gemessen
+
+Daniel hat mit dem Tasten-Assistenten und der Pin-Beobachtung alle Tasten gemessen. Ergebnis
+([docs/originalfirmware-analyse.md](docs/originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)):
+
+- Direkt an Pins, gedrückt = 0: PTT B11, Lauter B9, Leiser B10, Ein/Aus B12, Seitentaste unter der PTT B8.
+- Fronttasten als Matrix mit 2 Spalten (B13, B24) und 3 Zeilen (B14, B15, B16): MENU B13×B15, ▲ B13×B16,
+  ESC B13×B14, P1 B24×B15, ▼ B24×B16, P2 B24×B14. B7 und B27 haben am GD-73 keine Taste.
+
+Außerdem:
+- **Tasten-Assistent:** Bei Matrix-Tasten meldete er zusätzlich die Spalte als „direkt, gedrückt = 1“. Das ist nur
+  eine Folge der Matrix (die nicht getriebene Spalte liest die Zeile) und wird jetzt weggelassen. Neuer Test mit
+  den gemessenen Pegeln.
+
+
 ## 0.5.6 – 08.12.2026 – Seitentaste unter der PTT, reguläres Release mit Downloads und Screenshots
 
 - **Tasten-Assistent:** Die kleine Taste links unter der PTT (Hinweis Daniel) ist jetzt in der Skizze und im Ablauf

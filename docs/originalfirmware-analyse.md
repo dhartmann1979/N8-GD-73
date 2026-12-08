@@ -165,7 +165,8 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 | B20 (52) | wird nach dem Einschalten (Einschalttaste lang genug gehalten, Display an) auf high gesetzt. **Vermutung: Selbsthaltung der Versorgung** | Vermutung |
 | B21, B22 (53, 54) | immer gegensinnig geschaltet. **Vermutung: zweifarbige Status-LED** (rot/grün) | Vermutung |
 | B27 (59) | beim Einschalten low, mit B17 zusammen geschaltet. **Vermutung: Tastenbeleuchtung** | Vermutung |
-| B7, B13, B24, B27 (39, 45, 56, 59) | in der Tastenabfrage als Ausgänge gesetzt. **Vermutung: Spalten der Tastenmatrix** | Vermutung |
+| B13, B24 (45, 56) | **Spalten der Tastenmatrix** (am Gerät gemessen, siehe Tastenbelegung unten) | gemessen |
+| B7, B27 (39, 59) | in der Tastenabfrage ebenfalls als Ausgänge gesetzt, am GD-73 aber ohne Taste (vermutlich Rest einer größeren Tastatur aus derselben Codebasis; B27 evtl. Tastenbeleuchtung) | offen |
 | C2 (66) | Display-Reset | gesichert |
 | C6 (70) | Display A0 (Befehl/Daten) | gesichert |
 
@@ -173,15 +174,38 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 
 | Pin | Funktion | Stand |
 |---|---|---|
-| A29, B8–B10, B14–B16 (29, 40–42, 46–48) | Eingänge mit Pull-up, in der Tastenabfrage gelesen. **Vermutung: Zeilen der Tastenmatrix** | Vermutung |
+| B14, B15, B16 (46, 47, 48) | **Zeilen der Tastenmatrix**, Pull-up | gemessen |
+| B9 (41) | **Lauter**, direkt, gedrückt = 0 | gemessen |
+| B10 (42) | **Leiser**, direkt, gedrückt = 0 | gemessen |
+| B8 (40) | **Seitentaste unter der PTT**, direkt, gedrückt = 0 | gemessen |
+| A29 (29) | in der Tastenabfrage gelesen | offen |
 | B5–B8 (37–40) | mit wechselnder Interrupt-Flanke abgefragt. **Vermutung: Drehgeber bzw. Seitentasten** | Vermutung |
-| B11 (43) | beim Start gelesen. **Vermutung: PTT (Update-Modus)** | Vermutung |
-| B12 (44) | beim Einschalten bis zu 2 s lang abgefragt, bevor Display und Selbsthaltung angehen. **Vermutung: Ein/Aus-Taste** | Vermutung |
+| B11 (43) | **PTT**, direkt, gedrückt = 0; beim Start gelesen (Update-Modus) | gemessen |
+| B12 (44) | **Ein/Aus-Taste**, direkt, gedrückt = 0; beim Einschalten bis zu 2 s abgefragt, bevor Display und Selbsthaltung angehen | gemessen |
 | A30, A31 (30, 31) | einzeln gelesen | offen |
 | C15, C18 (79, 82) | Eingänge mit Interrupt, beim Einschalten geprüft. **Vermutung: Ladegerät bzw. Kopfhörer erkannt** | Vermutung |
 
-Die Vermutungen prüfen wir mit Sonde 0.12, sobald sie am USB läuft: *Pins beobachten*, dann nacheinander jede Taste,
-PTT, Regler, Kopfhörer und Ladekabel.
+### Tastenbelegung (gemessen am 08.12.2026 mit Sonde 0.13 und dem Tasten-Assistenten)
+
+| Bedienelement | Anschluss |
+|---|---|
+| PTT | B11 (43) direkt, gedrückt = 0 |
+| Lauter | B9 (41) direkt, gedrückt = 0 |
+| Leiser | B10 (42) direkt, gedrückt = 0 |
+| Ein/Aus | B12 (44) direkt, gedrückt = 0 |
+| Seitentaste unter der PTT | B8 (40) direkt, gedrückt = 0 |
+| MENU | Matrix: Spalte B13 (45) × Zeile B15 (47) |
+| Pfeil auf | Matrix: Spalte B13 (45) × Zeile B16 (48) |
+| ESC | Matrix: Spalte B13 (45) × Zeile B14 (46) |
+| P1 | Matrix: Spalte B24 (56) × Zeile B15 (47) |
+| Pfeil ab | Matrix: Spalte B24 (56) × Zeile B16 (48) |
+| P2 | Matrix: Spalte B24 (56) × Zeile B14 (46) |
+| Kopfhörer | noch nicht gemessen (Kandidaten C15/C18) |
+
+Die Matrix hat also 2 Spalten × 3 Zeilen. So fragt die eigene Firmware sie ab: Zeilen B14–B16 als Eingänge mit
+Pull-up, eine Spalte nach der anderen als Ausgang auf 0 legen, die übrigen Spalten als Eingang lassen. Eine Zeile,
+die dabei auf 0 fällt, gehört zur gedrückten Taste. Ohne getriebene Spalte liest eine Spalte bei gedrückter Taste
+den Pegel der Zeile (1). Deshalb wechselte B13 im ersten Pin-Protokoll so oft.
 
 ## Noch offen
 
