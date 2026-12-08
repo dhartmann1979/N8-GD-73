@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Tasten des GD-73 (gemessen 08.12.2026 mit Sonde 0.13 und dem Tasten-Assistenten der App).

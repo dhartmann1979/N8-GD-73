@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // USB-Diagnose der Firmware: derselbe eigene DWC2-Treiber und dieselben Befehle wie die Sonde (firmware/sonde,

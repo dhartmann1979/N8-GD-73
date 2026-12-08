@@ -1,9 +1,11 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Simulator für die Oberfläche: spielt Tastendrücke durch und schreibt jeden Bildschirm als PPM-Bild (4-fach
 // vergrößert, Farben wie ein graues LCD). Aufruf über "make sim"; die PNGs für die Doku entstehen mit ImageMagick.
 #include <stdio.h>
+#include "../contacts.h"
+#include "../dmr.h"
 #include "../gfx.h"
 #include "../keys.h"
 #include "../ui.h"
@@ -104,10 +106,9 @@ int main(void) {
 	shot("07-senden");
 	release(K_PTT);
 	ui_tx(UI_TX_IDLE, 0);
-	tap(K_MENU);
-	tap(K_UP);
-	tap(K_UP);
-	tap(K_UP);
+	tap(K_MENU); // Menü steht auf SENDEN
+	tap(K_DOWN);
+	tap(K_DOWN);
 	tap(K_MENU);
 	press(K_MENU);
 	shot("08-tastentest");
@@ -115,18 +116,81 @@ int main(void) {
 	press(K_ESC);
 	run(1000);
 	release(K_ESC);
-	tap(K_DOWN);
+	tap(K_UP);
 	tap(K_MENU);
 	shot("09-display");
 	tap(K_ESC);
-	tap(K_DOWN);
 	tap(K_DOWN);
 	tap(K_DOWN);
 	tap(K_MENU);
 	run(61000);
 	shot("10-info");
 	tap(K_ESC);
+
+	// Kontakte und Sprechgruppen (Beispieldaten, wie sie später das CPS schreibt)
+	static const struct contact cs[] = {
+		{2620001, "DN9AAA", "Anna"},	{2620002, "DN9BBB", "Bernd"},  {2620003, "DN9CCC", "Clara"},
+		{2620004, "DN9DDD", "Dieter"},	{2620005, "DN9EEE", "Emma"},   {2620006, "DN9FFF", "Frank"},
+		{2620007, "DN9GGG", "Greta"},	{2621001, "DN9N8", "N8schicht"},
+	};
+	static const struct talkgroup tgs[] = {
+		{9, "Lokal"}, {91, "Weltweit"}, {92, "Europa"}, {262, "Deutschland"}, {2622, "Niedersachsen"},
+		{9990, "Echo"}, {26200, "N8schicht"},
+	};
+	static uint8_t blk[512];
+	if (!contacts_load(blk, contacts_build(blk, sizeof blk, cs, 8, tgs, 7))) printf("Kontaktblock ungültig\n");
+	for (int i = 0; i < 6; i++) tap(K_UP);
+	tap(K_MENU);
+	shot("12-kontakte");
 	tap(K_ESC);
+	tap(K_DOWN);
+	tap(K_MENU);
+	shot("13-sprechgruppen");
+	tap(K_ESC);
+	tap(K_ESC);
+
+	// DMR: Relaiskanal (AFU, letzter Kanal), Ruhe, dann Rufe
+	tap(K_P1);
+	tap(K_DOWN);
+	ui_rssi(-127);
+	run(3000);
+	shot("14-dmr-ruhe");
+	static struct dmr_call call;
+	uint8_t lc[9], ta[4][9];
+	ui_dmr(&call);
+	dmr_lc_voice(lc, 1, 262, 2621001); // bekannter Kontakt
+	dmr_lc(&call, lc, now);
+	ui_rssi(-89);
+	ui_squelch_open(1);
+	run(900);
+	dmr_lc(&call, lc, now);
+	shot("15-dmr-ruf");
+	dmr_call_end(&call, now);
+	ui_squelch_open(0);
+	ui_rssi(-127);
+	run(800);
+	dmr_lc_voice(lc, 1, 2622, 2629876); // unbekannte ID mit Talker Alias
+	dmr_lc(&call, lc, now);
+	int n = dmr_lc_ta(ta, "DO9XYZ Peter Hoexter");
+	for (int i = 0; i < n; i++) dmr_lc(&call, ta[i], now);
+	ui_rssi(-101);
+	ui_squelch_open(1);
+	run(1200);
+	shot("16-dmr-alias");
+	dmr_lc_gps(lc, 51729000, 9208000, 1); // Position, 10 s später 140 m weiter westlich
+	dmr_lc(&call, lc, now);
+	run(10000);
+	dmr_lc_gps(lc, 51729000, 9205990, 1);
+	dmr_lc(&call, lc, now);
+	run(200);
+	shot("17-dmr-position");
+	dmr_call_end(&call, now);
+	ui_squelch_open(0);
+	ui_rssi(-127);
+	run(25000);
+	shot("18-dmr-zuletzt");
+	ui_dmr(0);
+
 	press(K_POWER);
 	run(3100);
 	shot("11-aus");

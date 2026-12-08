@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 // Erzeugt von font.py, nicht von Hand ändern. Je Zeichen 5 Spalten, Bit 0 oben; Index = ASCII-Code 0-127.
 #pragma once

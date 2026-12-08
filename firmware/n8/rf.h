@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // RF-Teil: AT1846S an Software-I2C (SCL A7, SDA A8, Adresse 0xE2), Umschaltung Empfangs-/Sendeweg B2/B3/B4,

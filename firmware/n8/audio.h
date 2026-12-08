@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // NF-Weg: Codec des HR_C7000 einschalten, Lautstärke 0..8, Lautsprecher bei offenem Squelch an/aus.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Display-Treiber: 128 x 64 monochrom, ST7565-Befehlssatz (öffentliches Datenblatt), am SPI-Controller 0x140E0000.

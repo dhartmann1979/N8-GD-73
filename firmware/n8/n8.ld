@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (c) 2026 Die N8schicht */
 /* Speicher der N8-GD-73-Firmware: Einsprung im Flash ab 0x0301A000, alles andere läuft aus dem SRAM
  * (0x10000-0x57FFF), der Einsprung kopiert es dorthin. Aufbau wie bei der Sonde. */

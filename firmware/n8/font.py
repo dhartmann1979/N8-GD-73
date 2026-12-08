@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Die N8schicht
 # Erzeugt font.h (python3 font.py > font.h): eigene, von Hand gezeichnete 5x7-Zeichen für die N8-GD-73-Firmware.
 # Grundstock wie die Sonde (firmware/sonde/font5x7.py), dazu Zeichen für die Oberfläche. Sonderzeichen:
@@ -114,7 +114,7 @@ def cols(rows):
             if rows[y][x] == '1': b |= 1 << y
         out.append(b)
     return out
-print('// SPDX-License-Identifier: MIT')
+print('// SPDX-License-Identifier: GPL-3.0-or-later')
 print('// Copyright (c) 2026 Die N8schicht')
 print('// Erzeugt von font.py, nicht von Hand ändern. Je Zeichen 5 Spalten, Bit 0 oben; Index = ASCII-Code 0-127.')
 print('#pragma once')

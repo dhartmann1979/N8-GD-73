@@ -2,6 +2,31 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.8 – 08.12.2026 – N8-Firmware 0.8: DMR-Anzeige, Kontakte, Sprechgruppen, Talker Alias, Position
+
+Wunsch von Daniel: DMR-Teil mit ID-Kontakten, Sprechgruppenliste, Talker Alias und Position, Geschwindigkeit und
+Richtung, wenn inband GPS mitgesendet wird. Vorher als Simulator-Bilder zum Anschauen
+([docs/dmr.md](docs/dmr.md)).
+
+- **DMR-Protokollschicht** (eigene Umsetzung nach ETSI TS 102 361): Gruppen- und Einzelruf aus der Full LC,
+  Embedded LC aus vier Fragmenten, Talker Alias (Kopf + 3 Blöcke, beliebige Reihenfolge, 7 Bit / 8 Bit / UTF-8 /
+  UTF-16), GPS-Info mit Maidenhead-Locator, Geschwindigkeit und Richtung aus zwei Positionen.
+- **Anzeige:** Rufzeichen groß, Name, Ziel-TG mit Namen, ID und Rufdauer; ohne Kontakt der Talker Alias; mit GPS
+  Locator, km/h und Himmelsrichtung in der Fußzeile; nach dem Ruf „Zul.“ mit Sekunden seitdem. DMR-Kanäle in Ruhe
+  mit Chips TS, CC und Leistung.
+- **Kontakte und Sprechgruppen:** neuer Datenblock „N8K1“ ([docs/spec/kontakte.md](docs/spec/kontakte.md)) mit bis zu
+  600 Kontakten und 64 Gruppen, binäre Suche; neue Menüpunkte Kontakte und Sprechgruppen (Menü rollt jetzt). Ohne
+  CPS-Daten fünf eingebaute Gruppen (9, 91, 92, 262, 9990).
+- **Kanäle:** zwei DMR-Kanäle (DMR Direkt 433,450 MHz TG 9, Relais DMR 439,100 MHz TG 262). Auf DMR-Kanälen wird
+  nicht gesendet.
+- **Tests:** `make -C firmware/n8 test` prüft LC, Embedded LC, Talker Alias, GPS, Bewegung und den Kontaktblock; läuft
+  jetzt auch in der CI.
+- **Lizenz:** `firmware/n8` steht ab jetzt unter **GPL-3.0-or-later** (Entscheidung Daniel), damit der Vocoder der
+  N8schicht aus N8Crosslink hinein darf. App, CPS und Werkzeuge bleiben MIT.
+- **Noch nicht drin:** DMR-Funkteil des HR_C7000 und der Vocoder auf dem Gerät. Am Gerät zeigt 0.8 auf DMR-Kanälen
+  nur die Ruhe-Anzeige. FM, Squelch und Senden unverändert wie 0.7.1 (am Gerät weiter ungetestet).
+
+
 ## 0.6.7 – 08.12.2026 – N8-Firmware 0.7.1: Rauschabstand nur in Ruhe
 
 - Der Rauschabstand unter dem S-Meter läuft nur noch in Ruhe live mit (Wunsch Daniel). So zeigt er schwache Signale

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // N8-GD-73-Firmware: Hauptschleife. Stand 0.6: Display, Tasten, Oberfläche, USB-Diagnose, FM-Empfang mit Squelch

@@ -14,7 +14,7 @@
 > [!WARNING]
 > **Phase 2: eigene Firmware im Aufbau.** Der Flasher ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05
 > lassen sich laden und schreiben, auch als Downgrade. Die erste eigene Firmware ist die [Sonde](docs/sonde.md), ein
-> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) (Stand 0.7.1, Hauptanzeige im Aufbau des N8-GD-88) startet am Gerät, zeigt
+> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) (Stand 0.8, Hauptanzeige im Aufbau des N8-GD-88, DMR-Anzeige im Simulator) startet am Gerät, zeigt
 > Display und Menü und empfängt FM mit Live-S-Meter. Neu in 0.6 (am Gerät noch ungetestet): Squelch, Lautstärke,
 > NF-Weg wie das Original und Senden zum Testen: nur wenn im Menü
 > eingeschaltet, nur PMR446 bzw. 70-cm-Simplex, kleinste Leistung aus dem Geräteabgleich, höchstens 180 s. Das CPS
@@ -24,6 +24,11 @@
   <img src="docs/screenshots/firmware/empfang.gif" width="276" alt="N8-Firmware: Empfang (Animation)">
   <img src="docs/screenshots/firmware/02b-empfang.png" width="276" alt="N8-Firmware: Hauptanzeige beim Empfang">
   <img src="docs/screenshots/firmware/07-senden.png" width="276" alt="N8-Firmware: Senden">
+</p>
+<p align="center">
+  <img src="docs/screenshots/firmware/15-dmr-ruf.png" width="276" alt="N8-Firmware: DMR-Ruf eines Kontakts">
+  <img src="docs/screenshots/firmware/16-dmr-alias.png" width="276" alt="N8-Firmware: DMR Talker Alias">
+  <img src="docs/screenshots/firmware/17-dmr-position.png" width="276" alt="N8-Firmware: DMR-Position">
 </p>
 <p align="center">
   <img src="docs/screenshots/betriebsart.png" width="420" alt="Betriebsart AFU / Freifunk">
@@ -90,15 +95,15 @@ Bisher gesichert (Details: [docs/hardware-gd73.md](docs/hardware-gd73.md)):
 
 Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://github.com/dhartmann1979/N8-GD-73/releases). Jede neue Version in `VERSION` erscheint dort automatisch als Release, mit Download-Tabelle, Änderungen und Screenshots.
 
-Direkt zur aktuellen Version **0.6.7**:
+Direkt zur aktuellen Version **0.6.8**:
 
 | System | Download |
 |---|---|
-| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.7/N8-GD-73-windows-x64.zip) |
-| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.7/N8-GD-73-linux-x64.tar.gz) |
-| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.7/N8-GD-73-macos.zip) |
-| N8-Firmware fürs GD-73 (FM, Senden im Menü) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.7/n8-gd73.bin) |
-| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.7/n8-gd73-sonde.bin) |
+| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.8/N8-GD-73-windows-x64.zip) |
+| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.8/N8-GD-73-linux-x64.tar.gz) |
+| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.8/N8-GD-73-macos.zip) |
+| N8-Firmware fürs GD-73 (FM, Senden im Menü, DMR-Anzeige) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.8/n8-gd73.bin) |
+| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.8/n8-gd73-sonde.bin) |
 
 | System | Was zusätzlich nötig ist |
 |---|---|
@@ -140,5 +145,5 @@ dann eine vollständige Sicherung des Flash über USB.
 
 ## Rechtliches
 
-[MIT-Lizenz](LICENSE) · [Impressum](IMPRESSUM.md) · [Datenschutz](DATENSCHUTZ.md).
+[MIT-Lizenz](LICENSE), die Firmware in `firmware/n8` unter [GPL-3.0-or-later](firmware/n8/LICENSE) · [Impressum](IMPRESSUM.md) · [Datenschutz](DATENSCHUTZ.md).
 Kein Projekt von Radioddity. Nutzung auf eigenes Risiko; vorher die Original-Firmware und den Codeplug sichern.

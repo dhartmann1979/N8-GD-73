@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (c) 2026 Die N8schicht */
 /* Einsprung der N8-GD-73-Firmware (übernommen aus der eigenen Sonde, firmware/sonde/entry.S).
  *

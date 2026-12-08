@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Die N8schicht
 #
 # N8-GD-73-Firmware bauen: make (csky-elf-gcc im PATH oder CROSS=/pfad/csky-elf-)
@@ -15,7 +15,7 @@ CFLAGS := -mcpu=ck803s -mlittle-endian -mno-high-registers -msoft-float -Os -std
 	-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -fno-common
 LDFLAGS := -nostdlib -nostartfiles -T n8.ld -Wl,--gc-sections -Wl,-Map=$(B)/n8-gd73.map -Wl,--no-warn-rwx-segments
 
-SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c audio.c cal.c
+SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c audio.c cal.c dmr.c contacts.c
 HDR := $(wildcard *.h) font.h
 
 all: $(B)/n8-gd73.bin
@@ -34,9 +34,13 @@ $(B)/n8-gd73.bin: $(B)/n8-gd73.elf
 sim: $(B)/sim/n8sim
 	cd $(B)/sim && mkdir -p anim && ./n8sim >/dev/null
 
-$(B)/sim/n8sim: sim/sim.c gfx.c keys.c ui.c $(HDR) | $(B)
+$(B)/sim/n8sim: sim/sim.c gfx.c keys.c ui.c dmr.c contacts.c $(HDR) | $(B)
 	mkdir -p $(B)/sim
-	cc -std=c11 -Wall -Wextra -Werror -O1 -I. sim/sim.c gfx.c keys.c ui.c -o $@
+	cc -std=c11 -Wall -Wextra -Werror -O1 -I. sim/sim.c gfx.c keys.c ui.c dmr.c contacts.c -o $@
+
+test: $(B)
+	cc -std=c11 -Wall -Wextra -Werror -O1 -I. test/dmr_test.c dmr.c contacts.c -o $(B)/dmr_test
+	$(B)/dmr_test
 
 $(B):
 	mkdir -p $@
@@ -44,4 +48,4 @@ $(B):
 clean:
 	rm -rf $(B)
 
-.PHONY: all sim clean
+.PHONY: all sim test clean

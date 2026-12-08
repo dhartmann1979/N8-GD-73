@@ -67,6 +67,7 @@ jobs:
           export PATH=/opt/csky-elf/bin:$PATH
           make -C firmware/sonde
           make -C firmware/n8
+          if command -v cc >/dev/null; then make -C firmware/n8 test; else echo "::warning::kein Host-Compiler im Image, DMR-Tests übersprungen"; fi
       - name: Abbild in der App aktuell?
         run: |
           if ! cmp firmware/sonde/build/n8-gd73-sonde.bin app/assets/firmware/n8-gd73-sonde.bin; then

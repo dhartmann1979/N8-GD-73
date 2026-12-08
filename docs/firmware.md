@@ -1,10 +1,16 @@
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (c) 2026 Die N8schicht -->
 # N8-GD-73-Firmware
 
 Die eigene Firmware für das GD-73 entsteht in [`firmware/n8`](../firmware/n8). Sie baut auf dem auf, was Sonde 0.13 am
 Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbelegung
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
+
+> [!NOTE]
+> **Neu in 0.8: DMR-Anzeige** mit Kontakten, Sprechgruppen, Talker Alias und Position aus inband GPS, bisher nur im
+> Simulator mit Testdaten (der DMR-Funkteil fehlt noch): [dmr.md](dmr.md). **Lizenz:** `firmware/n8` steht ab 0.8
+> unter **GPL-3.0-or-later** (Entscheidung Daniel, 08.12.2026), damit der N8schicht-Vocoder hinein darf; App und CPS
+> bleiben MIT.
 
 > [!IMPORTANT]
 > **Stand 0.6: FM-Empfang mit Squelch und Lautstärke, Senden zum Testen.** Senden ist nach jedem Einschalten
@@ -53,6 +59,12 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | Menü: Squelch, Senden | Senden: „T“, Balken = Restzeit | Tastentest |
 | ![Display](screenshots/firmware/09-display.png) | ![Info](screenshots/firmware/10-info.png) | ![Aus](screenshots/firmware/11-aus.png) |
 | Kontrast, Licht | Version, Takt, Abgleich, USB, RF | Ausschalten |
+| ![Kontakte](screenshots/firmware/12-kontakte.png) | ![Sprechgruppen](screenshots/firmware/13-sprechgruppen.png) | ![DMR Ruhe](screenshots/firmware/14-dmr-ruhe.png) |
+| Menü › Kontakte | Menü › Sprechgruppen | DMR-Kanal in Ruhe |
+| ![DMR Ruf](screenshots/firmware/15-dmr-ruf.png) | ![Talker Alias](screenshots/firmware/16-dmr-alias.png) | ![Position](screenshots/firmware/17-dmr-position.png) |
+| DMR-Ruf eines Kontakts | Talker Alias (unbekannte ID) | Locator, km/h, Richtung |
+
+Mehr zum DMR-Teil: [dmr.md](dmr.md). Tests der Protokollschicht am PC: `make -C firmware/n8 test`.
 
 ## Bedienung
 

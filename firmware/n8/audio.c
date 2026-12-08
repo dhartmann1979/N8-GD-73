@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // NF-Weg wie in der Originalfirmware nachgesehen (docs/originalfirmware-analyse.md, "NF-Weg"). Eigene Umsetzung.

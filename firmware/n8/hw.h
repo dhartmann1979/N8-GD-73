@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Register und Pins des GD-73 (HR_C7000), wie wir sie gemessen bzw. in der Originalfirmware nachgesehen haben

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Eigener AT1846S-Treiber. Was wir in der Originalfirmware nachgesehen haben, steht in docs/at1846s.md: Anschluss,

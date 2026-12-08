@@ -1,10 +1,12 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Oberfläche der N8-GD-73-Firmware. Aufbau wie beim N8-GD-88: Statuszeile oben (invertiert), darunter Kanal und
 // Frequenz groß, S-Meter, unten Betriebsart oder Sendezustand. MENU öffnet das Menü, ESC geht zurück.
 // Lautstärke mit den Seitentasten + und -. Senden ist nach jedem Einschalten AUS (Menü SENDEN).
 #include "ui.h"
+#include "contacts.h"
+#include "dmr.h"
 #include "gfx.h"
 #include "version.h"
 
@@ -24,14 +26,28 @@ static enum key last_key = K_COUNT;
 static enum key_event last_ev;
 
 // Kanallisten nur zur Anzeige (kein Funk in 0.1). Frequenzen in kHz.
-static const uint32_t afu_ch[] = {433500, 433400, 433600, 438400, 439100};
-static const char *const afu_name[] = {"ANRUF 70CM", "SIMPLEX", "SIMPLEX", "RELAIS", "RELAIS DMR"};
-static const uint8_t afu_tx[] = {1, 1, 1, 0, 0}; // Relaisausgaben: nur hören
-#define AFU_N (int)(sizeof afu_ch / sizeof afu_ch[0])
+// AFU-Kanäle (fest, bis das CPS die Kanalliste schreibt). tx = 0: Relaisausgabe, nur hören. DMR-Kanäle: noch nur
+// Anzeige, Senden in DMR folgt.
+struct chan {
+	uint32_t khz;
+	const char *name;
+	uint8_t tx, dmr, ts, cc;
+	uint32_t tg;
+};
+static const struct chan afu_list[] = {
+	{433500, "ANRUF 70CM", 1, 0, 0, 0, 0},	 {433400, "SIMPLEX", 1, 0, 0, 0, 0},
+	{433600, "SIMPLEX", 1, 0, 0, 0, 0},	 {433450, "DMR DIREKT", 1, 1, 1, 1, 9},
+	{438400, "RELAIS", 0, 0, 0, 0, 0},	 {439100, "RELAIS DMR", 0, 1, 1, 1, 262},
+};
+#define AFU_N (int)(sizeof afu_list / sizeof afu_list[0])
+static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Teil bzw. Simulator)
+static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"TASTENTEST", "DISPLAY", "SQUELCH", "SENDEN", "INFO", "AUSSCHALTEN"};
-enum { M_KEYS, M_DISPLAY, M_SQUELCH, M_TX, M_INFO, M_OFF };
+static const char *const menu_items[] = {"KONTAKTE", "SPRECHGRUPPEN", "SQUELCH", "SENDEN",
+					 "DISPLAY",  "TASTENTEST",    "INFO",    "AUSSCHALTEN"};
+enum { M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_INFO, M_OFF };
+#define MENU_ROWS 6
 #define MENU_N (int)(sizeof menu_items / sizeof menu_items[0])
 
 void ui_show(enum ui_screen s) { screen = s; }
@@ -55,11 +71,12 @@ void ui_cal(int ok, int dac) { cal_ok_ = ok, pa_dac = dac; }
 int ui_tx_channel_ok(void) {
 	uint32_t hz = ui_freq_hz();
 	if (!afu) return hz > 446000000u && hz < 446200000u;
-	return afu_tx[channel] && hz >= 430000000u && hz <= 440000000u;
+	return afu_list[channel].tx && !afu_list[channel].dmr && hz >= 430000000u && hz <= 440000000u;
 }
 
 void ui_init(uint32_t now) {
 	boot_at = now;
+	if (!talkgroups_count()) contacts_defaults(); // bis das CPS eine Liste schreibt
 	screen = SCR_BOOT;
 }
 
@@ -111,6 +128,8 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_DOWN) menu_pos = (menu_pos + 1) % MENU_N;
 		if (k == K_ESC) screen = SCR_MAIN;
 		if (k == K_MENU && e == KE_PRESS) {
+			if (menu_pos == M_CONTACTS) screen = SCR_CONTACTS, list_pos = 0;
+			if (menu_pos == M_TGS) screen = SCR_TGS, list_pos = 0;
 			if (menu_pos == M_KEYS) screen = SCR_KEYTEST;
 			if (menu_pos == M_DISPLAY) screen = SCR_DISPLAY;
 			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
@@ -130,6 +149,14 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 	case SCR_INFO:
 		if (k == K_ESC || k == K_MENU) screen = SCR_MENU;
 		break;
+	case SCR_CONTACTS:
+	case SCR_TGS: {
+		int n = screen == SCR_CONTACTS ? contacts_count() : talkgroups_count();
+		if (k == K_DOWN && list_pos + 5 < n) list_pos++;
+		if (k == K_UP && list_pos > 0) list_pos--;
+		if (k == K_ESC || k == K_MENU) screen = SCR_MENU;
+		break;
+	}
 	default:
 		break;
 	}
@@ -265,14 +292,60 @@ static void s_meter(int y, uint32_t now) {
 	gfx_fill(x0, y + 11, sw, 2, 1);
 }
 
+void ui_dmr(const struct dmr_call *c) { dmr_now = c; }
+int ui_channel_dmr(void) { return afu && afu_list[channel].dmr; }
+
+static void append(char *d, const char *s) {
+	while (*d) d++;
+	while ((*d++ = *s++)) {
+	}
+}
+
+// Ziel eines Rufs bzw. Kanals als Text: "TG 262 Deutschland" oder "Privat 2621234"
+static void target_text(char *out, int group, uint32_t id) {
+	char n[12];
+	out[0] = 0;
+	gfx_fmt_uint(n, id);
+	append(out, group ? "TG " : "Privat ");
+	append(out, n);
+	const struct talkgroup *t = group ? talkgroup_find(id) : 0;
+	if (t) append(out, " "), append(out, t->name);
+}
+
+// Rufzeichen und Name des Rufers: Kontaktliste zuerst, sonst Talker Alias (erstes Wort = Rufzeichen), sonst ID
+static void caller(const struct dmr_call *c, char call[12], char name[24]) {
+	const struct contact *k = contact_find(c->src);
+	call[0] = name[0] = 0;
+	if (k) {
+		append(call, k->call), append(name, k->name);
+	} else if (c->alias[0]) {
+		int i = 0, j = 0;
+		while (c->alias[i] && c->alias[i] != ' ' && i < 10) call[i] = c->alias[i], i++;
+		call[i] = 0;
+		while (c->alias[i] == ' ') i++;
+		while (c->alias[i] && j < 21) name[j++] = c->alias[i++];
+		name[j] = 0;
+	} else {
+		gfx_fmt_uint(call, c->src);
+	}
+	if (k && c->alias[0] && !name[0]) append(name, c->alias);
+}
+
+static void footer_hints(void) {
+	gfx_text(0, 57, "MENU Men\x12", 1);
+	gfx_text(60, 57, tx_enabled ? (ui_tx_channel_ok() ? "PTT Senden" : "Nur Empfang") : "P1 AFU/Frei", 1);
+}
+
 static void draw_main(uint32_t now) {
-	char f[20], t[16];
+	char f[24], t[32];
 	anim(now);
+	int is_dmr = ui_channel_dmr();
+	const struct dmr_call *call = is_dmr && dmr_now && dmr_now->active ? dmr_now : 0;
 	// Statuszeile
-	const char *state = tx_state == UI_TX_ON ? "SENDEN" : sq_open ? "EMPFANG" : "RUHE";
+	const char *state = tx_state == UI_TX_ON ? "SENDEN" : (call || (!is_dmr && sq_open)) ? "EMPFANG" : "RUHE";
 	int x = gfx_text_width(state, 1) + 4;
 	gfx_text(2, 1, state, 1);
-	x = gfx_text(x + 3, 1, "FM", 1);
+	x = gfx_text(x + 3, 1, is_dmr ? "DMR" : "FM", 1);
 	gfx_text(x + 6, 1, afu ? "AFU" : "FREI", 1);
 	{
 		char v[4] = {'\x14', (char)('0' + volume), 0};
@@ -281,48 +354,75 @@ static void draw_main(uint32_t now) {
 	}
 	gfx_invert(0, 0, 128, 9);
 	gfx_invert(0, 0, gfx_text_width(state, 1) + 4, 9); // Zustand hell abgesetzt wie beim GD-88
-	// Zone und Zähler
+	// Zone (beim Ruf: Ziel des Rufs) und Zähler
 	int n = afu ? AFU_N : PMR_N;
-	gfx_text(0, 10, afu ? "Simplex 70cm" : "PMR446", 1);
-	gfx_fmt_uint(t, (uint32_t)channel + 1);
+	gfx_fmt_uint(f, (uint32_t)channel + 1);
 	{
 		int k = 0;
-		while (t[k]) k++;
-		t[k++] = '/';
-		gfx_fmt_uint(t + k, (uint32_t)n);
+		while (f[k]) k++;
+		f[k++] = '/';
+		gfx_fmt_uint(f + k, (uint32_t)n);
 	}
-	gfx_text(128 - gfx_text_width(t, 1), 10, t, 1);
-	// Kanalnummer klein, Name groß
-	gfx_fmt_uint(t, (uint32_t)channel + 1);
-	int nx = gfx_text(0, 24, t, 1) + 2;
-	if (afu) {
-		gfx_text(nx, 18, afu_name[channel], 2);
+	int cw = gfx_text_width(f, 1);
+	if (call) {
+		t[0] = '\x13', t[1] = 0;
+		target_text(t + 1, call->group, call->dst);
+		t[(128 - cw - 4) / 6] = 0; // nicht in den Zähler schreiben
+		gfx_text(0, 10, t, 1);
 	} else {
-		char pn[8] = "PMR ";
-		gfx_fmt_uint(pn + 4, (uint32_t)channel + 1);
-		gfx_text(nx, 18, pn, 2);
+		gfx_text(0, 10, afu ? (is_dmr ? "DMR 70cm" : "Simplex 70cm") : "PMR446", 1);
 	}
-	// Ziel: Frequenz; Chips rechts
-	if (afu) {
-		gfx_fmt_fixed(f + 1, afu_ch[channel], 3);
+	gfx_text(128 - cw, 10, f, 1);
+	// groß: beim Ruf das Rufzeichen, sonst Kanalnummer + Name
+	char cs[12], nm[24];
+	if (call) {
+		caller(call, cs, nm);
+		gfx_text(0, 18, cs, 2);
 	} else {
-		uint32_t hz10 = 44600625u + 1250u * (uint32_t)channel;
-		gfx_fmt_fixed(f + 1, hz10 / 10, 4); // 446.0063 MHz (0,1 kHz genau)
+		gfx_fmt_uint(t, (uint32_t)channel + 1);
+		int nx = gfx_text(0, 24, t, 1) + 2;
+		if (afu) {
+			gfx_text(nx, 18, afu_list[channel].name, 2);
+		} else {
+			char pn[8] = "PMR ";
+			gfx_fmt_uint(pn + 4, (uint32_t)channel + 1);
+			gfx_text(nx, 18, pn, 2);
+		}
 	}
-	f[0] = '\x13';
-	gfx_text(0, 34, f, 1);
-	chip(128 - 34, 33, "\x16" "0.5W");
-	chip(128 - 34 - 2 - 34, 33, "12.5K");
+	// Zeile darunter: beim Ruf Name/Alias und Zeitschlitz, sonst Ziel (Frequenz bzw. TG) mit Chips
+	if (call) {
+		nm[14] = 0;
+		gfx_text(0, 34, nm[0] ? nm : (call->group ? "Gruppenruf" : "Einzelruf"), 1);
+		chip(128 - 22, 33, afu_list[channel].ts == 2 ? "TS2" : "TS1");
+	} else if (is_dmr) {
+		const struct chan *c = &afu_list[channel];
+		f[0] = '\x13', f[1] = 'T', f[2] = 'G', f[3] = ' ';
+		gfx_fmt_uint(f + 4, c->tg);
+		gfx_text(0, 34, f, 1);
+		chip(128 - 34, 33, "\x16" "0.5W");
+		chip(128 - 34 - 2 - 22, 33, c->cc ? "CC1" : "CC0");
+		chip(128 - 34 - 2 - 22 - 2 - 22, 33, c->ts == 2 ? "TS2" : "TS1");
+	} else {
+		if (afu) {
+			gfx_fmt_fixed(f + 1, afu_list[channel].khz, 3);
+		} else {
+			uint32_t hz10 = 44600625u + 1250u * (uint32_t)channel;
+			gfx_fmt_fixed(f + 1, hz10 / 10, 4); // 446.0063 MHz (0,1 kHz genau)
+		}
+		f[0] = '\x13';
+		gfx_text(0, 34, f, 1);
+		chip(128 - 34, 33, "\x16" "0.5W");
+		chip(128 - 34 - 2 - 34, 33, "12.5K");
+	}
 	gfx_hline(0, 43, 128);
 	s_meter(44, now);
-	// Fußzeile: Hinweise, Sendesperre oder Lautstärke
+	// Fußzeile: Sendesperre, Lautstärke, beim DMR-Ruf Position bzw. ID, sonst Hinweise / zuletzt gehört
 	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
 	if (tx_state > UI_TX_ON) {
 		static const char *const why[] = {"", "", "Senden aus: MENU", "Kein Sendekanal", "Abgleich fehlt",
 						  "Zeit um: PTT los", "RF fehlt"};
-		gfx_fill(0, 57, 128, 7, 1);
 		gfx_text_center(57, why[tx_state], 1);
-		gfx_invert(0, 57, 128, 7);
+		gfx_invert(0, 56, 128, 8);
 	} else if (vol_shown) {
 		gfx_text(0, 57, "\x14", 1);
 		for (int i = 0; i < UI_VOL_MAX; i++) {
@@ -332,9 +432,78 @@ static void draw_main(uint32_t now) {
 		}
 		gfx_fmt_uint(t, (uint32_t)volume);
 		gfx_text(128 - gfx_text_width(t, 1), 57, t, 1);
+	} else if (call && call->has_pos) {
+		char loc[7];
+		dmr_locator(call->lat_e6, call->lon_e6, loc);
+		t[0] = 0;
+		append(t, loc);
+		if (call->has_motion) {
+			char v[8];
+			gfx_fmt_uint(v, call->speed_kmh);
+			append(t, " "), append(t, v), append(t, "km/h ");
+			append(t, call->speed_kmh ? dmr_compass(call->course_deg) : "-");
+		}
+		gfx_text(0, 57, t, 1);
+	} else if (call) {
+		t[0] = 0;
+		append(t, "ID ");
+		gfx_fmt_uint(t + 3, call->src);
+		gfx_text(0, 57, t, 1);
+		uint32_t s = (now - call->start_ms) / 1000;
+		gfx_fmt_uint(f, s);
+		append(f, "s");
+		gfx_text(128 - gfx_text_width(f, 1), 57, f, 1);
+	} else if (is_dmr && dmr_now && dmr_now->src) { // zuletzt gehört
+		caller(dmr_now, cs, nm);
+		t[0] = 0;
+		append(t, "Zul. "), append(t, cs);
+		uint32_t s = (now - dmr_now->last_ms) / 1000;
+		gfx_fmt_uint(f, s < 60 ? s : s / 60);
+		append(f, s < 60 ? "s" : "m");
+		gfx_text(0, 57, t, 1);
+		gfx_text(128 - gfx_text_width(f, 1), 57, f, 1);
 	} else {
-		gfx_text(0, 57, "MENU Men\x12", 1);
-		gfx_text(60, 57, tx_enabled ? (ui_tx_channel_ok() ? "PTT Senden" : "Nur Empfang") : "P1 AFU/Frei", 1);
+		footer_hints();
+	}
+}
+
+static void draw_list(int contacts) {
+	char t[12];
+	int n = contacts ? contacts_count() : talkgroups_count();
+	gfx_fmt_uint(t, (uint32_t)n);
+	bar(contacts ? "KONTAKTE" : "SPRECHGRUPPEN", "");
+	gfx_invert(0, 0, 128, 9);
+	gfx_text(128 - 2 - 5 - 6 - gfx_text_width(t, 1), 1, t, 1); // Anzahl vor dem Akku
+	gfx_invert(0, 0, 128, 9);
+	if (!n) {
+		gfx_text_center(22, contacts ? "Keine Kontakte" : "Keine Gruppen", 1);
+		gfx_text_center(34, "Liste kommt per CPS", 1);
+		return;
+	}
+	for (int r = 0; r < 6 && list_pos + r < n; r++) {
+		int y = 11 + r * 9;
+		if (contacts) {
+			const struct contact *c = contact_at(list_pos + r);
+			gfx_text(0, y, c->call, 1);
+			char nm[8];
+			int i = 0;
+			for (; i < 6 && c->name[i]; i++) nm[i] = c->name[i];
+			nm[i] = 0;
+			gfx_text(40, y, nm, 1);
+			gfx_fmt_uint(t, c->id);
+			gfx_text(125 - gfx_text_width(t, 1), y, t, 1); // Platz für die Bildlaufleiste
+		} else {
+			const struct talkgroup *g = talkgroup_at(list_pos + r);
+			gfx_fmt_uint(t, g->id);
+			gfx_text(30 - gfx_text_width(t, 1), y, t, 1);
+			gfx_text(36, y, g->name, 1);
+		}
+		if (r < 5) for (int x = 0; x < 125; x += 2) gfx_pixel(x, y + 8, 1);
+	}
+	// Bildlaufleiste rechts außen
+	if (n > 6) {
+		int h = 54 * 6 / n, yy = 10 + (54 - h) * list_pos / (n - 6);
+		gfx_fill(127, yy, 1, h, 1);
 	}
 }
 
@@ -344,22 +513,25 @@ void ui_rssi(int dbm) {
 }
 
 uint32_t ui_freq_hz(void) {
-	return afu ? afu_ch[channel] * 1000u : 446006250u + 12500u * (uint32_t)channel;
+	return afu ? afu_list[channel].khz * 1000u : 446006250u + 12500u * (uint32_t)channel;
 }
 
 static void draw_menu(void) {
 	bar("MENU", "N8");
-	for (int i = 0; i < MENU_N; i++) {
-		int y = 10 + i * 9;
+	int top = menu_pos < MENU_ROWS ? 0 : menu_pos - MENU_ROWS + 1; // Liste rollt mit
+	for (int i = top; i < MENU_N && i < top + MENU_ROWS; i++) {
+		int y = 10 + (i - top) * 9;
 		char d[2] = {(char)('0' + squelch), 0};
 		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_TX ? (tx_enabled ? "AN" : "AUS") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
 		if (v) gfx_text(128 - 2 - gfx_text_width(v, 1), y + 1, v, 1);
 		if (i == menu_pos) {
 			gfx_text(2, y + 1, "\x06", 1);
-			gfx_invert(0, y, 128, 9);
+			gfx_invert(0, y, 127, 9);
 		}
 	}
+	int h = 54 * MENU_ROWS / MENU_N; // Bildlaufleiste
+	gfx_fill(127, 10 + (54 - h) * top / (MENU_N - MENU_ROWS), 1, h, 1);
 }
 
 static void draw_keytest(uint32_t now) {
@@ -451,5 +623,7 @@ void ui_draw(const struct ui_status *st, uint32_t now) {
 	case SCR_DISPLAY: draw_display(); break;
 	case SCR_INFO: draw_info(st, now); break;
 	case SCR_OFF: draw_off(now); break;
+	case SCR_CONTACTS: draw_list(1); break;
+	case SCR_TGS: draw_list(0); break;
 	}
 }

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Oberfläche im N8-Stil, zeichnet in den Bildspeicher (gfx). Ohne Hardware, läuft auch im Simulator.
@@ -40,9 +40,12 @@ int ui_tx_channel_ok(void);   // gewählter Kanal darf senden
 int ui_ptt(void);	      // PTT gedrückt und Hauptanzeige sichtbar
 void ui_tx(enum ui_tx s, uint32_t secs); // secs: verbleibende Sendezeit
 void ui_squelch_open(int open);
-void ui_cal(int ok, int dac);	      // Abgleich gelesen, DAC-Wert kleine Leistung für den Kanal
+void ui_cal(int ok, int dac);
+struct dmr_call;
+void ui_dmr(const struct dmr_call *c); // laufender oder letzter DMR-Ruf (NULL: keiner)
+int ui_channel_dmr(void);	   // gewählter Kanal ist DMR	      // Abgleich gelesen, DAC-Wert kleine Leistung für den Kanal
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz
 
 // Für Simulator und Tests: Bildschirm direkt wählen
-enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF };
+enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS };
 void ui_show(enum ui_screen s);

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Datenflash lesen (SPI-Controller 0, Chip-Select A18) und Sendeleistung aus den Abgleichdaten. Ablauf in eigenen

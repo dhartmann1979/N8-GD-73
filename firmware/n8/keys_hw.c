@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Tasten abfragen. Direkte Tasten: B8 (Seite), B9 (lauter), B10 (leiser), B11 (PTT), B12 (Ein/Aus), gedrückt = 0.

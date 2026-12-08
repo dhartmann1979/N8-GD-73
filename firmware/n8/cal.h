@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
 // Abgleichdaten des Geräts aus dem Datenflash (Adresse 0, 154 Byte), wie sie die Originalfirmware beim Start liest.
