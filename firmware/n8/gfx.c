@@ -41,9 +41,38 @@ void gfx_invert(int x, int y, int w, int h) {
 		}
 }
 
+static int glyph_px(const uint8_t *g, int cx, int cy) {
+	return cx >= 0 && cx < 5 && cy >= 0 && cy < 7 && (g[cx] >> cy & 1);
+}
+
+// Doppelte Größe weich (Daniel, 08.12.): Kantenglättung nach EPX/Scale2x. Jeder Punkt wird zu 2 x 2; an
+// Treppenstufen übernimmt ein Viertel die Farbe der beiden Nachbarn, so werden Schrägen und Rundungen glatter.
+static void glyph_smooth2(int x, int y, const uint8_t *g) {
+	for (int cx = 0; cx < 5; cx++)
+		for (int cy = 0; cy < 7; cy++) {
+			int p = glyph_px(g, cx, cy), a = glyph_px(g, cx, cy - 1), b = glyph_px(g, cx + 1, cy);
+			int c = glyph_px(g, cx - 1, cy), d = glyph_px(g, cx, cy + 1);
+			int e0 = p, e1 = p, e2 = p, e3 = p;
+			if (c == a && c != d && a != b) e0 = a;
+			if (a == b && a != c && b != d) e1 = b;
+			if (d == c && d != b && c != a) e2 = c;
+			if (b == d && b != a && d != c) e3 = d;
+			int px = x + 2 * cx, py = y + 2 * cy;
+			if (e0) gfx_pixel(px, py, 1);
+			if (e1) gfx_pixel(px + 1, py, 1);
+			if (e2) gfx_pixel(px, py + 1, 1);
+			if (e3) gfx_pixel(px + 1, py + 1, 1);
+		}
+}
+
 int gfx_text(int x, int y, const char *s, int scale) {
 	for (; *s; s++) {
 		const uint8_t *g = font5x7[(uint8_t)*s & 0x7F];
+		if (scale == 2) {
+			glyph_smooth2(x, y, g);
+			x += 12;
+			continue;
+		}
 		for (int cx = 0; cx < 5; cx++)
 			for (int cy = 0; cy < 7; cy++)
 				if (g[cx] & (1u << cy)) gfx_fill(x + cx * scale, y + cy * scale, scale, scale, 1);

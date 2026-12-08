@@ -2,6 +2,13 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.14 – 08.12.2026 – N8-Firmware 0.14: weiche große Schrift
+
+- **Große Schrift weicher** (Daniel): Die doppelt große Schrift (Kanalname, Rufzeichen, Testseiten) wird nicht mehr nur
+  verdoppelt, sondern nach dem Scale2x/EPX-Verfahren geglättet: An Treppenstufen nimmt ein Viertel des Doppelpunkts
+  die Farbe der beiden Nachbarn an. Schrägen und Rundungen (A, R, S, 0, 8, 9, X, Y …) wirken dadurch runder,
+  senkrechte und waagrechte Striche bleiben scharf.
+
 ## 0.6.13 – 08.12.2026 – N8-Firmware 0.13: schlankere Badges
 
 Daniels Rückmeldung zu 0.12: kleine Schrift und Badges schlanker, damit nichts gedrückt aussieht; die
