@@ -2,6 +2,17 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.2.1 – 08.12.2026 – Flash-Seite als Funkdisplay
+
+- **Firmware › Firmware flashen sieht jetzt aus wie ein Funkdisplay (Daniels Wunsch, Vorbild N8-GD-88-CPS):** links
+  ein Display im N8-Stil mit Statusleiste (BEREIT / UPDATE / FERTIG / FEHLER), Gerätezeile mit „Abfragen“
+  (Chip-ID im Update-Modus), Firmware-Zeile mit Version alt → neu und Segmentbalken wie das S-Meter, Codec-Zeile,
+  letzter Meldung und „Nächster Schritt“, unten die Softkey-Zeile mit Hilfe. Rechts die Schritte: 1. Firmware
+  wählen, 2. Codec-Spender und Rückweg (Originalfirmware v1.06/v1.05), 3. Schreiben. Dateiangaben und Bereich
+  darunter.
+- Die Codec-Zeile zeigt, ob die Spenderdatei v1.06 schon geladen ist. Der Einbau des DMR-Codecs aus v1.06 ist noch
+  in Arbeit; bis dahin läuft die N8-Firmware mit FM und DMR-Anzeige ohne Sprache.
+
 ## 1.2.0 – 08.12.2026 – NF-Weg, S-Meter und Sendeleistung wie im Original
 
 Daniels Befunde von 1.1.x: kein Ton aus dem Lautsprecher, man wird nicht gehört, S-Meter immer voll, die Spur

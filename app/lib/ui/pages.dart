@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:n8_gd73/n8_gd73.dart';
 
 import '../src/state.dart';
+import 'flash_display.dart';
 import 'theme.dart';
 
 String hex32(int v) => '0x${v.toRadixString(16).toUpperCase().padLeft(8, '0')}';
@@ -247,22 +248,80 @@ class FlashPage extends StatelessWidget {
     }
   }
 
+  String? _label(FirmwareFile? f) => f == null
+      ? null
+      : f.isStock
+          ? 'Original ${f.stockRelease!.label}'
+          : f.isN8
+              ? 'N8 ${s.firmware == s.ghFirmware ? s.ghFirmwareVersion : n8Gd73Version}'
+              : f.isSonde
+                  ? 'Sonde'
+                  : f.name;
+
+  String _next(FirmwareFile? f) {
+    if (s.busy && s.flashPhase == FlashPhase.writing) return 'Lass das USB-Kabel stecken, bis hier „Fertig“ steht.';
+    if (s.flashPhase == FlashPhase.done) return 'Schalte das Funkgerät aus und wieder ein, damit die neue Firmware startet.';
+    if (s.flashPhase == FlashPhase.error) return s.status;
+    if (f == null) return 'Wähle rechts die N8-Firmware, eine Originalfirmware oder eine eigene Datei.';
+    return 'Schalte das Funkgerät aus, halte die PTT und schalte es ein (LED rot). Stecke dann das USB-Kabel an und '
+        'wähle „Firmware schreiben“.';
+  }
+
+  Widget _display(BuildContext context) {
+    final f = s.firmware;
+    final st = switch (s.flashPhase) {
+      FlashPhase.writing => FlashLineState.writing,
+      FlashPhase.done => FlashLineState.done,
+      FlashPhase.error => FlashLineState.error,
+      FlashPhase.idle => f == null ? FlashLineState.open : FlashLineState.ready,
+    };
+    final v106 = s.stocks[stock106.version] != null;
+    return FlashDisplay(
+      device: s.chipId,
+      from: s.flashPhase == FlashPhase.done ? null : (s.chipId == null ? 'unbekannt' : 'im Gerät'),
+      to: _label(f),
+      fileLabel: f?.name,
+      state: st,
+      progress: s.flashPhase == FlashPhase.writing ? s.progress : null,
+      codec: f == null || !f.isN8
+          ? null
+          : v106
+              ? 'Spender v1.06 da · Einbau folgt'
+              : 'Spender v1.06 fehlt · nur FM',
+      codecOk: v106,
+      message: _next(f),
+      note: s.status,
+      error: s.flashPhase == FlashPhase.error,
+      running: s.busy,
+      querying: s.busy && s.flashPhase != FlashPhase.writing,
+      onQuery: s.busy ? null : () => s.readId(),
+      onHelp: () => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Hilfe zum Flashen'),
+          content: const Text('Update-Modus: Funkgerät aus, PTT halten, einschalten (die LED leuchtet rot), dann das '
+              'USB-Kabel anstecken. Das Update schreibt nur den Anwendungsbereich; der Bootloader bleibt unberührt, '
+              'der Update-Modus ist also auch nach einem Abbruch wieder erreichbar. Zurück zur Originalfirmware: '
+              'Originalfirmware v1.06 wählen und schreiben.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = s.firmware;
     return N8Page(title: 'Firmware flashen', children: [
       N8Pair(
+        SizedBox(height: 470, child: _display(context)),
         N8Block(
-          title: 'Datei',
-          icon: Icons.insert_drive_file_outlined,
+          title: 'Schritte',
+          icon: Icons.checklist,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('1. Firmware wählen', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
             Wrap(spacing: 12, runSpacing: 8, children: [
-              for (final r in stockReleases)
-                (r == stockLatest ? FilledButton.icon : OutlinedButton.icon)(
-                  icon: Icon(s.stocks[r.version] == null ? Icons.cloud_download_outlined : Icons.check_circle_outline),
-                  label: Text(s.stocks[r.version] == null ? 'Originalfirmware ${r.label} laden' : 'Originalfirmware ${r.label}'),
-                  onPressed: s.busy ? null : () => s.stocks[r.version] == null ? s.fetchStock(r) : s.useStock(r),
-                ),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.nightlight_round),
                 label: Text('N8-Firmware ${s.n8FirmwareVersion}${s.ghFirmware != null && s.n8FirmwareVersion == s.ghFirmwareVersion ? ' (GitHub)' : ''}'),
@@ -274,7 +333,38 @@ class FlashPage extends StatelessWidget {
                 onPressed: s.busy ? null : () => _pick(context),
               ),
             ]),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+            const Text('2. Codec-Spender und Rückweg', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              for (final r in stockReleases)
+                (r == stockLatest ? FilledButton.icon : OutlinedButton.icon)(
+                  icon: Icon(s.stocks[r.version] == null ? Icons.cloud_download_outlined : Icons.check_circle_outline),
+                  label: Text(s.stocks[r.version] == null ? 'Originalfirmware ${r.label} laden' : 'Originalfirmware ${r.label}'),
+                  onPressed: s.busy ? null : () => s.stocks[r.version] == null ? s.fetchStock(r) : s.useStock(r),
+                ),
+            ]),
+            const SizedBox(height: 14),
+            const Text('3. Schreiben', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              FilledButton.icon(
+                icon: const Icon(Icons.flash_on),
+                label: const Text('Firmware schreiben'),
+                onPressed: s.busy || f == null ? null : () => _flash(context, start: false),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            const N8Note('Sichere vor dem ersten Flashen den Codeplug. Der Bootloader bleibt immer erhalten.',
+                color: n8Warn, icon: Icons.warning_amber),
+          ]),
+        ),
+      ),
+      N8Pair(
+        N8Block(
+          title: 'Datei',
+          icon: Icons.insert_drive_file_outlined,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             KV('Name', f?.name ?? '–'),
             KV('Größe', f == null ? '–' : '${f.bytes.length} Byte (max. $maxImageSize)'),
             KV('SHA-256', f?.sha256Hex ?? '–'),
@@ -310,24 +400,10 @@ class FlashPage extends StatelessWidget {
           ]),
         ),
         N8Block(
-          title: 'Schreiben',
-          icon: Icons.system_update_alt,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Das Update schreibt nur den Anwendungsbereich ab 0x0301A000. Der Bootloader bleibt '
-                'unberührt, der Update-Modus ist also auch nach einem Abbruch wieder erreichbar.'),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(value: s.busy ? s.progress : 0, minHeight: 8, borderRadius: BorderRadius.circular(4)),
-            const SizedBox(height: 8),
-            Text(s.status, style: const TextStyle(color: n8Dim)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 12, runSpacing: 8, children: [
-              FilledButton.icon(
-                icon: const Icon(Icons.flash_on),
-                label: const Text('Firmware schreiben'),
-                onPressed: s.busy || f == null ? null : () => _flash(context, start: false),
-              ),
-            ]),
-          ]),
+          title: 'Bereich',
+          icon: Icons.memory,
+          child: const Text('Das Update schreibt nur den Anwendungsbereich ab 0x0301A000. Der Bootloader bleibt '
+              'unberührt, der Update-Modus ist also auch nach einem Abbruch wieder erreichbar.'),
         ),
       ),
       updateModeBlock(),

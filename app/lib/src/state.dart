@@ -300,12 +300,18 @@ class AppState extends ChangeNotifier {
     return _job(start: true);
   }
 
+  /// Zustand des letzten Schreibens für das Funkdisplay der Flash-Seite
+  FlashPhase flashPhase = FlashPhase.idle;
+
   Future<bool> flash({bool start = false}) async {
     final f = firmware;
     if (f == null) return false;
+    flashPhase = FlashPhase.writing;
     say('Starte Update mit ${f.name} (${f.bytes.length} Byte).');
     final ok = await _job(image: f.bytes, start: start);
+    flashPhase = ok ? FlashPhase.done : FlashPhase.error;
     if (ok) say('Fertig. Funkgerät aus- und wieder einschalten.');
+    notifyListeners();
     return ok;
   }
 
@@ -316,6 +322,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     firmware = f;
+    flashPhase = FlashPhase.idle;
     say('Datei geladen: ${f.name}, ${f.bytes.length} Byte${f.isStock ? ' (Originalfirmware ${f.stockRelease!.label}, geprüft)' : ''}.');
   }
 
@@ -337,6 +344,7 @@ class AppState extends ChangeNotifier {
       final f = FirmwareFile(rel.fileName, fw.bytes);
       stocks[rel.version] = f;
       firmware = f;
+      flashPhase = FlashPhase.idle;
       say('Originalfirmware ${rel.label} geladen und geprüft (SHA-256 stimmt).');
     } catch (e) {
       say('Download fehlgeschlagen: $e', error: true);
@@ -359,6 +367,7 @@ class AppState extends ChangeNotifier {
     try {
       final d = await rootBundle.load('assets/firmware/n8-gd73-sonde.bin');
       firmware = FirmwareFile('n8-gd73-sonde.bin', d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
+      flashPhase = FlashPhase.idle;
       say('N8-GD-73-Sonde gewählt (${firmware!.bytes.length} Byte).');
     } catch (e) {
       say('Sonde nicht in der App enthalten: $e', error: true);
@@ -370,6 +379,7 @@ class AppState extends ChangeNotifier {
     final gh = ghFirmware;
     if (gh != null && compareVersions(ghFirmwareVersion!, n8Gd73Version) > 0) {
       firmware = gh;
+      flashPhase = FlashPhase.idle;
       say('N8-GD-73-Firmware $ghFirmwareVersion von GitHub gewählt (${gh.bytes.length} Byte, Prüfsumme stimmt).');
       notifyListeners();
       return;
@@ -377,6 +387,7 @@ class AppState extends ChangeNotifier {
     try {
       final d = await rootBundle.load('assets/firmware/n8-gd73.bin');
       firmware = FirmwareFile('n8-gd73.bin', d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
+      flashPhase = FlashPhase.idle;
       say('N8-GD-73-Firmware gewählt (${firmware!.bytes.length} Byte).');
       notifyListeners();
     } catch (e) {
@@ -535,6 +546,7 @@ class AppState extends ChangeNotifier {
     final f = stocks[rel.version];
     if (f == null) return;
     firmware = f;
+    flashPhase = FlashPhase.idle;
     say('Originalfirmware ${rel.label} gewählt.');
   }
 
@@ -710,3 +722,5 @@ class AppState extends ChangeNotifier {
     }
   }
 }
+
+enum FlashPhase { idle, writing, done, error }
