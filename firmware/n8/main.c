@@ -19,6 +19,7 @@
 #include "ui.h"
 #include "usb.h"
 #include "codec.h"
+#include "voice.h"
 
 enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5, ST_AUDIO = 7, ST_CAL = 8, ST_CODEC = 9 };
 
@@ -80,7 +81,7 @@ int main(void) {
 	stage = ST_CAL;
 	if (!skip(ST_CAL)) cal_load();
 	stage = ST_CODEC;
-	if (!skip(ST_CODEC)) codec_load();
+	if (!skip(ST_CODEC)) codec_load(); // Prüfung und Decoder erst beim ersten DMR-Ruf bzw. im CODEC-TEST
 	uint32_t rx_hz = 0;
 	int rx_dmr = 0;
 	stage = ST_RUN;
@@ -195,6 +196,12 @@ int main(void) {
 			} else if (dmr_call.active && now - dmr_call.last_ms > 1000) {
 				dmr_call_end(&dmr_call, now);
 			}
+			// Sprache: während eines Rufs dekodieren und abspielen (Codec aus der Spenderfirmware)
+			if (audio && dmr_call.active && !voice_active() && tx != UI_TX_ON) voice_start();
+			if (voice_active() && (!dmr_call.active || tx == UI_TX_ON)) voice_stop();
+			voice_poll(dmr_raw.n_irq[0] + dmr_raw.n_irq[1] + dmr_raw.n_irq[2] + dmr_raw.n_irq[3], now);
+		} else if (voice_active()) {
+			voice_stop();
 		}
 		if (rf && tx != UI_TX_ON && (int32_t)(now - next_rssi) >= 0 && dmr_hw_active()) {
 			next_rssi = now + 50; // DMR: nur S-Meter, Lautsprecher bleibt zu
@@ -249,7 +256,24 @@ int main(void) {
 			struct codec_auth a;
 			codec_auth_run(&a);
 			struct ui_codec r = {(int)codec_status(), a.runs, {a.ret[0], a.ret[1], a.ret[2]}, a.ms, a.chip_ack, a.flag,
-					     a.key, codec_slot_addr(), *(const volatile uint32_t *)(uintptr_t)codec_slot_addr()};
+					     a.key, codec_slot_addr(), *(const volatile uint32_t *)(uintptr_t)codec_slot_addr(),
+					     -1, 0, 0};
+			// Decoder probeweise: Stille-Rahmen (DMR-AMBE, 9 Byte) zehnmal dekodieren, Zeit und Spitzenwert zeigen
+			if (!voice_active() && codec_dec_init()) {
+				static const uint8_t sil[9] = {0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B};
+				int16_t out[160];
+				uint32_t t0 = millis();
+				int e = 0, peak = 0;
+				for (int k = 0; k < 10; k++) {
+					e = codec_dec_frame(sil, k % 3, out);
+					for (int i = 0; i < 160; i++) {
+						int v = out[i] < 0 ? -out[i] : out[i];
+						if (v > peak) peak = v;
+					}
+				}
+				time_poll();
+				r.dec_err = e, r.dec_ms10 = millis() - t0, r.dec_peak = peak;
+			}
 			ui_codec_result(&r);
 		}
 		// ── Menü › Audio-Test: Schalter anwenden, Ton nachfüllen; danach Normalzustand ──

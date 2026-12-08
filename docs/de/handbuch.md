@@ -137,8 +137,8 @@ kommt später per CPS ins Gerät.
 | DISPLAY | MENU wählt die Zeile, ▲▼ ändert: Kontrast (0–63) und „LICHT AUS NACH“ (AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN, 2 MIN, IMMER AN; Vorgabe 10 S). Jede Taste, Empfang, Senden und Hinweise schalten das Licht wieder an. |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
-| CODEC-TEST | zeigt, ob der DMR-Codec aus v1.06 mitgeschrieben wurde (SLOT), ob der Sicherheitschip des Geräts antwortet (CHIP 0X7A) und das Ergebnis der Echtheitsprüfung des Codecs |
-| AUDIO-TEST | schaltet Tonquelle B18 (CPU statt AT1846S), Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton (schaltet den Lautsprecher selbst ein), Mikrofonweg und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
+| CODEC-TEST | zeigt, ob der DMR-Codec aus v1.06 mitgeschrieben wurde (SLOT), ob der Sicherheitschip des Geräts antwortet (CHIP 0X7A), das Ergebnis der Echtheitsprüfung und eine Probe des Decoders (DEKODER: Zeit für 200 ms Sprache, Fehler, Spitzenwert) |
+| AUDIO-TEST | schaltet Tonquelle B18 (CPU statt AT1846S), Audioschalter, Stummschaltung, RF-NF, 1-kHz-Ton über den Tonpuffer (TON FIFO 980) und über den Wiedergabepuffer (TON PUFFER A0) – beide schalten den Lautsprecher selbst ein – und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
 | INFO | Firmware, Zeitquelle (TAKT/APB), Abgleich, Akku (Spannung geschätzt, Messwert, LÄDT/VOLL), RF-Chip, Laufzeit; „USB“ oben, wenn verbunden |
 | AUSSCHALTEN | Gerät aus |

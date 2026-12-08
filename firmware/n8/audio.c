@@ -70,7 +70,7 @@ void audio_volume(int l) {
 	SYS_080 |= 1u << 7;
 	SYS_AUDIO = l ? 1u : 0u;
 	CODEC_B(0xDF) = codec_vol[l] | 0x80u;
-	rf_write(0x44, (uint16_t)(0x0700u | rf_vol[l]));
+	if (!route_codec) rf_write(0x44, (uint16_t)(0x0700u | rf_vol[l])); // DMR: nur der Codec-Pegel (wie Original)
 	SYS_080 &= ~(1u << 7);
 }
 
@@ -95,10 +95,13 @@ void audio_open(int on) {
 int audio_is_open(void) { return open_ == 1; }
 
 #define PCM_FIFO ((volatile uint8_t *)(uintptr_t)0x16000980u)
+#define PLAY_BUF 0x180000A0u // Wiedergabepuffer (80 Samples) wie im Original
 
 // Wiedergabe wie das Original beim Piepton: B18 = 0 (Ton aus dem Prozessor), SYS 0x080 Bit 5 an, dann je 32 Samples
 // in den Tonpuffer, sobald SYS 0x080 Bit 31 frei ist. Bit 4 ist der Aufnahmeweg (Mikrofon), nicht die Wiedergabe.
 void audio_pcm_start(void) {
+	volatile int16_t *pb = (volatile int16_t *)(uintptr_t)PLAY_BUF;
+	for (int i = 0; i < 80; i++) pb[i] = 0; // Wiedergabepuffer still, Ton kommt über den Tonpuffer
 	pcm_on = 1;
 	route_apply();
 	SYS_080 |= 1u << 5;
@@ -149,14 +152,18 @@ int audio_pcm_ready(void) { return !(SYS_080 & 0x80000000u); }
 
 // Menü › Audio-Test: jedes Glied des NF-Wegs einzeln schalten (Bits wie AT_* in audio.h)
 void audio_test(unsigned bits) {
-	pin_out(GPIO_B, ROUTE_PIN, (bits & (AT_ROUTE | AT_TONE)) ? 0 : 1);
+	pin_out(GPIO_B, ROUTE_PIN, (bits & (AT_ROUTE | AT_TONE | AT_TONEBUF)) ? 0 : 1);
 	// TON schaltet den Lautsprecher selbst mit ein (B21 = 1, B22 = 0), damit er allein hörbar ist
-	pin_out(GPIO_B, AUDIO_PIN, (bits & (AT_SWITCH | AT_TONE)) ? 1 : 0);
-	pin_out(GPIO_B, MUTE_PIN, (bits & (AT_UNMUTE | AT_TONE)) ? 0 : 1);
+	pin_out(GPIO_B, AUDIO_PIN, (bits & (AT_SWITCH | AT_TONE | AT_TONEBUF)) ? 1 : 0);
+	pin_out(GPIO_B, MUTE_PIN, (bits & (AT_UNMUTE | AT_TONE | AT_TONEBUF)) ? 0 : 1);
 	rf_mute(!(bits & AT_RFAF));
-	if (bits & AT_REC) SYS_080 |= 1u << 4; // Aufnahmeweg (Mikrofon); SYS 0x084 bleibt 3 (Grundeinstellung)
-	else SYS_080 &= ~(1u << 4);
-	if (bits & AT_TONE) SYS_080 |= 1u << 5; // Wiedergabe, Ton aus main.c in den Tonpuffer
+	// Wiedergabepuffer 0x180000A0 (80 Samples, das Original füllt ihn alle 10 ms in Unterbrechung 59): bei TON
+	// PUFFER fest mit 1 kHz (genau 10 Schwingungen, läuft ohne Nachfüllen rund), sonst Stille, damit beim Ton über
+	// den Tonpuffer 0x16000980 nichts anderes mitspielt.
+	static const int16_t sine8[8] = {0, 5657, 8000, 5657, 0, -5657, -8000, -5657};
+	volatile int16_t *pb = (volatile int16_t *)(uintptr_t)PLAY_BUF;
+	for (int i = 0; i < 80; i++) pb[i] = (bits & AT_TONEBUF) ? sine8[i & 7] : 0;
+	if (bits & (AT_TONE | AT_TONEBUF)) SYS_080 |= 1u << 5; // Wiedergabe
 	else SYS_080 &= ~(1u << 5);
 	pcm_on = 0;
 	CODEC_B(0xDF) = (uint8_t)((CODEC_B(0xDF) & 0x7Fu) | ((bits & AT_ANALOG) ? 0x80u : 0u));

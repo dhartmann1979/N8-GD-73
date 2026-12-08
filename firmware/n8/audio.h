@@ -28,7 +28,7 @@ int audio_pcm_ready(void); // Tonpuffer nimmt den nächsten Block
 #define AT_UNMUTE 4u	// Stummschaltung B22 = 0
 #define AT_RFAF 8u	// AT1846S NF frei (0x30 Bit 7)
 #define AT_TONE 16u	// 1-kHz-Ton über den Tonpuffer (SYS 0x080 Bit 5, B18 = 0)
-#define AT_REC 32u	// Aufnahmeweg SYS 0x080 Bit 4 (Mikrofon)
+#define AT_TONEBUF 32u	// 1 kHz fest im Wiedergabepuffer 0x180000A0 (Weg des Originals für Sprache)
 #define AT_ANALOG 64u	// Codec 0xDF Bit 7
 #define AT_N 7
 void audio_test(unsigned bits);

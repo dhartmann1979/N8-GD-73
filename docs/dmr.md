@@ -102,8 +102,9 @@ bekannten Signal (Relais oder Hotspot) fotografieren.
 
 1. **DMR-Basisband am Gerät bestätigen** (Menü › DMR-Test), dann Zeitschlitz-Auswahl, Embedded LC (Talker
    Alias, GPS) aus dem Puffer ab Versatz 43 und die Sprachrahmen.
-2. **Sprache:** Codec aus der Spenderfirmware v1.06 ist ab 1.3.0 geladen ([codec.md](codec.md)); es fehlt die
-   Dekodierkette vom Empfangspuffer bis zum Tonpuffer.
+2. **Sprache:** ab 1.4.0 dekodiert die Firmware die Sprache mit dem Codec aus der Spenderfirmware v1.06 und spielt
+   sie während eines Rufs ab ([codec.md](codec.md#dekodieren-in-der-n8-firmware-ab-140-nachgesehen-am-08122026-spät)).
+   Am Gerät noch zu bestätigen.
 3. **Kontaktliste per CPS** schreiben (USB-Befehl und Ablage im Datenflash).
 4. **DMR senden** (eigene ID, Talker Alias und Position mitsenden), erst nach Freigabe und nur in eine Dummy-Last.
 

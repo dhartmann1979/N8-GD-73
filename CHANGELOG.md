@@ -2,6 +2,29 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.4.0 – 08.12.2026 – DMR-Sprache mit dem Codec aus v1.06
+
+Daniel: „Reste auch alles abarbeiten“. Erster großer Rest: die Dekodierkette für DMR-Sprache. Alles in der
+Originalfirmware nachgesehen und in eigenen Worten in docs/codec.md (Abschnitt „Dekodieren in der N8-Firmware“)
+beschrieben; kein Byte des Codecs im Repository.
+
+- **DMR-Sprache abspielen (neu, am Gerät noch zu bestätigen):** Während eines DMR-Rufs holt die Firmware jeden
+  Sprachburst (27 Byte = drei AMBE-Rahmen) aus dem Sprachpuffer des HR_C7000 (0x16000960), dekodiert jeden
+  Rahmen mit dem Codec aus der Spenderfirmware (Fehlerkorrektur → Parameter → Synthese von 2 × 80 Samples) und
+  gibt die Samples über den Tonpuffer aus. Tonquelle B18 steht dabei auf „Prozessor“, die Lautstärke regelt nur
+  den Codec-Pegel (wie im Original). Die Echtheitsprüfung des Codecs läuft beim ersten Ruf, nicht beim Einschalten.
+- **CODEC-TEST, neue Zeile DEKODER:** dekodiert zehnmal einen DMR-Stille-Rahmen (200 ms Sprache) und zeigt Zeit,
+  Fehlerzahl und Spitzenwert. So lässt sich ohne Funksignal prüfen, ob der Decoder läuft und schnell genug ist
+  (Zeit unter 200 ms).
+- **AUDIO-TEST:** Der Mikrofon-Schalter ist durch **TON PUFFER A0** ersetzt: 1 kHz fest im Wiedergabepuffer
+  0x180000A0 (Weg des Originals für DMR-Sprache), daneben **TON FIFO 980** über den Tonpuffer (Weg des Originals
+  für Pieptöne). Beide schalten den Lautsprecher selbst ein. **Bitte melden, welcher der beiden Töne zu hören ist**
+  – davon hängt ab, über welchen Weg die Sprache endgültig läuft.
+- Neue Module voice.c (Sprachweg) und Decoder in codec.c; docs/firmware.md, docs/dmr.md und Handbuch ergänzt.
+- **Noch offen:** Einstellungen dauerhaft speichern (braucht Schreiben in den Datenflash; erst, wenn das Lesen des
+  Abgleichs am Gerät bestätigt ist – INFO „ABGLEICH OK“), DMR-Senden (Kodieren + Basisband, nur nach Freigabe in
+  eine Dummy-Last).
+
 ## 1.3.1 – 08.12.2026 – FM-Ton, Rauschsperre und Codec-Spender
 
 Daniels Rückmeldung zu 1.3.0: Codec-Test „FEHLT“, kein Ton aus dem Gerät (nur der vorletzte Audio-Schalter macht

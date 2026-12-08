@@ -927,7 +927,19 @@ static void draw_codectest(void) {
 	}
 	*p++ = ' ', *p++ = 'M', *p++ = 'S', *p = 0;
 	line(48, "ZEIT", t);
-	gfx_text_center(57, "BITTE FOTO SCHICKEN", 1);
+	if (r->dec_err < 0) {
+		line(57, "DEKODER", "AUS");
+	} else { // "12MS/10 E0 P345": Zeit für 10 Rahmen, Fehler, Spitzenwert
+		gfx_fmt_uint(t, r->dec_ms10);
+		for (p = t; *p; p++) {
+		}
+		*p++ = 'M', *p++ = 'S', *p++ = ' ', *p++ = 'E';
+		gfx_fmt_uint(p, (uint32_t)r->dec_err);
+		while (*p) p++;
+		*p++ = ' ', *p++ = 'P';
+		gfx_fmt_uint(p, (uint32_t)r->dec_peak);
+		line(57, "DEKODER", t);
+	}
 }
 
 static void draw_off(uint32_t now) {
@@ -941,7 +953,7 @@ static void draw_off(uint32_t now) {
 // Audio-Test: sieben Schalter des NF-Wegs, ▲▼ wählen, MENU schalten, P1 alle an/aus. Lautstärke mit + / −.
 static void draw_audiotest(void) {
 	static const char *const n[7] = {"QUELLE B18 CPU", "SCHALTER B21", "STUMM AUS B22", "RF-NF 0x30",
-					 "TON 1 KHZ", "MIKRO 080.4", "CODEC DF.7"};
+					 "TON FIFO 980", "TON PUFFER A0", "CODEC DF.7"};
 	char v[12] = "LAUT ";
 	gfx_fmt_uint(v + 5, (uint32_t)volume);
 	bar("AUDIO", v);

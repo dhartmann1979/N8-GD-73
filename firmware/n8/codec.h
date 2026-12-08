@@ -29,3 +29,10 @@ struct codec_auth {
 	uint32_t key;	  // vom Codec abgelegter Wert nach der Prüfung (4 Byte)
 };
 void codec_auth_run(struct codec_auth *r);
+
+// DMR-Sprache: Decoder des Codecs vorbereiten (nach codec_load), dann je 9-Byte-Rahmen 160 Samples (8 kHz).
+// Die 27 Byte eines Sprachbursts legt das DMR-Basisband des HR_C7000 bei 0x16000960 ab (drei Rahmen).
+int codec_dec_init(void);
+int codec_dec_ready(void);
+int codec_dec_frame(const uint8_t *in9, int sub, int16_t *out160); // Fehlerzahl, -1 ohne Codec
+#define CODEC_VOICE_BUF 0x16000960u

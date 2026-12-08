@@ -71,6 +71,9 @@ struct ui_codec {
 	uint32_t key;
 	uint32_t addr;	// Slot-Adresse im Flash
 	uint32_t word0; // erstes Wort dort (0xFFFFFFFF = leer, nichts mitgeschrieben)
+	int dec_err;	  // Decoder-Probe: Fehlerzahl des letzten Rahmens, -1 = nicht gelaufen
+	uint32_t dec_ms10; // Zeit für 10 Rahmen (200 ms Sprache) in ms
+	int dec_peak;	  // größter Betrag der Samples
 };
 void ui_codec_result(const struct ui_codec *r);
 int ui_channel_cc(void);			   // Farbcode des DMR-Kanals

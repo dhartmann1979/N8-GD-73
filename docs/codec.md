@@ -118,6 +118,7 @@ Beim Start (`codec_load`, Schritt ST_CODEC):
 | PRÜFUNG | Anzahl Durchläufe der Echtheitsprüfung und letzter Rückgabewert (hex) |
 | MERKER | Merker des Codecs nach der Prüfung und die vier Byte, die er ablegt (hex) |
 | ZEIT | Dauer aller Durchläufe |
+| DEKODER | ab 1.4.0: Probe des Decoders mit einem DMR-Stille-Rahmen, zehnmal dekodiert (200 ms Sprache): Zeit in ms, Fehlerzahl der Fehlerkorrektur (E), größter Sample-Betrag (P). Unter 200 ms = schnell genug für Echtzeit |
 
 | ![Codec-Test](screenshots/firmware/20-codec-test.png) | ![Codec fehlt](screenshots/firmware/20b-codec-fehlt.png) |
 |---|---|
@@ -135,5 +136,34 @@ Die Originalfirmware betreibt den Codec mit zwei Aufgaben, die wir selbst nachba
 - Davor und danach gibt es in v1.06 je eine Aufgabe für eine optionale Sprachverschlüsselung (27 Byte rein, 27 Byte
   raus); die brauchen wir nicht.
 
-Nächste Schritte: Dekodierkette mit den Sprachrahmen aus dem DMR-Empfangspuffer (0x160004B0) und Ausgabe über den
-Tonpuffer 0x16000980, danach Kodieren und DMR-Senden.
+## Dekodieren in der N8-Firmware (ab 1.4.0, nachgesehen am 08.12.2026 spät)
+
+In eigenen Worten, was die Decoder-Aufgabe der v1.06 tut, und wie die N8-Firmware es nachbaut (codec.c, voice.c):
+
+- **Arbeitsbereich:** Zustand ab 0x51C44, Fehlerkorrektur-Zustand 0x52C14, drei Parameterblöcke à 52 Byte ab
+  0x52C5C, ausgepackte Bits (ein 16-Bit-Wort je Bit) ab 0x52F98, 49 Schlüsselbits ab 0x53028 (nur für die
+  Sprachverschleierung, sonst 0), Ausgabering 160 Samples ab 0x52DB2. Die N8-Firmware lässt alles an diesen
+  Adressen (0x50000–0x57FFF gehört dem Codec) und löscht den Bereich vor dem Start wie ein BSS.
+- **Start:** Feld +0x1152 = 0, +0x116A = 128, +0x116C = −20; Zustand mit 1 vorbereiten, Fehlerkorrektur mit 1
+  vorbereiten, eine Leer-Synthese (80 Samples, Merker 8), Pegel 128 / −20 setzen. Die Felder +0x1166 (Pegel der
+  Synthese) und +0x1168 (Art der Fehlerkorrektur) bleiben 0 – die Funktionen, die sie in v1.06 ändern würden,
+  ruft dort niemand auf.
+- **Je Rahmen (9 Byte):** 72 Bit MSB zuerst auspacken; Fehlerkorrektur (gibt die Fehlerzahl zurück); Parameter
+  in den Block des Rahmens (0, 1, 2 im Burst); Zustand fortschreiben; zwei Felder aus dem Block übernehmen;
+  49 Bit mit dem Schlüssel verknüpfen (XOR, bei uns 0); dann zweimal 80 Samples Synthese (erste und zweite
+  Hälfte des 20-ms-Rahmens), Merker = Fehlerzahl.
+- **Woher die Sprache kommt:** Das DMR-Basisband legt die 27 Byte eines Sprachbursts im Normalbetrieb selbst bei
+  **0x16000960** ab; die Decoder-Aufgabe liest sie dort zu Beginn jedes Bursts. (Andere Betriebsarten der v1.06
+  kopieren sie aus dem Empfangspuffer 0x160004B0 ab Versatz 54/57 bzw. 102/105 – je nach Betriebsart und
+  Zeitschlitz.)
+- **Ausgabe in v1.06:** Unterbrechung 59 alle 10 ms: 80 Samples aus dem Ring in den Wiedergabepuffer
+  **0x180000A0**, dann die Decoder-Aufgabe wecken (Unterbrechung 60 dasselbe für das Mikrofon mit 0x18000000).
+  Freigabe über SYS 0x3B0 Bit 5 und SYS 0x080 Bit 5. Pieptöne laufen dagegen über den Tonpuffer 0x16000980.
+- **N8-Firmware:** ohne Unterbrechungen. Während eines DMR-Rufs holt voice.c einen neuen Burst aus 0x16000960,
+  sobald sich sein Inhalt ändert oder eine Basisband-Unterbrechung kam (mindestens 50 ms Abstand), dekodiert
+  Rahmen für Rahmen in einen eigenen Ring (128 ms) und schreibt je 32 Samples in den Tonpuffer 0x16000980, sobald
+  er frei ist. Die Echtheitsprüfung läuft beim ersten Ruf (bzw. im CODEC-TEST), nicht beim Einschalten.
+- **Welcher Ausgabeweg am Gerät klingt**, klärt Menü › AUDIO-TEST: TON FIFO 980 (Tonpuffer) und TON PUFFER A0
+  (Wiedergabepuffer, fest mit 1 kHz gefüllt). Spielt nur A0, stellt die nächste Version die Sprache auf diesen Weg um.
+
+Noch offen: Kodieren und DMR-Senden (erst nach Freigabe und nur in eine Dummy-Last).

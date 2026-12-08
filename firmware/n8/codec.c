@@ -204,3 +204,66 @@ void codec_auth_run(struct codec_auth *r) {
 	r->key = (uint32_t)glob[0x10] | (uint32_t)glob[0x11] << 8 | (uint32_t)glob[0x12] << 16 | (uint32_t)glob[0x13] << 24;
 	r->chip_ack = chip_acked;
 }
+
+// ───────── Sprache dekodieren (Ablauf wie die Decoder-Aufgabe der v1.06, eigene Umsetzung) ─────────
+//
+// Arbeitsbereich und Felder liegen an denselben Adressen wie in v1.06 (0x50000-0x57FFF gehört dem Codec), die
+// Funktionen des Kerns um den Versatz CODEC_RAM - CODEC_ORIG verschoben. Je 20-ms-Rahmen (9 Byte = 72 Bit):
+// Bits auspacken, Fehlerkorrektur, Parameter, Zustand fortschreiben, dann zweimal 80 Samples Synthese.
+
+#define K(a) ((uintptr_t)(a) - CODEC_ORIG + CODEC_RAM)
+#define ST 0x00051C44u	      // Decoder-Zustand
+#define ST_FEC 0x00052C14u    // Zustand der Fehlerkorrektur
+#define ST_PAR 0x00052C5Cu    // Parameterblöcke (3 × 52 Byte)
+#define ST_BITS 0x00052F98u   // ausgepackte Bits (je Bit ein 16-Bit-Wort)
+#define ST_KEY 0x00053028u    // 49 Schlüsselbits (Sprachverschleierung, bei uns 0)
+#define ST_RING 0x00052DB2u   // 160 Samples Ausgabe
+#define H16(a) (*(volatile int16_t *)(uintptr_t)(a))
+
+typedef void (*fn_init2)(uint32_t, int);
+typedef void (*fn_gain)(uint32_t, int, int);
+typedef int (*fn_fec)(uint32_t bits, int mode, uint32_t out, int one, int flags, uint32_t fec);
+typedef void (*fn_par)(uint32_t par, uint32_t fec);
+typedef void (*fn_step)(uint32_t st, uint32_t par);
+typedef void (*fn_synth)(uint32_t out, int n, uint32_t bits, int gain, int flags, int half, uint32_t st);
+
+static int dec_ready;
+
+int codec_dec_init(void) {
+	dec_ready = 0;
+	if (status != CODEC_READY) return 0;
+	volatile uint32_t *w = (volatile uint32_t *)(uintptr_t)0x50000u;
+	for (uint32_t i = 0; i < (0x57F00u - 0x50000u) / 4u; i++) w[i] = 0; // wie BSS in v1.06
+	H16(ST + 0x1152) = 0;
+	H16(ST + 0x116A) = 128;
+	H16(ST + 0x116C) = -20;
+	((fn_init2)K(0x17C2Cu))(ST, 1);
+	((fn_init2)K(0x19814u))(ST_FEC, 1);
+	((fn_synth)K(0x17B44u))(0x00052EF2u, 80, ST_BITS, 0, 8, 0, ST);
+	((fn_gain)K(0x17BE8u))(ST, 128, -20);
+	dec_ready = 1;
+	return 1;
+}
+
+int codec_dec_ready(void) { return dec_ready; }
+
+// Ein Rahmen (9 Byte, sub = 0..2 im Burst) -> 160 Samples (8 kHz, 16 Bit). Rückgabe: Fehlerzahl der Fehlerkorrektur, -1 ohne Codec.
+int codec_dec_frame(const uint8_t *in9, int sub, int16_t *out160) {
+	if (!dec_ready) return -1;
+	uint32_t par = ST_PAR + 52u * (uint32_t)(sub % 3); // Block je Rahmen im Burst (v1.06: 3 Blöcke je Puffer)
+	for (int i = 0; i < 72; i++) H16(ST_BITS + 2u * (uint32_t)i) = (int16_t)((in9[i >> 3] >> (7 - (i & 7))) & 1);
+	H16(ST + 0x1154) = H16(ST + 0x1152);
+	int flags = (uint16_t)H16(ST + 0x1154);
+	int err = ((fn_fec)K(0x191FCu))(ST_BITS, H16(ST + 0x1168), ST_BITS, 1, flags, ST_FEC) & 0xFFFF;
+	((fn_par)K(0x197E4u))(par, ST_FEC);
+	((fn_step)K(0x17B0Cu))(ST, par);
+	H16(ST + 0x1474) = H16(par + 0x20);
+	H16(ST + 0x1476) = H16(par + 0x30);
+	for (int i = 0; i < 49; i++) H16(ST_BITS + 2u * (uint32_t)i) ^= H16(ST_KEY + 2u * (uint32_t)i);
+	int gain = H16(ST + 0x1166), fl = (int)(uint16_t)(flags | err);
+	((fn_synth)K(0x17B44u))(ST_RING, 80, ST_BITS, gain, (int16_t)fl, 0, ST);
+	((fn_synth)K(0x17B44u))(ST_RING + 160u, 80, ST_BITS, gain, (int16_t)fl, 1, ST);
+	for (int i = 0; i < 160; i++) out160[i] = H16(ST_RING + 2u * (uint32_t)i);
+	wdt_feed();
+	return err;
+}
