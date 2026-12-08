@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.15: schlanke Zonen- und Statuszeile** (kleine 3×5-Schrift, Großbuchstaben).
+> **Neu in 0.16: schlanke Belegungsleiste** (Taste als dunkles Badge, Aufgabe in kleiner Schrift; links MENU, rechts P1/PTT).
+> **0.15: schlanke Zonen- und Statuszeile** (kleine 3×5-Schrift, Großbuchstaben).
 > **0.14: weiche große Schrift** (Kantenglättung nach Scale2x/EPX bei doppelter Größe).
 > **0.13: schlankere Badges** (TS/CC/Leistung/Raster in kleiner Schrift, 7 Punkte hoch, runde Ecken; Rauschabstand-Spur bleibt beim Empfang stehen, nur leer).
 > **0.12: Optik und LED** (Kopfleiste durchgehend, Zustand klein im hellen Feld; LED grün Empfang, rot Senden, gelb blitzt bis ein Hinweis bestätigt ist; Menü › LED-Test).
@@ -40,7 +41,7 @@ Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles fl
 | – | Mittelbereich „letzter Ruf“ | entfällt (kein Platz; bei FM gibt es keine Rufkennung) |
 | 44–53 | S-Meter mit Skala | Feld „S“ (beim Senden „T“), Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen, 4 × 10 dB), Wert rechts |
 | 55–56 | schmaler Balken darunter | **Rauschabstand** 0–40 dB, live nur in Ruhe (zeigt schwache Signale unter der Squelch-Schwelle); bei Empfang und Senden ausgeblendet |
-| 57–63 | Fußzeile mit Tasten | „MENU Menü“, „P1 AFU/Frei“ bzw. „PTT Senden“; Sperrgründe; nach + / − die Lautstärke |
+| 57–63 | Belegungsleiste | kleine Schrift: [MENU] MENÜ links, [P1] BETRIEB bzw. [PTT] SENDEN / NUR EMPFANG rechts; Hinweise dunkel mit runden Ecken; beim Ruf ID und Dauer, Position; nach + / − die Lautstärke |
 
 **Animation:** Pegel und Rauschabstand laufen zeitbasiert weich nach (hoch in etwa 40 ms, runter in etwa 250 ms),
 die Kästchen füllen sich auf ein Hundertstel genau, die Spitzenwert-Marke hält 1,5 s und sinkt dann. Beim Senden

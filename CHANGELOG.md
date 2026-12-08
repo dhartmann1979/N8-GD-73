@@ -2,6 +2,13 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.16 – 08.12.2026 – N8-Firmware 0.16: schlanke Belegungsleiste
+
+- **Belegungsleiste unten** in der kleinen Schrift wie die Zonenzeile: die Taste als dunkles Badge mit runden Ecken
+  ([MENU], [P1], [PTT]), daneben die Aufgabe. Links steht MENU, rechts bündig P1 BETRIEB, PTT SENDEN oder NUR EMPFANG.
+- Hinweise (z. B. KEIN SENDEKANAL) als dunkle Leiste mit runden Ecken und kleiner Schrift, beim Ruf ID/Dauer,
+  Position und ZULETZT ebenfalls klein. Die Lautstärkeanzeige bleibt mit Balken.
+
 ## 0.6.15 – 08.12.2026 – N8-Firmware 0.15: schlanke Zonen- und Statuszeile
 
 - **Zonenzeile** (z. B. „SIMPLEX 70CM“, beim Ruf „→TG 262 DEUTSCHLAND“) und Zähler (1/6) in der kleinen 3×5-Schrift,

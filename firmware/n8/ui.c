@@ -379,9 +379,22 @@ static void caller(const struct dmr_call *c, char call[12], char name[24]) {
 	if (k && c->alias[0] && !name[0]) append(name, c->alias);
 }
 
+// Fußzeile (Belegungsleiste) schlank wie die Zonenzeile: Taste als dunkles Badge mit runden Ecken, daneben die
+// Aufgabe in kleiner Schrift (Daniel, 08.12.). FOOT_Y = Oberkante der Rahmen, Schrift eine Zeile tiefer.
+#define FOOT_Y 57
+static int foot_key(int x, const char *key, const char *what) {
+	int w = gfx_small_width(key) + 6;
+	chip(x + w, FOOT_Y, key); // dunkel wie die Badges, Schrift hell
+	return gfx_small(x + w + 3, FOOT_Y + 1, what);
+}
+static int foot_key_width(const char *key, const char *what) { return gfx_small_width(key) + 6 + 3 + gfx_small_width(what); }
+static void foot_right(const char *t) { gfx_small(128 - gfx_small_width(t), FOOT_Y + 1, t); }
+
 static void footer_hints(void) {
-	gfx_text(0, 57, "MENU Men\x12", 1);
-	gfx_text(60, 57, tx_enabled ? (ui_tx_channel_ok() ? "PTT Senden" : "Nur Empfang") : "P1 AFU/Frei", 1);
+	foot_key(0, "MENU", "MEN\x12");
+	if (!tx_enabled) foot_key(128 - foot_key_width("P1", "BETRIEB"), "P1", "BETRIEB");
+	else if (ui_tx_channel_ok()) foot_key(128 - foot_key_width("PTT", "SENDEN"), "PTT", "SENDEN");
+	else foot_right("NUR EMPFANG");
 }
 
 static void draw_main(uint32_t now) {
@@ -476,9 +489,11 @@ static void draw_main(uint32_t now) {
 	if (tx_state > UI_TX_ON || hint) {
 		static const char *const why[] = {"", "", "Senden aus: MENU", "Kein Sendekanal", "Abgleich fehlt",
 						  "Zeit um: PTT los", "RF fehlt"};
-		gfx_fill(0, 56, 128, 8, 0); // nichts darüber mit invertieren
-		gfx_text_center(57, why[tx_state > UI_TX_ON ? tx_state : hint], 1);
-		gfx_invert(0, 56, 128, 8);
+		const char *w = why[tx_state > UI_TX_ON ? tx_state : hint];
+		gfx_fill(0, FOOT_Y, 128, 7, 0); // nichts darüber mit invertieren
+		gfx_small((128 - gfx_small_width(w)) / 2, FOOT_Y + 1, w);
+		gfx_invert(0, FOOT_Y, 128, 7);
+		gfx_pixel(0, FOOT_Y, 0), gfx_pixel(127, FOOT_Y, 0), gfx_pixel(0, FOOT_Y + 6, 0), gfx_pixel(127, FOOT_Y + 6, 0);
 	} else if (vol_shown) {
 		gfx_text(0, 57, "\x14", 1);
 		for (int i = 0; i < UI_VOL_MAX; i++) {
@@ -487,7 +502,7 @@ static void draw_main(uint32_t now) {
 			else gfx_fill(bx, 63, 9, 1, 1);
 		}
 		gfx_fmt_uint(t, (uint32_t)volume);
-		gfx_text(128 - gfx_text_width(t, 1), 57, t, 1);
+		foot_right(t);
 	} else if (call && call->has_pos) {
 		char loc[7];
 		dmr_locator(call->lat_e6, call->lon_e6, loc);
@@ -499,25 +514,25 @@ static void draw_main(uint32_t now) {
 			append(t, " "), append(t, v), append(t, "km/h ");
 			append(t, call->speed_kmh ? dmr_compass(call->course_deg) : "-");
 		}
-		gfx_text(0, 57, t, 1);
+		gfx_small(0, FOOT_Y + 1, t);
 	} else if (call) {
 		t[0] = 0;
 		append(t, "ID ");
 		gfx_fmt_uint(t + 3, call->src);
-		gfx_text(0, 57, t, 1);
+		gfx_small(0, FOOT_Y + 1, t);
 		uint32_t s = (now - call->start_ms) / 1000;
 		gfx_fmt_uint(f, s);
 		append(f, "s");
-		gfx_text(128 - gfx_text_width(f, 1), 57, f, 1);
+		foot_right(f);
 	} else if (is_dmr && dmr_now && dmr_now->src) { // zuletzt gehört
 		caller(dmr_now, cs, nm);
 		t[0] = 0;
-		append(t, "Zul. "), append(t, cs);
+		append(t, "ZULETZT "), append(t, cs);
 		uint32_t s = (now - dmr_now->last_ms) / 1000;
 		gfx_fmt_uint(f, s < 60 ? s : s / 60);
 		append(f, s < 60 ? "s" : "m");
-		gfx_text(0, 57, t, 1);
-		gfx_text(128 - gfx_text_width(f, 1), 57, f, 1);
+		gfx_small(0, FOOT_Y + 1, t);
+		foot_right(f);
 	} else {
 		footer_hints();
 	}
