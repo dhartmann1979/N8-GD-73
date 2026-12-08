@@ -2,6 +2,21 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.1.2 – 08.12.2026 – Akku in Prozent, Lade-LED, Licht-Abschaltzeit
+
+- **Akku in Prozent:** Die Kopfleiste zeigt den Ladestand jetzt zusätzlich in Prozent vor dem Akku-Symbol (kleine
+  Schrift, neues Zeichen „%“), auch in *Menü › Info* neben der Spannung. Grundlage sind die Schwellen des Originals:
+  Messwert 354 und darunter = 0 %, 481 (voll) = 100 %, dazwischen linear. Das ist eine Schätzung, keine Messung des
+  Ladezustands.
+- **LED zeigt beim Laden den Ladestand (Daniels Wunsch, nur beim Laden):** rot unter 34 %, gelb 34–89 %, grün ab
+  90 %. Senden (rot), Empfang (grün) und ein offener Hinweis (gelb blitzend) haben Vorrang. Ohne Ladekabel bleibt
+  die LED in Ruhe aus wie bisher.
+- **Hintergrundlicht mit einstellbarer Abschaltzeit (Daniels Wunsch):** *Menü › Display* hat zwei Zeilen: Kontrast
+  und „LICHT AUS NACH“. MENU wählt die Zeile, ▲▼ ändert den Wert. Stufen: AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN,
+  2 MIN, IMMER AN; Vorgabe 10 S. Jede Taste, offener Squelch/DMR-Empfang, Senden und Hinweise halten das Licht an.
+  Der erste Tastendruck im Dunkeln wirkt sofort (wird nicht verschluckt).
+- Kopfleiste: mehr Abstand zwischen Lautstärke-Stufe und Prozentangabe.
+
 ## 1.1.1 – 08.12.2026 – Audio-Test
 
 Daniels Test von 1.0.2: Lautstärke, Ton und Mikrofon gehen weiter nicht. Der Vocoder-Test spielte den Ton nach

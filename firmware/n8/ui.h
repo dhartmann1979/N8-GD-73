@@ -33,11 +33,14 @@ void ui_draw(const struct ui_status *st, uint32_t now);
 enum ui_request ui_take_request(void);
 uint8_t ui_contrast(void);
 int ui_light(void);
+int ui_light_timeout(void); // Sekunden bis Licht aus; 0 = immer aus, -1 = immer an
 int ui_inverted(void);
 int ui_volume(void);	      // 0..8
 int ui_mic(void);	      // 1..UI_MIC_MAX
 void ui_battery(int raw, int charging); // Akku-Messwert (ADC, -1 = keiner) und Ladegerät
 int ui_audio_test(void);       // Menü › Audio-Test: Schalter (AT_* in audio.h), sonst -1
+int ui_battery_percent(void); // -1 ohne Messwert
+int ui_charging(void);
 int ui_squelch(void);	      // 0 = aus (immer offen), 1..9
 int ui_tx_enabled(void);      // Menü SENDEN (nach dem Einschalten immer AUS)
 int ui_tx_channel_ok(void);   // gewählter Kanal darf senden

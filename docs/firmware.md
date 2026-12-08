@@ -81,7 +81,7 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | ![Menü](screenshots/firmware/06-menue.png) | ![Senden](screenshots/firmware/07-senden.png) | ![Tastentest](screenshots/firmware/08-tastentest.png) |
 | Menü: Squelch, Senden | Senden: „T“, Balken = Restzeit | Tastentest |
 | ![Display](screenshots/firmware/09-display.png) | ![Info](screenshots/firmware/10-info.png) | ![Aus](screenshots/firmware/11-aus.png) |
-| Kontrast, Licht | Version, Zeitquelle, Abgleich, Akku, RF (USB oben) | Ausschalten |
+| Kontrast, Licht-Abschaltzeit | Version, Zeitquelle, Abgleich, Akku, RF (USB oben) | Ausschalten |
 | ![Kontakte](screenshots/firmware/12-kontakte.png) | ![Sprechgruppen](screenshots/firmware/13-sprechgruppen.png) | ![DMR Ruhe](screenshots/firmware/14-dmr-ruhe.png) |
 | Menü › Kontakte | Menü › Sprechgruppen | DMR-Kanal in Ruhe |
 | ![DMR Ruf](screenshots/firmware/15-dmr-ruf.png) | ![Talker Alias](screenshots/firmware/16-dmr-alias.png) | ![Position](screenshots/firmware/17-dmr-position.png) |
@@ -186,7 +186,7 @@ Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8
 3. **Zeitquelle:** Menü › Info, zweite Zeile. „TAKT/APB“ heißt, Zeitgeber 1 zählt und alle Zeiten stimmen (ab 1.0.2).
    „TAKT (GESCH.)“ heißt, die Firmware zählt Schleifendurchläufe; dann sind Entprellen, Tastenwiederholung und
    Zeitgrenzen falsch (so war es bis 1.0.1).
-4. **Kontrast und Licht:** Menü › Display. Bleibt das Licht bei „Aus“ an, ist B17 nicht das Hintergrundlicht.
+4. **Kontrast und Licht:** Menü › Display. MENU wählt die Zeile, ▲▼ ändert. Bei „LICHT AUS NACH AUS“ muss das Licht ausgehen, sonst ist B17/B27 nicht das Hintergrundlicht.
 5. **Ausschalten:** Ein/Aus 3 s halten. Das Gerät muss ausgehen (mit gestecktem USB kann es an bleiben).
 6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.7.1“.
 7. **Hören:** Kanal mit Signal wählen (z. B. ein zweites Funkgerät auf PMR 1). Bei Signal zeigt die Fußzeile „FM RX“

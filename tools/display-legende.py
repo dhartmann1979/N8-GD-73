@@ -39,8 +39,8 @@ legend("02-afu.png", "display-fm.png", [
     (12, 4, "top", 8),     # 1 Zustand
     (35, 4, "top", 34),    # 2 FM/DMR
     (52, 4, "top", 54),    # 3 AFU/FREI
-    (110, 4, "top", 104),  # 4 Lautstärke
-    (123, 4, "top", 124),  # 5 Akku
+    (97, 4, "top", 92),    # 4 Lautstärke
+    (110, 4, "top", 112),  # 5 Akku (Prozent und Symbol)
     (12, 13, "left", 13),  # 6 Zone
     (122, 13, "right", 13),# 7 Zähler
     (1, 27, "left", 27),   # 8 Kanalnummer

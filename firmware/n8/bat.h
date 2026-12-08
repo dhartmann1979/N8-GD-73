@@ -11,5 +11,7 @@
 
 // Stufe 0..3 (oder BAT_EMPTY) aus dem Messwert; zwischen den Bereichen bleibt die vorige Stufe (Hysterese).
 int bat_level(int raw, int prev);
+// Ladestand in Prozent (0 bei 354 = leer, 100 ab 481 = voll, dazwischen linear), -1 ohne Messwert
+int bat_percent(int raw);
 // Spannung in mV, geschätzt: voll geladen (4,2 V) entspricht etwa dem Messwert 481
 uint32_t bat_mv(int raw);

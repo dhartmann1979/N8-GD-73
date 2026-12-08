@@ -26,6 +26,12 @@ static uint32_t tx_secs;
 static int sq_open, cal_ok_, pa_dac;
 static uint8_t contrast = 26; // am GD-73 ausprobiert (Daniel, 08.12.2026); Originalfirmware: 28 (0x1C)
 static int light = 1, inverted;
+// Hintergrundlicht: Abschaltzeit wählbar (Menü DISPLAY), Index in light_secs; 0 = immer aus, letzter = immer an
+static const uint8_t light_secs[] = {0, 5, 10, 15, 20, 30, 60, 120, 0};
+#define LIGHT_N ((int)(sizeof light_secs / sizeof light_secs[0]))
+static int light_to = 2; // 10 s
+static int disp_sel;     // Menü DISPLAY: 0 = Kontrast, 1 = Licht
+static uint32_t light_act_at;
 static enum ui_request request;
 static enum key last_key = K_COUNT;
 static enum key_event last_ev;
@@ -71,6 +77,8 @@ int ui_inverted(void) { return inverted; }
 int ui_volume(void) { return volume; }
 int ui_squelch(void) { return squelch; }
 int ui_mic(void) { return mic; }
+int ui_battery_percent(void) { return bat_percent(bat_raw); }
+int ui_charging(void) { return bat_chg; }
 void ui_battery(int raw, int charging) {
 	bat_raw = raw, bat_chg = charging;
 	if (raw >= 0) bat_lvl = bat_level(raw, bat_lvl);
@@ -123,8 +131,30 @@ static void next_mode(void) {
 }
 
 static void anim(uint32_t now);
+static void append(char *d, const char *s);
+int ui_light_timeout(void) { return light_to == LIGHT_N - 1 ? -1 : light_secs[light_to]; }
+
+static void light_name(char *t) {
+	int s = ui_light_timeout();
+	if (s < 0) { append(t, "IMMER AN"); return; }
+	if (!s) { append(t, "AUS"); return; }
+	char n[6];
+	gfx_fmt_uint(n, (uint32_t)(s >= 60 ? s / 60 : s));
+	append(t, n);
+	append(t, s >= 60 ? " MIN" : " S");
+}
+
+// Licht an, solange Tasten, Empfang oder Senden aktiv sind, dann bis zur Abschaltzeit
+static void light_tick(uint32_t now) {
+	if (sq_open || tx_state == UI_TX_ON || hint || screen == SCR_BOOT) light_act_at = now;
+	int s = ui_light_timeout();
+	int want = s < 0 ? 1 : s == 0 ? 0 : (now - light_act_at) < (uint32_t)s * 1000u;
+	if (want != light && request == UI_REQ_NONE) light = want, request = UI_REQ_LIGHT;
+}
+
 void ui_tick(uint32_t now) {
 	anim(now);
+	light_tick(now);
 	if (screen == SCR_BOOT && now - boot_at > 1500) screen = SCR_MAIN;
 	if (!(keys_state() & (1u << K_POWER))) power_released = 1;
 	if (power_released && screen != SCR_OFF && keys_held_ms(K_POWER, now) >= KEY_POWER_OFF_MS) power_off(now);
@@ -132,6 +162,7 @@ void ui_tick(uint32_t now) {
 
 void ui_event(enum key k, enum key_event e, uint32_t now) {
 	last_key = k, last_ev = e;
+	light_act_at = now; // jede Taste weckt das Licht
 	if (screen == SCR_BOOT && e == KE_PRESS) screen = SCR_MAIN;
 	if ((k == K_VOLUP || k == K_VOLDN) && screen != SCR_KEYTEST && (e == KE_PRESS || e == KE_REPEAT)) {
 		if (k == K_VOLUP && volume < UI_VOL_MAX) volume++;
@@ -183,9 +214,14 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 	case SCR_KEYTEST: // ESC lang drücken beendet, damit ESC selbst testbar bleibt
 		break;
 	case SCR_DISPLAY:
-		if (k == K_UP && contrast < 63) contrast++, request = UI_REQ_CONTRAST;
-		if (k == K_DOWN && contrast > 0) contrast--, request = UI_REQ_CONTRAST;
-		if (k == K_MENU && e == KE_PRESS) light = !light, request = UI_REQ_LIGHT;
+		if (k == K_MENU && e == KE_PRESS) disp_sel = !disp_sel; // Zeile wählen
+		if (!disp_sel) {
+			if (k == K_UP && contrast < 63) contrast++, request = UI_REQ_CONTRAST;
+			if (k == K_DOWN && contrast > 0) contrast--, request = UI_REQ_CONTRAST;
+		} else {
+			if (k == K_UP && light_to < LIGHT_N - 1) light_to++;
+			if (k == K_DOWN && light_to > 0) light_to--;
+		}
 		if (k == K_ESC) screen = SCR_MENU;
 		break;
 	case SCR_AUDIOTEST:
@@ -463,9 +499,20 @@ static void draw_main(uint32_t now) {
 	gfx_small(x + 4, 2, afu ? "AFU" : "FREI");
 	{
 		char v[2] = {(char)('0' + volume), 0};
-		gfx_small(128 - 1 - 9 - 3 - 3, 2, v); // Stufe klein, davor Lautsprecher, daneben Akku
-		gfx_text(128 - 1 - 9 - 3 - 3 - 2 - 5, 1, "\x14", 1);
-		battery_icon(128 - 1 - 9);
+		// rechts: Akku-Symbol, davor Ladestand in Prozent, davor Lautsprecher mit Stufe (alles klein)
+		int bx = 128 - 1 - 9;
+		battery_icon(bx);
+		int pc = bat_percent(bat_raw);
+		if (pc >= 0) {
+			char pt[6];
+			gfx_fmt_uint(pt, (uint32_t)pc);
+			append(pt, "%");
+			bx -= gfx_small_width(pt) + 2;
+			gfx_small(bx, 2, pt);
+		}
+		bx -= 3; // Abstand Lautstärke | Prozent
+	gfx_small(bx - 2 - 3, 2, v);
+		gfx_text(bx - 2 - 3 - 2 - 5, 1, "\x14", 1);
 	}
 	gfx_invert(0, 0, 128, 9);
 	gfx_invert(2, 1, bw, 7);
@@ -687,14 +734,18 @@ static void draw_keytest(uint32_t now) {
 static void draw_display(void) {
 	char t[8];
 	bar("DISPLAY", "N8");
-	gfx_text(2, 14, "KONTRAST", 1);
+	gfx_text(2, 13, "KONTRAST", 1);
 	gfx_fmt_uint(t, contrast);
-	gfx_text(128 - 2 - gfx_text_width(t, 1), 14, t, 1);
-	gfx_rect(2, 24, 124, 8);
-	gfx_fill(4, 26, contrast * 120 / 63, 4, 1);
-	gfx_text(2, 36, "LICHT (MENU)", 1);
-	gfx_text(128 - 2 - gfx_text_width(light ? "AN" : "AUS", 1), 36, light ? "AN" : "AUS", 1);
-	gfx_text(2, 56, "\x04\x05 KONTRAST    ESC", 1);
+	gfx_text(128 - 2 - gfx_text_width(t, 1), 13, t, 1);
+	gfx_rect(2, 23, 124, 8);
+	gfx_fill(4, 25, contrast * 120 / 63, 4, 1);
+	if (!disp_sel) gfx_invert(0, 11, 128, 22);
+	char l[12] = "";
+	light_name(l);
+	gfx_text(2, 37, "LICHT AUS NACH", 1);
+	gfx_text(128 - 2 - gfx_text_width(l, 1), 46, l, 1);
+	if (disp_sel) gfx_invert(0, 35, 128, 20);
+	gfx_text(2, 56, "MENU ZEILE  \x04\x05 WERT", 1);
 }
 
 static void line(int y, const char *k, const char *v) {
@@ -717,8 +768,8 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 			gfx_fmt_fixed(b, (mv + 5) / 10, 2);
 			append(b, "V ");
 			char r[6];
-			gfx_fmt_uint(r, (uint32_t)bat_raw);
-			append(b, r);
+			gfx_fmt_uint(r, (uint32_t)bat_percent(bat_raw));
+			append(b, r), append(b, "%");
 		}
 		if (bat_chg) append(b, bat_raw >= BAT_FULL_RAW ? " VOLL" : " L\x01DT");
 		line(30 + 9, "AKKU", b);

@@ -69,7 +69,7 @@ Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bev
 | 2 | Art | **FM** oder **DMR** |
 | 3 | Betriebsart | **AFU** oder **FREI** (Freifunk) |
 | 4 | Lautstärke | Lautsprecher-Symbol und Stufe 0–8 |
-| 5 | Akku | drei Balken (voll) bis keiner; blinkt, wenn der Akku leer ist; beim Laden laufen die Balken durch, voll geladen stehen drei |
+| 5 | Akku | Ladestand in Prozent und Symbol mit drei Balken (voll) bis keiner; blinkt, wenn der Akku leer ist; beim Laden laufen die Balken durch, voll geladen stehen drei |
 | 6 | Zone | Art der Kanalliste: SIMPLEX 70CM, DMR 70CM, PMR446, PMR446 DMR; beim Ruf das Ziel |
 | 7 | Zähler | Kanal / Anzahl Kanäle |
 | 8 | Kanalnummer | klein vor dem Namen |
@@ -128,7 +128,7 @@ kommt später per CPS ins Gerät.
 | SQUELCH | AUS oder Stufe 1–9 (4 = wie Originalfirmware) |
 | MIKROFON | Mikrofonverstärkung 1–6 (Vorgabe 3, Stufen wie die Originalfirmware), wirkt beim Senden |
 | SENDEN | AN / AUS – nach dem Einschalten immer AUS |
-| DISPLAY | Kontrast ▲▼, Licht mit MENU |
+| DISPLAY | MENU wählt die Zeile, ▲▼ ändert: Kontrast (0–63) und „LICHT AUS NACH“ (AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN, 2 MIN, IMMER AN; Vorgabe 10 S). Jede Taste, Empfang, Senden und Hinweise schalten das Licht wieder an. |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
 | VOCODER-TEST | rechnet 5 s Sprache mit dem N8schicht-Vocoder, spielt 1 s Ton |
@@ -158,6 +158,9 @@ kommt später per CPS ins Gerät.
 | Grün | Empfang (FM: Squelch offen, DMR: laufender Ruf) |
 | Rot | Senden |
 | Gelb, blitzend | offener Hinweis, z. B. „KEIN SENDEKANAL“ oder „ZEIT UM“ – blitzt, bis eine Taste ihn bestätigt |
+| Nur beim Laden: Rot / Gelb / Grün | Ladestand: rot unter 34 %, gelb 34–89 %, grün ab 90 % (voll) |
+
+Vorrang: Senden vor Empfang vor Hinweis vor Ladestand. Ohne Ladekabel ist die LED in Ruhe aus.
 
 ![Hinweis](../screenshots/firmware/25-hinweis.png)
 

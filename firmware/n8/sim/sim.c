@@ -125,6 +125,8 @@ int main(void) {
 	menu_to("DISPLAY");
 	tap(K_MENU);
 	shot("09-display");
+	tap(K_MENU);
+	shot("09b-display-licht");
 	tap(K_ESC);
 	menu_to("INFO");
 	tap(K_MENU);

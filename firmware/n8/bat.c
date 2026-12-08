@@ -12,3 +12,10 @@ int bat_level(int raw, int prev) {
 }
 
 uint32_t bat_mv(int raw) { return raw <= 0 ? 0 : ((uint32_t)raw * 4200u + BAT_FULL_RAW / 2) / BAT_FULL_RAW; }
+
+int bat_percent(int raw) {
+	if (raw < 0) return -1;
+	if (raw <= 354) return 0;
+	if (raw >= BAT_FULL_RAW) return 100;
+	return (raw - 354) * 100 / (BAT_FULL_RAW - 354);
+}

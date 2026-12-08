@@ -281,6 +281,10 @@ int main(void) {
 				led_set(1, 0);
 			} else if (ui_hint() && now % 1000u < 80u) {
 				led_set(1, 1);
+			} else if (ui_charging() && ui_battery_percent() >= 0) {
+				// Laden: LED zeigt den Ladestand (Daniel, 08.12.): bis 33 % rot, bis 89 % gelb, ab 90 % grün
+				int pc = ui_battery_percent();
+				led_set(pc >= 34, pc < 90);
 			} else {
 				led_set(0, 0);
 			}
