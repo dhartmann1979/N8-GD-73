@@ -10,6 +10,7 @@ Daniel hat mit dem Tasten-Assistenten und der Pin-Beobachtung alle Tasten gemess
 - Direkt an Pins, gedrückt = 0: PTT B11, Lauter B9, Leiser B10, Ein/Aus B12, Seitentaste unter der PTT B8.
 - Fronttasten als Matrix mit 2 Spalten (B13, B24) und 3 Zeilen (B14, B15, B16): MENU B13×B15, ▲ B13×B16,
   ESC B13×B14, P1 B24×B15, ▼ B24×B16, P2 B24×B14. B7 und B27 haben am GD-73 keine Taste.
+- Kopfhörerbuchse: Erkennung an C16 (Pin 80).
 
 Außerdem:
 - **Tasten-Assistent:** Bei Matrix-Tasten meldete er zusätzlich die Spalte als „direkt, gedrückt = 1“. Das ist nur
