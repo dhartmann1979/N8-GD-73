@@ -2,6 +2,13 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.7 – 08.12.2026 – N8-Firmware 0.7.1: Rauschabstand nur in Ruhe
+
+- Der Rauschabstand unter dem S-Meter läuft nur noch in Ruhe live mit (Wunsch Daniel). So zeigt er schwache Signale
+  unter der Squelch-Schwelle; bei Empfang und beim Senden ist er ausgeblendet.
+- Simulator-Bilder und Animation neu.
+
+
 ## 0.6.6 – 08.12.2026 – N8-Firmware 0.7: Hauptanzeige wie beim N8-GD-88
 
 Wunsch von Daniel: Die Hauptanzeige soll genauso aussehen wie beim N8-GD-88, nur schwarzweiß, mit S-Meter für die

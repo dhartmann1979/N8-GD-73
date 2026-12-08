@@ -26,7 +26,7 @@ Schwarzweiß auf 128 × 64 Punkten, mit Live-S-Meter und Rauschabstand, alles fl
 | 33–41 | Ziel und Chips (TS, CC, Leistung) | Pfeil + Frequenz, Chips „12.5K“ und Leistung mit Balken |
 | – | Mittelbereich „letzter Ruf“ | entfällt (kein Platz; bei FM gibt es keine Rufkennung) |
 | 44–53 | S-Meter mit Skala | Feld „S“ (beim Senden „T“), Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen, 4 × 10 dB), Wert rechts |
-| 55–56 | schmaler Balken darunter | **Rauschabstand** 0–40 dB |
+| 55–56 | schmaler Balken darunter | **Rauschabstand** 0–40 dB, live nur in Ruhe (zeigt schwache Signale unter der Squelch-Schwelle); bei Empfang und Senden ausgeblendet |
 | 57–63 | Fußzeile mit Tasten | „MENU Menü“, „P1 AFU/Frei“ bzw. „PTT Senden“; Sperrgründe; nach + / − die Lautstärke |
 
 **Animation:** Pegel und Rauschabstand laufen zeitbasiert weich nach (hoch in etwa 40 ms, runter in etwa 250 ms),
@@ -46,7 +46,7 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | | | |
 |---|---|---|
 | ![Start](screenshots/firmware/01-start.png) | ![Ruhe](screenshots/firmware/02-afu.png) | ![Empfang](screenshots/firmware/02b-empfang.png) |
-| Startbild | Ruhe: nur Rauschen | Empfang: S-Meter, Rauschabstand darunter |
+| Startbild | Ruhe: schwaches Signal unter der Squelch-Schwelle, Rauschabstand live | Empfang: S-Meter (Rauschabstand ausgeblendet) |
 | ![PTT](screenshots/firmware/03-ptt-gesperrt.png) | ![Freifunk](screenshots/firmware/04-freifunk-pmr3.png) | ![Lautstärke](screenshots/firmware/05-lautstaerke.png) |
 | PTT bei Menü › Senden = AUS | P1: Freifunk (PMR446) | + / −: Lautstärke 0–8 |
 | ![Menü](screenshots/firmware/06-menue.png) | ![Senden](screenshots/firmware/07-senden.png) | ![Tastentest](screenshots/firmware/08-tastentest.png) |
@@ -122,16 +122,17 @@ Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8
 
 - **0.7:** Hauptanzeige im Aufbau des N8-GD-88 (siehe Leitlinie), eigene Kleinbuchstaben und Umlaute, kleine
   Skalenziffern, animiertes S-Meter mit Rauschabstand. Funk unverändert gegenüber 0.6.
+- **0.7.1:** Rauschabstand nur noch in Ruhe live (Daniel), bei Empfang und Senden ausgeblendet.
 
 ## Was am Gerät noch zu prüfen ist
 
-1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.7“, danach die Hauptanzeige.
+1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.7.1“, danach die Hauptanzeige.
 2. **Tasten:** Menü › Tastentest, jede Taste einmal drücken. Jede Taste muss ihr Feld füllen.
 3. **Zeitquelle:** Menü › Info › „Zeit“. „Kerntimer“ heißt, der CK803-Zeitgeber zählt und alle Zeiten stimmen.
    „Geschätzt“ heißt, die Firmware zählt Schleifendurchläufe; dann sind Entprellen und „lang drücken“ nur ungefähr.
 4. **Kontrast und Licht:** Menü › Display. Bleibt das Licht bei „Aus“ an, ist B17 nicht das Hintergrundlicht.
 5. **Ausschalten:** Ein/Aus 3 s halten. Das Gerät muss ausgehen (mit gestecktem USB kann es an bleiben).
-6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.7“.
+6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.7.1“.
 7. **Hören:** Kanal mit Signal wählen (z. B. ein zweites Funkgerät auf PMR 1). Bei Signal zeigt die Fußzeile „FM RX“
    und der Lautsprecher spielt; + / − ändern die Lautstärke. Ohne Signal muss es still sein (Squelch 4).
 8. **Info › Abgleich:** „OK DAC …“ heißt, die Abgleichdaten wurden gelesen. „FEHLT“: Senden bleibt gesperrt.

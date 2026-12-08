@@ -160,7 +160,7 @@ static void draw_boot(void) {
 // 33-41  Ziel (Pfeil + Frequenz), rechts Chips: Raster, Leistung mit Balken
 // 43     Trennlinie
 // 44-53  S-Meter: Feld „S“, Skala 1 3 5 7 9 +40, 13 Kästchen (9 S-Stufen + 4 × 10 dB), Wert rechts
-// 55-56  Rauschabstand als schmaler Balken unter dem S-Meter
+// 55-56  Rauschabstand als schmaler Balken unter dem S-Meter, nur in Ruhe
 // 57-63  Fußzeile mit Tastenhinweisen (nach + / − kurz die Lautstärke)
 //
 // Animation: Pegel und Rauschabstand laufen weich nach (schnell hoch, langsam runter, Zehntel-Kästchen genau),
@@ -258,8 +258,9 @@ static void s_meter(int y, uint32_t now) {
 	gfx_text(128 - gfx_text_width(t, 1), y + 3, t, 1);
 	// Rauschabstand: schmaler Balken unter den Kästchen, 0..40 dB über die ganze Breite
 	int w = x0 + BOXES * bw + 2 - 1 - x0;
-	int sv = tx_state == UI_TX_ON ? 0 : snr_v;
-	int sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
+	// Nur in Ruhe (Squelch zu, kein Senden) live: zeigt schwache Signale unter der Squelch-Schwelle (Daniel, 08.12.)
+	if (tx_state == UI_TX_ON || sq_open) return;
+	int sv = snr_v, sw = sv <= 0 ? 0 : sv >= 4000 ? w : w * sv / 4000;
 	for (int x = x0; x < x0 + w; x += 2) gfx_pixel(x, y + 12, 1); // Spur gepunktet
 	gfx_fill(x0, y + 11, sw, 2, 1);
 }

@@ -60,6 +60,8 @@ int main(void) {
 	run(1600);
 	ui_rssi(-128); // nur Rauschen
 	run(3000);
+	ui_rssi(-119); // schwaches Signal unter der Squelch-Schwelle: Rauschabstand zeigt es in Ruhe
+	run(600);
 	shot("02-afu");
 	// Film: ein Signal kommt, schwankt und geht wieder (40 Bilder je Sekunde, jedes 2. als Bild)
 	static const int sig[] = {-128, -128, -84, -84, -86, -90, -88, -95, -101, -99, -104, -128, -128, -128};
