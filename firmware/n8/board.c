@@ -106,12 +106,9 @@ void time_poll(void) {
 uint32_t millis(void) { return ms; }
 int time_from_timer(void) { return use_timer; }
 
-// Nur wenn B20 wirklich als Ausgang auf 1 steht (so hinterlässt es der Einschaltvorgang vermutlich), auf 0 legen.
-// Bleibt das Gerät an, war B20 nicht die Selbsthaltung; dann hilft nur der Akku oder langes Drücken.
-void power_off(void) {
-	if ((GPIO_DDR(GPIO_B) & (1u << POWER_HOLD)) && (GPIO_DR(GPIO_B) & (1u << POWER_HOLD)))
-		GPIO_DR(GPIO_B) &= ~(1u << POWER_HOLD);
-}
+// Selbsthaltung lösen: B20 auf 0 (entry.S hat es beim Start auf 1 gelegt). Hängt USB am Gerät, kann es trotzdem
+// an bleiben, dann zeigt die Oberfläche einen Hinweis.
+void power_off(void) { GPIO_DR(GPIO_B) &= ~(1u << POWER_HOLD); }
 
 // Der Compiler darf Strukturen mit memset/memcpy füllen; ohne C-Bibliothek liefern wir beide selbst.
 #include <stddef.h>

@@ -14,7 +14,7 @@
 | 8 | C-SKY-Disassembler einrichten, Treiber für Display/Tasten/RF im Abbild finden | 🔶 0.5.3: Disassembler läuft (eigener Compiler), Takt und USB verstanden ([Analyse](originalfirmware-analyse.md)); Display und Verdrahtung in Arbeit |
 | 9 | Vollständiges Flash-Abbild lesen (Bootloader + Kalibrierung) als Sicherung, über USB | offen |
 | 10 | Firmware-Basis festlegen: Board `gd73` in der N8-GD-88-Codebasis (RadioFoundry `hrc7000`, C) – siehe Hinweis unten | offen |
-| 11 | FM, dann DMR (Vokoder aus dem Original übernehmen wie beim DM-32/GD-88) | offen |
+| 11 | FM, dann DMR mit dem Vokoder der N8schicht (siehe unten) | offen |
 | 12 | N8-Design (Kacheln, Iconset, Banner, Startbild), Deutsch, Freifunk-Sperre | offen |
 | 13 | Menü Betriebsart und Einstellungsblock in der Firmware (docs/spec/betriebsart.md, einstellungsblock.md); CPS überträgt per USB | offen |
 
@@ -30,3 +30,8 @@ RadioFoundry arbeitet nach strengen Clean-Room-Regeln: keine Disassembly und kei
 als Quelle. Die Erkenntnisse in diesem Repository (Funktionskarte gegen dm32uv-re, Update-Protokoll aus dem
 dekompilierten `UsbUpgrade.exe`) sind so nicht entstanden. Vor einem Beitrag zu RadioFoundry müssen die nötigen
 Fakten (Ladeadresse, Update-Weg) clean beschrieben oder unabhängig am Gerät gemessen werden (USB-Mitschnitt).
+
+## DMR-Vokoder (Entscheidung Daniel, 08.12.2026)
+
+Für DMR kommt der **Vokoder der N8schicht** in die Firmware, nicht der aus der Originalfirmware. Wo er liegt und unter
+welcher Lizenz, klären wir, wenn DMR dran ist.

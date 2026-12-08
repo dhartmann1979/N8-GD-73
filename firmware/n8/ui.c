@@ -46,9 +46,14 @@ static void power_off(uint32_t now) {
 	request = UI_REQ_POWER_OFF;
 }
 
+// Ein/Aus erst zum Ausschalten nutzen, wenn sie nach dem Einschalten einmal losgelassen wurde (sonst schaltet
+// langes Halten beim Einschalten gleich wieder aus).
+static int power_released;
+
 void ui_tick(uint32_t now) {
 	if (screen == SCR_BOOT && now - boot_at > 1500) screen = SCR_MAIN;
-	if (screen != SCR_OFF && keys_held_ms(K_POWER, now) >= KEY_POWER_OFF_MS) power_off(now);
+	if (!(keys_state() & (1u << K_POWER))) power_released = 1;
+	if (power_released && screen != SCR_OFF && keys_held_ms(K_POWER, now) >= KEY_POWER_OFF_MS) power_off(now);
 }
 
 void ui_event(enum key k, enum key_event e, uint32_t now) {
@@ -273,8 +278,8 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 static void draw_off(uint32_t now) {
 	gfx_text_center(20, "AUS", 2);
 	if (now - off_at > 1500) {
-		gfx_text_center(42, "B20 H\x01LT NICHT:", 1);
-		gfx_text_center(52, "AKKU ABNEHMEN", 1);
+		gfx_text_center(42, "NOCH AN: USB AB-", 1);
+		gfx_text_center(52, "ZIEHEN ODER AKKU", 1);
 	}
 }
 

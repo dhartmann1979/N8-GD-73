@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.1 – 08.12.2026 – N8-Firmware 0.2: Selbsthaltung, Display-Start wie das Original
+
+Erster Test von Firmware 0.1 am Gerät: Display schwarz, Gerät nur an, solange Ein/Aus gedrückt war. In der
+Originalfirmware nachgesehen ([docs/originalfirmware-analyse.md](docs/originalfirmware-analyse.md#einschalten-nachgesehen-am-08122026-nach-dem-ersten-test-der-eigenen-firmware)):
+
+- **Selbsthaltung:** Die Originalfirmware legt gleich nach dem Start GPIO B20 als Ausgang auf 1. Firmware 0.2 tut das
+  jetzt als allererstes im Einsprung (vor Kopie ins RAM und Takt), samt Pin-Funktion in CLK_MGR 0x038.
+- **Display:** Start mit genau dem Zeitablauf der Originalfirmware (Reset 10 ms low, 20 ms high, 100 ms warten,
+  Befehle ohne Pausen), Licht (B17) beim Einrichten aus und erst nach dem ersten Bild an.
+- **Ein/Aus:** schaltet erst aus, wenn die Taste nach dem Einschalten einmal losgelassen wurde.
+- **Roadmap:** Für DMR kommt der Vokoder der N8schicht in die Firmware (Entscheidung Daniel).
+
+
 ## 0.6.0 – 08.12.2026 – Erste eigene Firmware: N8-GD-73 Firmware 0.1
 
 Mit der gemessenen Tastenbelegung und dem in Sonde 0.13 erprobten Start entsteht die eigene Firmware

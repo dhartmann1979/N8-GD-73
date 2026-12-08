@@ -31,6 +31,23 @@ start:
 	movi	r3, 0
 	stw	r3, (r2, 0x00)
 
+	/* 1b. Selbsthaltung der Versorgung: GPIO B20 als Ausgang auf 1, so früh wie möglich (wie die Originalfirmware
+	 * gleich nach dem Start; ohne das bleibt das Gerät nur an, solange Ein/Aus gedrückt ist). Vorher die
+	 * Pin-Funktion in CLK_MGR 0x038 (Bits 19, 20) setzen, wie es die Originalfirmware beim Einschalten tut. */
+	lrw	r2, 0x11000038
+	ldw	r3, (r2, 0)
+	lrw	r1, 0x00180000
+	or	r3, r1
+	stw	r3, (r2, 0)
+	lrw	r2, 0x14100000
+	lrw	r1, 0x00100000
+	ldw	r3, (r2, 0)
+	or	r3, r1
+	stw	r3, (r2, 0)
+	ldw	r3, (r2, 4)
+	or	r3, r1
+	stw	r3, (r2, 4)
+
 	lrw	r0, __stack_top
 	mov	sp, r0
 

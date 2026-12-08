@@ -7,7 +7,7 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!IMPORTANT]
-> **Stand 0.1: noch ohne Funk.** Der RF-Chip (AT1846S) und die Sende-/Empfangsumschaltung werden nicht angefasst.
+> **Stand 0.2: noch ohne Funk.** Der RF-Chip (AT1846S) und die Sende-/Empfangsumschaltung werden nicht angefasst.
 > Kanal und Frequenz sind nur Anzeige, PTT zeigt „Senden gesperrt“. Zurück zur Originalfirmware geht es jederzeit:
 > PTT halten, einschalten, v1.06 schreiben.
 
@@ -67,13 +67,20 @@ Im Tastentest bleibt ESC selbst testbar: **ESC lang** drücken führt zurück.
 Gebaut wird mit demselben C-SKY-GCC 14.2 wie die Sonde: `make -C firmware/n8` (Ergebnis `build/n8-gd73.bin`).
 Die CI baut die Firmware bei jedem Push und prüft, dass `app/assets/firmware/n8-gd73.bin` dem Build entspricht.
 
+## Testverlauf
+
+- **0.1 (08.12.2026, 01:08):** Display blieb schwarz, Gerät nur an, solange Ein/Aus gedrückt war (und nur mit USB).
+  Ursache: Die Firmware hat die Selbsthaltung B20 nicht gesetzt.
+- **0.2:** B20 wird im Einsprung als Erstes auf 1 gelegt; Display-Start mit genau dem Zeitablauf der
+  Originalfirmware, Licht erst nach dem ersten Bild; Ein/Aus schaltet erst aus, wenn sie nach dem Einschalten einmal
+  losgelassen wurde.
+
 ## Was am Gerät noch zu prüfen ist
 
-1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.1“, danach die Hauptanzeige.
+1. **Startet sie?** Erwartet: Startbild „N8 / GD-73 / Firmware 0.2“, danach die Hauptanzeige.
 2. **Tasten:** Menü › Tastentest, jede Taste einmal drücken. Jede Taste muss ihr Feld füllen.
 3. **Zeitquelle:** Menü › Info › „Zeit“. „Kerntimer“ heißt, der CK803-Zeitgeber zählt und alle Zeiten stimmen.
    „Geschätzt“ heißt, die Firmware zählt Schleifendurchläufe; dann sind Entprellen und „lang drücken“ nur ungefähr.
 4. **Kontrast und Licht:** Menü › Display. Bleibt das Licht bei „Aus“ an, ist B17 nicht das Hintergrundlicht.
-5. **Ausschalten:** Ein/Aus 3 s halten. Geht das Gerät aus, ist B20 die Selbsthaltung (bisher nur Vermutung). Bleibt
-   es an, zeigt die Firmware „B20 hält nicht“; dann den Akku kurz abnehmen.
-6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.1“.
+5. **Ausschalten:** Ein/Aus 3 s halten. Das Gerät muss ausgehen (mit gestecktem USB kann es an bleiben).
+6. **USB:** In der App unter „Sonde: am Gerät messen“ verbinden. Die Firmware meldet sich als „N8-GD-73 Firmware 0.2“.

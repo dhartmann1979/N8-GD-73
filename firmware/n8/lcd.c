@@ -20,6 +20,7 @@
 
 static uint8_t shown[GFX_H / 8][GFX_W]; // was zuletzt gesendet wurde
 static int shown_valid;
+static int light_pending; // Licht nach dem ersten Bild einschalten
 
 static void ssi_send(uint8_t b) {
 	uint32_t i;
@@ -60,22 +61,24 @@ void lcd_init(uint8_t contrast) {
 	SSI_IMR = 0;
 	SSI_SER = 0;
 	SSI_SSIENR = 1u;
-	pin_out(GPIO_C, LCD_A0, 0);
-	pin_out(GPIO_C, LCD_RST, 0);
-	delay(1000000);
+	// Ablauf wie die Originalfirmware: Reset-Leitung als Ausgang auf 1, A0 auf 0, Licht aus; dann Reset 10 ms low,
+	// 20 ms high, 100 ms warten, Befehle ohne weitere Pausen. Licht erst an, wenn das erste Bild steht (lcd_flush).
 	pin_out(GPIO_C, LCD_RST, 1);
-	delay(2000000);
+	pin_out(GPIO_C, LCD_A0, 0);
+	pin_out(GPIO_B, LCD_LIGHT, 0);
+	pin_out(GPIO_C, LCD_RST, 0);
+	delay(400000); // etwa 10 ms
+	pin_out(GPIO_C, LCD_RST, 1);
+	delay(800000); // etwa 20 ms
+	delay(4000000); // etwa 100 ms
 	// NOP, Bias 1/9, Spalten normal, Zeilen gespiegelt, Spannungswandler stufenweise, Regler, Kontrast, an, Zeile 0
 	static const uint8_t init[] = {0xE3, 0xA2, 0xA0, 0xC8, 0x2C, 0x2E, 0x2F, 0x25};
-	for (uint32_t i = 0; i < sizeof init; i++) {
-		lcd_cmd(init[i]);
-		if (init[i] >= 0x2C && init[i] <= 0x2E) delay(200000);
-	}
+	for (uint32_t i = 0; i < sizeof init; i++) lcd_cmd(init[i]);
 	lcd_contrast(contrast);
 	lcd_cmd(0xAF);
 	lcd_cmd(0x40);
-	lcd_light(1);
 	shown_valid = 0;
+	light_pending = 1;
 }
 
 // Nur geänderte Seiten (8 Zeilen hoch) senden: Ein Bild kostet dann meist nur ein paar hundert Byte, die Anzeige
@@ -98,4 +101,8 @@ void lcd_flush(void) {
 		wdt_feed();
 	}
 	shown_valid = 1;
+	if (light_pending) {
+		light_pending = 0;
+		lcd_light(1);
+	}
 }

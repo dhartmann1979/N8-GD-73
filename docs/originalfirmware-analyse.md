@@ -162,7 +162,7 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 | B2, B3, B4 (34, 35, 36) | zusammen nach einem Betriebszustand geschaltet (Zustand 1: B2 und B4 an; Zustand 3: B2 und B3 an). **Vermutung: Umschaltung Sende-/Empfangsweg im RF-Teil** | Vermutung |
 | B17 (49) | bei der Display-Einrichtung low, später mit B27 zusammen geschaltet. **Vermutung: Hintergrundlicht Display** | Vermutung |
 | B18 (50) | ein/aus nach Zustand 1. **Vermutung: Audioverstärker** | Vermutung |
-| B20 (52) | wird nach dem Einschalten (Einschalttaste lang genug gehalten, Display an) auf high gesetzt. **Vermutung: Selbsthaltung der Versorgung** | Vermutung |
+| B20 (52) | **Selbsthaltung der Versorgung**: gleich nach dem Start als Ausgang auf 1 | gesichert (Firmware 0.1: ohne B20 bleibt das Gerät nur an, solange Ein/Aus gedrückt ist) |
 | B21, B22 (53, 54) | immer gegensinnig geschaltet. **Vermutung: zweifarbige Status-LED** (rot/grün) | Vermutung |
 | B27 (59) | beim Einschalten low, mit B17 zusammen geschaltet. **Vermutung: Tastenbeleuchtung** | Vermutung |
 | B13, B24 (45, 56) | **Spalten der Tastenmatrix** (am Gerät gemessen, siehe Tastenbelegung unten) | gemessen |
@@ -206,6 +206,24 @@ Die Matrix hat also 2 Spalten × 3 Zeilen. So fragt die eigene Firmware sie ab: 
 Pull-up, eine Spalte nach der anderen als Ausgang auf 0 legen, die übrigen Spalten als Eingang lassen. Eine Zeile,
 die dabei auf 0 fällt, gehört zur gedrückten Taste. Ohne getriebene Spalte liest eine Spalte bei gedrückter Taste
 den Pegel der Zeile (1). Deshalb wechselte B13 im ersten Pin-Protokoll so oft.
+
+## Einschalten (nachgesehen am 08.12.2026, nach dem ersten Test der eigenen Firmware)
+
+Der erste Test der eigenen Firmware 0.1 zeigte: Das Gerät bleibt nur an, solange Ein/Aus gedrückt ist. In der
+Originalfirmware läuft das Einschalten so (eigene Worte):
+
+1. Ein/Aus (B12) wird als Eingang eingerichtet, **sofort danach B20 als Ausgang auf 1**: Das ist die Selbsthaltung der
+   Versorgung (damit gesichert). Gleich darauf setzt sie in CLK_MGR 0x038 die Bits 19 und 20 und in 0x03C die Bits 19
+   und 22 und richtet C15 und C18 als Eingänge ein.
+2. B27 als Ausgang auf 0, dann bis zu 2 s (200 × 10 ms) warten, solange Ein/Aus gedrückt ist; dabei wird C18 geprüft.
+3. Display einrichten: Reset (C2) als Ausgang auf 1, A0 (C6) auf 0, **B17 auf 0**; Reset 10 ms low, 20 ms high,
+   100 ms warten, dann die Befehlsfolge E3 A2 A0 C8 2C 2E 2F 25 81 1C AF 40 ohne weitere Pausen, Bildspeicher löschen.
+4. B20 noch einmal auf 1.
+
+B17 und B27 schaltet die Originalfirmware später immer gemeinsam ein und aus: Hintergrundlicht von Display und
+Tasten. Der SPI-Treiber für das Display ist ein einfacher DesignWare-SSI-Ablauf (SSIENR 0, CTRLR0 = 7, SSIENR 1,
+SER Bit 0, je Byte: warten bis Sendepuffer frei, schreiben, warten bis leer und nicht beschäftigt, lesen); die
+Tabelle der SPI-Controller ist 0x140A0000, 0x140B0000, 0x140E0000 (Display), 0x14150000, 0x04000000.
 
 ## Noch offen
 
