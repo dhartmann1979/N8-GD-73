@@ -75,3 +75,31 @@ void audio_open(int on) {
 }
 
 int audio_is_open(void) { return open_ == 1; }
+
+#define PCM_FIFO ((volatile uint8_t *)(uintptr_t)0x16000980u)
+
+void audio_pcm_start(void) {
+	REG(SYS + 0x084) |= 1u;
+	SYS_080 |= 1u << 4;
+}
+
+void audio_pcm_stop(void) {
+	SYS_080 &= ~(1u << 4);
+	REG(SYS + 0x084) &= ~1u;
+}
+
+int audio_pcm_write(const int16_t *s, int n) {
+	for (int b = 0; b + 32 <= n; b += 32) {
+		uint32_t spin = 0;
+		while (SYS_080 & 0x80000000u) {
+			if (++spin > 2000000u) return 0; // weit über 4 ms: Puffer läuft nicht
+		}
+		for (int i = 0; i < 32; i++) {
+			uint16_t v = (uint16_t)s[b + i];
+			PCM_FIFO[2 * i] = (uint8_t)v;
+			PCM_FIFO[2 * i + 1] = (uint8_t)(v >> 8);
+		}
+		wdt_feed();
+	}
+	return 1;
+}

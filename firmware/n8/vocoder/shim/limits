@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <stdint.h>
+namespace std {
+template <class T> struct numeric_limits;
+template <> struct numeric_limits<int16_t> { static constexpr int16_t max() { return INT16_MAX; } static constexpr int16_t min() { return INT16_MIN; } };
+template <> struct numeric_limits<int32_t> { static constexpr int32_t max() { return INT32_MAX; } static constexpr int32_t min() { return INT32_MIN; } };
+template <> struct numeric_limits<int64_t> { static constexpr int64_t max() { return INT64_MAX; } static constexpr int64_t min() { return INT64_MIN; } };
+template <> struct numeric_limits<uint32_t> { static constexpr uint32_t max() { return UINT32_MAX; } static constexpr uint32_t min() { return 0; } };
+template <> struct numeric_limits<float> { static constexpr float max() { return __FLT_MAX__; } static constexpr float min() { return __FLT_MIN__; } static constexpr float infinity() { return __builtin_inff(); } static constexpr float epsilon() { return __FLT_EPSILON__; } };
+}

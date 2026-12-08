@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Die N8schicht
+// Minimal std::array for the vocoder on the radio (no libstdc++ there).
+#pragma once
+#include <cstddef>
+namespace std {
+template <class T, size_t N> struct array {
+	T _v[N ? N : 1];
+	constexpr T &operator[](size_t i) { return _v[i]; }
+	constexpr const T &operator[](size_t i) const { return _v[i]; }
+	constexpr T *data() { return _v; }
+	constexpr const T *data() const { return _v; }
+	constexpr size_t size() const { return N; }
+	constexpr T *begin() { return _v; }
+	constexpr T *end() { return _v + N; }
+	constexpr const T *begin() const { return _v; }
+	constexpr const T *end() const { return _v + N; }
+	constexpr T &front() { return _v[0]; }
+	constexpr T &back() { return _v[N - 1]; }
+	constexpr const T &front() const { return _v[0]; }
+	constexpr const T &back() const { return _v[N - 1]; }
+	void fill(const T &x) { for (size_t i = 0; i < N; i++) _v[i] = x; }
+};
+}  // namespace std

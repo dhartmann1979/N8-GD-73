@@ -259,7 +259,7 @@ class FlashPage extends StatelessWidget {
                 ),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.nightlight_round),
-                label: const Text('N8-Firmware 0.9 (Test)'),
+                label: const Text('N8-Firmware 0.10 (Test)'),
                 onPressed: s.busy ? null : s.useN8,
               ),
               OutlinedButton.icon(

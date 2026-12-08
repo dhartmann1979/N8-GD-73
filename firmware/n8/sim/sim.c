@@ -200,6 +200,10 @@ int main(void) {
 	ui_show(SCR_DMRTEST);
 	run(100);
 	shot("19-dmr-test");
+	ui_voc_result(3900, 0xCADA8478u, 1); // Beispiel: 250 Rahmen in 3,9 s
+	ui_show(SCR_VOCTEST);
+	run(100);
+	shot("20-vocoder-test");
 	ui_show(SCR_MAIN);
 
 	press(K_POWER);

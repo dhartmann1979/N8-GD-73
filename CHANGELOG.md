@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.10 – 08.12.2026 – N8-Firmware 0.10: N8schicht-Vocoder an Bord
+
+- **Vocoder:** Der Decoder des N8schicht-Vocoders (AMBE+2 half-rate aus N8Crosslink 2.0.0, GPL-3.0-or-later) ist in
+  der Firmware (`firmware/n8/vocoder`). Ohne C++-Bibliothek: eigene kleine Ersatz-Header, fester Speicher (6,6 KB),
+  kein `new`. Am PC bitgleich zum Original; `make -C firmware/n8 test` prüft das bei jedem Bau.
+- **Menü › Vocoder-Test:** dekodiert 250 Rahmen (5 s Sprache), zeigt die Rechenzeit je Rahmen und ob das Ergebnis
+  bitgleich mit dem PC ist; danach 1 s Ton (1 kHz) über den Tonpuffer des HR_C7000 – der Weg für die DMR-Sprache
+  (in der Originalfirmware nachgesehen, siehe docs/dmr.md).
+- C++-Compiler für C-SKY gebaut (GCC 14.2, nur der Compiler); die Vocoder-Bibliothek liegt fertig im Repo, weil die
+  CI keinen C++-Compiler für C-SKY hat (reproduzierbar, Anleitung in firmware/n8/vocoder/README.md).
+- Kleinigkeiten: „ZURÜCK“ im Display-Menü war abgeschnitten, Hinweis gekürzt.
+
+
 ## 0.6.9 – 08.12.2026 – N8-Firmware 0.9: erster DMR-Empfangstest
 
 Daniel hat die DMR-Optik von 0.8 abgenommen; jetzt geht es an den Empfang. In der Originalfirmware nachgesehen (nur

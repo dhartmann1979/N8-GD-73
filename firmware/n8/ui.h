@@ -16,7 +16,7 @@ struct ui_status {
 	int rssi_raw;
 };
 
-enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME };
+enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_VOCBENCH };
 
 // Sendezustand für die Fußzeile (main.c entscheidet, ui.c zeigt an)
 enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF };
@@ -45,10 +45,11 @@ struct dmr_call;
 void ui_dmr(const struct dmr_call *c); // laufender oder letzter DMR-Ruf (NULL: keiner)
 struct dmr_hw_raw;
 void ui_dmr_raw(const struct dmr_hw_raw *r); // Rohwerte für Menü › DMR-Test (NULL: Basisband aus)
+void ui_voc_result(uint32_t ms, uint32_t hash, int tone); // tone: 0 kein Codec, 1 gespielt, 2 Puffer hängt // Ergebnis Menü › Vocoder-Test
 int ui_channel_cc(void);			   // Farbcode des DMR-Kanals
 int ui_channel_dmr(void);	   // gewählter Kanal ist DMR	      // Abgleich gelesen, DAC-Wert kleine Leistung für den Kanal
 uint32_t ui_freq_hz(void); // gewählte Empfangsfrequenz
 
 // Für Simulator und Tests: Bildschirm direkt wählen
-enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST };
+enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF, SCR_CONTACTS, SCR_TGS, SCR_DMRTEST, SCR_VOCTEST };
 void ui_show(enum ui_screen s);

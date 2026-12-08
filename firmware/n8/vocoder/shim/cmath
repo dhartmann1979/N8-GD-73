@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Die N8schicht
+// The few math functions the vocoder decoder needs, without a C library. Rounding helpers work on float and double;
+// log/exp only appear on the erasure path and use the codec's own fast_log2/fast_exp2 (vocoder_math.cc).
+#pragma once
+#include <stdint.h>
+float n8_logf(float x);
+float n8_expf(float x);
+double n8_cos(double x);
+double n8_sin(double x);
+double n8_sqrt(double x);
+namespace std {
+inline float fabs(float x) { return __builtin_fabsf(x); }
+inline double fabs(double x) { return __builtin_fabs(x); }
+inline float fmin(float a, float b) { return a < b ? a : b; }
+inline float fmax(float a, float b) { return a > b ? a : b; }
+inline double fmin(double a, double b) { return a < b ? a : b; }
+inline double fmax(double a, double b) { return a > b ? a : b; }
+inline bool isfinite(float x) { return __builtin_isfinite(x); }
+inline bool isfinite(double x) { return __builtin_isfinite(x); }
+inline bool isnan(float x) { return __builtin_isnan(x); }
+inline double trunc(double x) { return (x >= 9007199254740992.0 || x <= -9007199254740992.0 || x != x) ? x : (double)(int64_t)x; }
+inline float trunc(float x) { return (x >= 8388608.0f || x <= -8388608.0f || x != x) ? x : (float)(int32_t)x; }
+inline double floor(double x) { double t = trunc(x); return t > x ? t - 1.0 : t; }
+inline float floor(float x) { float t = trunc(x); return t > x ? t - 1.0f : t; }
+inline double ceil(double x) { double t = trunc(x); return t < x ? t + 1.0 : t; }
+inline float ceil(float x) { float t = trunc(x); return t < x ? t + 1.0f : t; }
+inline double round(double x) { return x < 0 ? -floor(-x + 0.5) : floor(x + 0.5); }
+inline float round(float x) { return x < 0 ? -floor(-x + 0.5f) : floor(x + 0.5f); }
+// round half to even (default rounding mode)
+inline double nearbyint(double x) { double f = floor(x), d = x - f; if (d > 0.5 || (d == 0.5 && ((int64_t)f & 1))) f += 1.0; return f; }
+inline float nearbyint(float x) { float f = floor(x), d = x - f; if (d > 0.5f || (d == 0.5f && ((int32_t)f & 1))) f += 1.0f; return f; }
+inline float log(float x) { return n8_logf(x); }
+inline float exp(float x) { return n8_expf(x); }
+}
+using std::fabs;

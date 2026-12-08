@@ -7,7 +7,8 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
-> **Neu in 0.9: erster DMR-Empfangstest** (Menü › DMR-Test, Ablauf in [dmr.md](dmr.md#basisband-im-hr_c7000-nachgesehen-am-08122026)).
+> **Neu in 0.10: Vocoder an Bord** (Menü › Vocoder-Test: Rechenzeit, Vergleich mit dem PC, 1 s Ton über den Tonpuffer; [dmr.md](dmr.md#vocoder-und-lizenz)).
+> **0.9: erster DMR-Empfangstest** (Menü › DMR-Test, Ablauf in [dmr.md](dmr.md#basisband-im-hr_c7000-nachgesehen-am-08122026)).
 > **Seit 0.8: DMR-Anzeige** mit Kontakten, Sprechgruppen, Talker Alias und Position aus inband GPS, bisher nur im
 > Simulator mit Testdaten (der DMR-Funkteil fehlt noch): [dmr.md](dmr.md). **Lizenz:** `firmware/n8` steht ab 0.8
 > unter **GPL-3.0-or-later** (Entscheidung Daniel, 08.12.2026), damit der N8schicht-Vocoder hinein darf; App und CPS
@@ -64,8 +65,8 @@ Die Bilder stammen aus dem Simulator (`make -C firmware/n8 sim`), der dieselbe O
 | Menü › Kontakte | Menü › Sprechgruppen | DMR-Kanal in Ruhe |
 | ![DMR Ruf](screenshots/firmware/15-dmr-ruf.png) | ![Talker Alias](screenshots/firmware/16-dmr-alias.png) | ![Position](screenshots/firmware/17-dmr-position.png) |
 | DMR-Ruf eines Kontakts | Talker Alias (unbekannte ID) | Locator, km/h, Richtung |
-| ![DMR-Test](screenshots/firmware/19-dmr-test.png) | | |
-| Menü › DMR-Test: Rohwerte des Basisbands | | |
+| ![DMR-Test](screenshots/firmware/19-dmr-test.png) | ![Vocoder-Test](screenshots/firmware/20-vocoder-test.png) | |
+| Menü › DMR-Test: Rohwerte des Basisbands | Menü › Vocoder-Test (Beispielwerte) | |
 
 Mehr zum DMR-Teil: [dmr.md](dmr.md). Tests der Protokollschicht am PC: `make -C firmware/n8 test`.
 

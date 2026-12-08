@@ -123,3 +123,16 @@ void *memcpy(void *d, const void *s, size_t n) {
 	while (n--) *p++ = *q++;
 	return d;
 }
+void *memmove(void *d, const void *s, size_t n) {
+	unsigned char *p = d;
+	const unsigned char *q = s;
+	if (p < q)
+		while (n--) *p++ = *q++;
+	else
+		while (n--) p[n] = q[n];
+	return d;
+}
+int strcmp(const char *a, const char *b) {
+	while (*a && *a == *b) a++, b++;
+	return (unsigned char)*a - (unsigned char)*b;
+}

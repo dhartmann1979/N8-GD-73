@@ -111,8 +111,17 @@ bekannten Signal (Relais oder Hotspot) fotografieren.
 Daniel hat am 08.12.2026 entschieden: **`firmware/n8` steht ab 0.8 unter GPL-3.0-or-later**, damit der Vocoder der
 N8schicht in die Firmware darf. App, CPS und Werkzeuge bleiben MIT.
 
-- Quelle: Repo **N8Crosslink**, Ordner `third_party/n8schicht-vocoder` (GPL-3.0-or-later, C++17, Ableger von
-  DroidStar/mbelib). C-Schnittstelle in `ambe2.h` (`ambe2_decoder_new`, `ambe2_decode_packed` …).
-- Für das Gerät nötig: ohne `std::vector` und `new` (feste Puffer im SRAM), ohne Gleitkomma-Bibliothek oder mit
-  Festkomma, Laufzeit je 20-ms-Rahmen auf dem CK803S messen.
-- Ausgabe dann über den Codec des HR_C7000, der für FM schon eingerichtet ist (siehe [firmware.md](firmware.md)).
+**Stand Firmware 0.10:** Der Decoder des N8schicht-Vocoders (aus N8Crosslink, Version 2.0.0) ist in der Firmware
+(`firmware/n8/vocoder`, Einzelheiten dort im README). Er läuft ohne C++-Bibliothek mit kleinen Ersatz-Headern und
+festem Speicher (6,6 KB Zustand). Am PC ist die Ausgabe bitgleich zum Original.
+
+Offen ist, ob der CK803S ohne Gleitkomma-Einheit schnell genug ist (ein 20-ms-Rahmen muss in deutlich unter 20 ms
+fertig sein). Das misst **Menü › Vocoder-Test**: 250 Rahmen (5 s Sprache) dekodieren, Zeit anzeigen, Prüfwert mit
+dem PC vergleichen, danach 1 s Ton (1 kHz) über den Tonpuffer des HR_C7000 spielen – das ist derselbe Weg, über den
+später die DMR-Sprache kommt (SYS + 0x084 Bit 0, SYS + 0x080 Bit 4, 32 Samples je Block nach 0x16000980, vorher auf
+SYS + 0x080 Bit 31 warten; so macht es die Originalfirmware für ihre Töne).
+
+![Vocoder-Test](screenshots/firmware/20-vocoder-test.png)
+
+Ist er zu langsam, gibt es zwei Wege: die rechenintensiven Teile (Synthese, FFT) auf Festkomma umstellen oder die
+Synthese vereinfachen. Das entscheidet die Messung.
