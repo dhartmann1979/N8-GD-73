@@ -23,6 +23,7 @@ class Bedienelement {
 /// Alle Bedienelemente des GD-73 nach dem Handbuch (Seite 7 und 9), in der Reihenfolge des Assistenten.
 const List<Bedienelement> gd73Bedienelemente = [
   Bedienelement('ptt', 'PTT', Ort.links, hinweis: 'große Taste auf der linken Seite'),
+  Bedienelement('seite', 'Seitentaste', Ort.links, hinweis: 'kleine Taste links unter der PTT'),
   Bedienelement('lauter', 'Lauter', Ort.rechts, hinweis: 'obere Taste auf der rechten Seite'),
   Bedienelement('leiser', 'Leiser', Ort.rechts, hinweis: 'mittlere Taste auf der rechten Seite'),
   Bedienelement('ein', 'Ein/Aus', Ort.rechts, hinweis: 'untere Taste rechts, nur KURZ drücken (lang schaltet aus)'),

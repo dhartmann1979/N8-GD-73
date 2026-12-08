@@ -158,18 +158,15 @@ jobs:
         run: |
           cp LICENSE dist/LICENSE.txt
           cd dist && sha256sum * > SHA256SUMS && ls -la
-      - name: Release-Text aus dem Changelog
-        run: |
-          V="${{ needs.version.outputs.tag }}"; V="${V#v}"
-          awk -v v="$V" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "Siehe CHANGELOG.md" > notes.md
-          printf '\n---\n**Testrelease.** Der Flasher ist am GD-73 getestet (Originalfirmware v1.05 und v1.06). Vor dem Schreiben den Codeplug sichern. `n8-gd73-sonde.bin` ist eine Test-Firmware zum Messen am Gerät, ohne Display und ohne Funk; zurück geht es jederzeit über den Update-Modus (PTT halten und einschalten).\n' >> notes.md
+      - name: Release-Text (Downloads, Changelog, Screenshots)
+        run: tools/release-notes.sh "${{ needs.version.outputs.tag }}" "${{ github.repository }}" > notes.md
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: N8-GD-73 ${{ needs.version.outputs.tag }} (Test)
+          name: N8-GD-73 ${{ needs.version.outputs.tag }}
           body_path: notes.md
-          prerelease: true
+          prerelease: false
+          make_latest: true
           files: dist/*
           fail_on_unmatched_files: true

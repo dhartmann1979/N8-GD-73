@@ -36,6 +36,6 @@ void main() {
     expect(txt, contains('PTT          PTB11 (43) direkt, gedrückt = 0'));
     expect(txt, contains('MENU         – keine Änderung'));
     expect(txt, contains('ESC          – nicht gemessen'));
-    expect(gd73Bedienelemente.length, 11);
+    expect(gd73Bedienelemente.length, 12);
   });
 }

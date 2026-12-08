@@ -185,6 +185,7 @@ class Gd73Skizze extends CustomPainter {
   static final Rect _body = Rect.fromLTWH(80, 60, 200, 420);
   static final Map<String, Rect> _elemente = {
     'ptt': Rect.fromLTWH(62, 170, 18, 90),
+    'seite': Rect.fromLTWH(64, 272, 16, 40),
     'lauter': Rect.fromLTWH(280, 160, 16, 40),
     'leiser': Rect.fromLTWH(280, 206, 16, 40),
     'ein': Rect.fromLTWH(280, 262, 16, 46),
@@ -198,6 +199,7 @@ class Gd73Skizze extends CustomPainter {
   };
   static const Map<String, String> _beschriftung = {
     'ptt': 'PTT',
+    'seite': 'S',
     'lauter': '+',
     'leiser': '–',
     'ein': '⏻',

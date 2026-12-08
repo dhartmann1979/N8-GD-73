@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.6 – 08.12.2026 – Seitentaste unter der PTT, reguläres Release mit Downloads und Screenshots
+
+- **Tasten-Assistent:** Die kleine Taste links unter der PTT (Hinweis Daniel) ist jetzt in der Skizze und im Ablauf
+  („Seitentaste“, Beschriftung „S“). Damit misst der Assistent 12 Bedienelemente.
+- **Release-Text:** Jedes Testrelease beginnt jetzt mit einer Download-Tabelle (direkte Links für Windows, Linux,
+  macOS, Sonde und Prüfsummen), dann folgen die Änderungen der Version und Screenshots der App. Erzeugt von
+  `tools/release-notes.sh`, das die CI aufruft.
+- **Releases:** ab dieser Version reguläre Releases (nicht mehr als Test/Vorabversion markiert), gebaut direkt aus
+  `main` ohne Pull Request (Entscheidung Daniel).
+- **README:** direkte Download-Links zur aktuellen Version, Screenshot der Sonde-Seite ergänzt.
+- Alle Screenshots mit dem aktuellen Stand neu aufgenommen.
+
+
 ## 0.5.5 – 08.12.2026 – Tasten-Assistent: Taste anklicken, drücken, Pin steht fest
 
 Neue App-Seite **Firmware › Tasten-Assistent** ([docs/sonde.md](docs/sonde.md#tasten-assistent-app-ab-055)):

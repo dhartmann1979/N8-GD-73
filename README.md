@@ -31,6 +31,7 @@
 </p>
 <p align="center">
   <img src="docs/screenshots/tasten.png" width="420" alt="Tasten-Assistent">
+  <img src="docs/screenshots/sonde.png" width="420" alt="Sonde: am Gerät messen">
 </p>
 
 ## Was die App kann
@@ -79,7 +80,16 @@ Bisher gesichert (Details: [docs/hardware-gd73.md](docs/hardware-gd73.md)):
 
 ## Installieren
 
-Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://github.com/dhartmann1979/N8-GD-73/releases). Jede neue Version in `VERSION` erscheint dort automatisch als Test-Release (Vorabversion).
+Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://github.com/dhartmann1979/N8-GD-73/releases). Jede neue Version in `VERSION` erscheint dort automatisch als Release, mit Download-Tabelle, Änderungen und Screenshots.
+
+Direkt zur aktuellen Version **0.5.6**:
+
+| System | Download |
+|---|---|
+| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.6/N8-GD-73-windows-x64.zip) |
+| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.6/N8-GD-73-linux-x64.tar.gz) |
+| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.6/N8-GD-73-macos.zip) |
+| Sonde (Test-Firmware) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.5.6/n8-gd73-sonde.bin) |
 
 | System | Was zusätzlich nötig ist |
 |---|---|
