@@ -48,7 +48,12 @@ void lcd_contrast(uint8_t v) {
 	lcd_cmd(v & 0x3F);
 }
 
-void lcd_light(int on) { pin_out(GPIO_B, LCD_LIGHT, on); }
+void lcd_light(int on) {
+	pin_out(GPIO_B, LCD_LIGHT, on);
+	pin_out(GPIO_B, KEY_LIGHT, on);
+}
+
+void lcd_invert(int on) { lcd_cmd(on ? 0xA7 : 0xA6); }
 
 void lcd_init(uint8_t contrast) {
 	PINMUX_038 &= ~0x1F8u;
@@ -65,7 +70,7 @@ void lcd_init(uint8_t contrast) {
 	// 20 ms high, 100 ms warten, Befehle ohne weitere Pausen. Licht erst an, wenn das erste Bild steht (lcd_flush).
 	pin_out(GPIO_C, LCD_RST, 1);
 	pin_out(GPIO_C, LCD_A0, 0);
-	pin_out(GPIO_B, LCD_LIGHT, 0);
+	lcd_light(0);
 	pin_out(GPIO_C, LCD_RST, 0);
 	delay(400000); // etwa 10 ms
 	pin_out(GPIO_C, LCD_RST, 1);

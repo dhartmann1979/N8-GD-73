@@ -37,6 +37,7 @@
 #define LCD_A0 6u
 #define LCD_RST 2u
 #define LCD_LIGHT 17u
+#define KEY_LIGHT 27u // Originalfirmware schaltet B17 und B27 immer gemeinsam: Licht an = beide 1
 
 // Tasten (gemessen 08.12.2026): direkt an GPIO B, gedrückt = 0
 #define KEY_PIN_SIDE 8u

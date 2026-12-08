@@ -72,6 +72,9 @@ int main(void) {
 			case UI_REQ_LIGHT:
 				if (lcd) lcd_light(ui_light());
 				break;
+			case UI_REQ_INVERT:
+				if (lcd) lcd_invert(ui_inverted());
+				break;
 			case UI_REQ_POWER_OFF:
 				power_off_at = now + 300; // erst "AUS" zeigen
 				break;

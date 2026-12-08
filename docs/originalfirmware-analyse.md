@@ -160,11 +160,11 @@ aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (P
 | A18 (18) | Chip-Select des Datenflash | gesichert |
 | B0, B1 (32, 33) | von zwei Zeitzählern geschaltet (Blinken). **Vermutung: LEDs** | Vermutung |
 | B2, B3, B4 (34, 35, 36) | zusammen nach einem Betriebszustand geschaltet (Zustand 1: B2 und B4 an; Zustand 3: B2 und B3 an). **Vermutung: Umschaltung Sende-/Empfangsweg im RF-Teil** | Vermutung |
-| B17 (49) | bei der Display-Einrichtung low, später mit B27 zusammen geschaltet. **Vermutung: Hintergrundlicht Display** | Vermutung |
+| B17 (49) | **Hintergrundlicht**, zusammen mit B27: an = 1, bei der Display-Einrichtung 0, die Licht-Zeitschaltung legt beide gemeinsam auf 1 bzw. 0 (und schickt beim Abschalten 0xAE ans Display) | gesichert (Originalfirmware) |
 | B18 (50) | ein/aus nach Zustand 1. **Vermutung: Audioverstärker** | Vermutung |
 | B20 (52) | **Selbsthaltung der Versorgung**: gleich nach dem Start als Ausgang auf 1 | gesichert (Firmware 0.1: ohne B20 bleibt das Gerät nur an, solange Ein/Aus gedrückt ist) |
 | B21, B22 (53, 54) | immer gegensinnig geschaltet. **Vermutung: zweifarbige Status-LED** (rot/grün) | Vermutung |
-| B27 (59) | beim Einschalten low, mit B17 zusammen geschaltet. **Vermutung: Tastenbeleuchtung** | Vermutung |
+| B27 (59) | **Hintergrundlicht** (zweiter Zweig, vermutlich Tasten), immer gemeinsam mit B17, an = 1 | gesichert (Originalfirmware) |
 | B13, B24 (45, 56) | **Spalten der Tastenmatrix** (am Gerät gemessen, siehe Tastenbelegung unten) | gemessen |
 | B7, B27 (39, 59) | in der Tastenabfrage ebenfalls als Ausgänge gesetzt, am GD-73 aber ohne Taste (vermutlich Rest einer größeren Tastatur aus derselben Codebasis; B27 evtl. Tastenbeleuchtung) | offen |
 | C2 (66) | Display-Reset | gesichert |
@@ -220,8 +220,8 @@ Originalfirmware läuft das Einschalten so (eigene Worte):
    100 ms warten, dann die Befehlsfolge E3 A2 A0 C8 2C 2E 2F 25 81 1C AF 40 ohne weitere Pausen, Bildspeicher löschen.
 4. B20 noch einmal auf 1.
 
-B17 und B27 schaltet die Originalfirmware später immer gemeinsam ein und aus: Hintergrundlicht von Display und
-Tasten. Der SPI-Treiber für das Display ist ein einfacher DesignWare-SSI-Ablauf (SSIENR 0, CTRLR0 = 7, SSIENR 1,
+B17 und B27 schaltet die Originalfirmware später immer gemeinsam ein und aus (an = 1): Hintergrundlicht. Den
+Kontrast stellt sie nur beim Start ein (0x81, 0x1C); invertiert (0xA7) wird nie. Der SPI-Treiber für das Display ist ein einfacher DesignWare-SSI-Ablauf (SSIENR 0, CTRLR0 = 7, SSIENR 1,
 SER Bit 0, je Byte: warten bis Sendepuffer frei, schreiben, warten bis leer und nicht beschäftigt, lesen); die
 Tabelle der SPI-Controller ist 0x140A0000, 0x140B0000, 0x140E0000 (Display), 0x14150000, 0x04000000.
 

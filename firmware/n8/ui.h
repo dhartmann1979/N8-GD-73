@@ -13,7 +13,7 @@ struct ui_status {
 	uint32_t faults;
 };
 
-enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT };
+enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT };
 
 void ui_init(uint32_t now);
 void ui_event(enum key k, enum key_event e, uint32_t now);
@@ -24,6 +24,7 @@ void ui_draw(const struct ui_status *st, uint32_t now);
 enum ui_request ui_take_request(void);
 uint8_t ui_contrast(void);
 int ui_light(void);
+int ui_inverted(void);
 
 // Für Simulator und Tests: Bildschirm direkt wählen
 enum ui_screen { SCR_BOOT, SCR_MAIN, SCR_MENU, SCR_KEYTEST, SCR_DISPLAY, SCR_INFO, SCR_OFF };

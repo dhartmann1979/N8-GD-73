@@ -2,6 +2,19 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.2 – 08.12.2026 – N8-Firmware 0.3: Hintergrundlicht wie das Original, Display invertierbar
+
+Test von 0.2: Das Gerät bleibt an und das Display arbeitet, ist aber sehr dunkel. In der Originalfirmware
+nachgesehen: Das Licht besteht aus **B17 und B27**, beide werden immer gemeinsam auf 1 (an) bzw. 0 gelegt. 0.2 hatte
+nur B17 geschaltet.
+
+- Licht an/aus schaltet jetzt B17 und B27 zusammen.
+- Menü › Display: P1 invertiert die Darstellung (ST7565 0xA7/0xA6), ▲▼ ändern den Kontrast. So finden wir am Gerät die
+  beste Einstellung, bevor sie fest eingebaut wird.
+- Doku: B17/B27 als Hintergrundlicht gesichert, Kontrast der Originalfirmware fest 0x1C, nie invertiert.
+- AT1846S: Anschluss und Einschaltfolge aus der Originalfirmware in [docs/at1846s.md](docs/at1846s.md).
+
+
 ## 0.6.1 – 08.12.2026 – N8-Firmware 0.2: Selbsthaltung, Display-Start wie das Original
 
 Erster Test von Firmware 0.1 am Gerät: Display schwarz, Gerät nur an, solange Ein/Aus gedrückt war. In der

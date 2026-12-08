@@ -12,7 +12,7 @@ static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel, tx_blocked;
 static uint8_t contrast = 0x1C;
-static int light = 1;
+static int light = 1, inverted;
 static enum ui_request request;
 static enum key last_key = K_COUNT;
 static enum key_event last_ev;
@@ -34,6 +34,7 @@ enum ui_request ui_take_request(void) {
 }
 uint8_t ui_contrast(void) { return contrast; }
 int ui_light(void) { return light; }
+int ui_inverted(void) { return inverted; }
 
 void ui_init(uint32_t now) {
 	boot_at = now;
@@ -91,6 +92,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_UP && contrast < 63) contrast++, request = UI_REQ_CONTRAST;
 		if (k == K_DOWN && contrast > 0) contrast--, request = UI_REQ_CONTRAST;
 		if (k == K_MENU && e == KE_PRESS) light = !light, request = UI_REQ_LIGHT;
+		if (k == K_P1 && e == KE_PRESS) inverted = !inverted, request = UI_REQ_INVERT;
 		if (k == K_ESC) screen = SCR_MENU;
 		break;
 	case SCR_INFO:
@@ -251,9 +253,11 @@ static void draw_display(void) {
 	gfx_text(128 - 2 - gfx_text_width(t, 1), 14, t, 1);
 	gfx_rect(2, 24, 124, 8);
 	gfx_fill(4, 26, contrast * 120 / 63, 4, 1);
-	gfx_text(2, 38, "LICHT", 1);
-	gfx_text(128 - 2 - gfx_text_width(light ? "AN" : "AUS", 1), 38, light ? "AN" : "AUS", 1);
-	gfx_text(2, 56, "\x04\x05 KONTR. MENU LICHT", 1);
+	gfx_text(2, 36, "LICHT (MENU)", 1);
+	gfx_text(128 - 2 - gfx_text_width(light ? "AN" : "AUS", 1), 36, light ? "AN" : "AUS", 1);
+	gfx_text(2, 45, "INVERS (P1)", 1);
+	gfx_text(128 - 2 - gfx_text_width(inverted ? "AN" : "AUS", 1), 45, inverted ? "AN" : "AUS", 1);
+	gfx_text(2, 56, "\x04\x05 KONTRAST ESC ZUR\x03CK", 1);
 }
 
 static void line(int y, const char *k, const char *v) {
