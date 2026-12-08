@@ -27,6 +27,12 @@ class SGpio extends SondeEvent {
   SGpio(this.table, this.changes);
 }
 
+/// Eine Abtastung des Tasten-Assistenten: Pegel aller Pins ohne und mit jeder Matrix-Spalte.
+class SScan extends SondeEvent {
+  final Map<int, List<int>> pegel;
+  SScan(this.pegel);
+}
+
 class SError extends SondeEvent {
   final String message;
   final bool fatal;
@@ -49,7 +55,8 @@ Future<void> _main(SendPort out) async {
     return;
   }
   final s = Sonde(link);
-  var watching = false, closing = false;
+  var watching = false, closing = false, scanning = false;
+  MatrixAbtaster? abtaster;
   // Befehle der Reihe nach, auch während der GPIO-Beobachtung
   var queue = Future<void>.value();
   Future<void> serial(Future<void> Function() f) => queue = queue.then((_) => f()).catchError((Object e) {
@@ -58,7 +65,10 @@ Future<void> _main(SendPort out) async {
 
   try {
     final i = await s.info();
-    out.send(SReady('${i.text} · USB-Kern ${_hex(i.usbId)}'));
+    final f = i.faultText;
+    out.send(SReady('${i.text} · USB-Kern ${_hex(i.usbId)}'
+        '${i.version >= 3 ? ' · Schritt ${i.stage} (${sondeStages[i.stage] ?? '?'})' : ''}${f.isEmpty ? '' : ' · $f'}'));
+    if (i.version >= 5) out.send(SLines((await s.takt()).text().split('\n')));
   } catch (e) {
     out.send(SError('Sonde antwortet nicht: $e', fatal: true));
     await link.close();
@@ -106,10 +116,33 @@ Future<void> _main(SendPort out) async {
         tick();
       case 'unwatch':
         watching = false;
+      case 'scan':
+        // Tasten-Assistent: Spalten durchschalten, bis 'unscan'
+        if (scanning) return;
+        scanning = true;
+        final ab = abtaster = MatrixAbtaster(s);
+        serial(ab.vorbereiten);
+        void scanTick() {
+          if (!scanning || closing) return;
+          serial(() async {
+            final a = await ab.abtasten();
+            out.send(SScan(a.pegel));
+          }).then((_) => Future<void>.delayed(const Duration(milliseconds: 20), scanTick));
+        }
+        scanTick();
+      case 'unscan':
+        scanning = false;
+        final ab = abtaster;
+        abtaster = null;
+        if (ab != null) serial(ab.aufraeumen);
       case 'close':
         watching = false;
+        scanning = false;
         closing = true;
+        final ab = abtaster;
+        abtaster = null;
         serial(() async {
+          if (ab != null) await ab.aufraeumen();
           await link.close();
           out.send(SClosed());
           inbox.close();
@@ -151,5 +184,6 @@ class SondeSession {
   void read(int addr, int n) => _send(['read', addr, n]);
   void write(int addr, int value, int mask) => _send(['write', addr, value, mask]);
   void watch(bool on) => _send([on ? 'watch' : 'unwatch']);
+  void scan(bool on) => _send([on ? 'scan' : 'unscan']);
   void close() => _send(['close']);
 }

@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Die N8schicht */
-/* Speicher der Sonde: Programm im Flash ab 0x0301A000 (dort startet der Bootloader die Anwendung), Daten und Stapel
- * im SRAM 0x10000-0x57FFF des HR_C7000. Die Sonde bleibt klein und braucht keinen Heap. */
+/* Speicher der Sonde. Im Flash ab 0x0301A000 (dort startet der Bootloader die Anwendung) liegt nur der Einsprung
+ * (.entry) und dahinter das Ladeabbild. Ab 0.3 läuft alles andere, Code wie Daten, aus dem SRAM (0x10000-0x57FFF):
+ * Der Einsprung kopiert es dorthin. So hängt die Sonde nicht davon ab, in welchem Zustand der Bootloader den
+ * Flash-Controller (XIP, Einzelbit-Modus, Teiler) und den Cache hinterlässt. */
 MEMORY
 {
 	FLASH (rx)  : ORIGIN = 0x0301A000, LENGTH = 920K
@@ -12,26 +14,33 @@ ENTRY(sonde_entry)
 
 SECTIONS
 {
-	.text : {
+	.entry : {
 		KEEP(*(.entry))
-		*(.text .text.*)
-		*(.rodata .rodata.*)
 		. = ALIGN(4);
 	} > FLASH
 
-	.data : {
-		__data_start = .;
+	/* Code, Konstanten und Daten: im Flash abgelegt, im RAM ausgeführt */
+	.ram : {
+		__ram_start = .;
+		*(.text .text.*)
+		*(.rodata .rodata.*)
 		*(.data .data.*)
 		. = ALIGN(4);
-		__data_end = .;
+		__ram_end = .;
 	} > RAM AT > FLASH
-	__data_load = LOADADDR(.data);
+	__ram_load = LOADADDR(.ram);
 
 	.bss (NOLOAD) : {
 		__bss_start = .;
 		*(.bss .bss.* COMMON)
 		. = ALIGN(4);
 		__bss_end = .;
+	} > RAM
+
+	/* Ausnahmetabelle der Sonde (VBR), 1-KB-ausgerichtet, wird beim Start gefüllt */
+	.vectors (NOLOAD) : ALIGN(1024) {
+		__vectors = .;
+		. += 512;
 	} > RAM
 
 	__stack_top = 0x00050000;

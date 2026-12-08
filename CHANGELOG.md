@@ -2,6 +2,189 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.5.5 – 08.12.2026 – Tasten-Assistent: Taste anklicken, drücken, Pin steht fest
+
+Neue App-Seite **Firmware › Tasten-Assistent** ([docs/sonde.md](docs/sonde.md#tasten-assistent-app-ab-055)):
+
+- Eigene Skizze des GD-73 (nach Handbuch gezeichnet, kein Herstellerbild): PTT links, lauter/leiser/Ein-Aus rechts,
+  MENU, ▲, ESC, P1, ▼, P2 vorne, Kopfhörerbuchse und LED oben, USB unten.
+- Die App hebt die nächste Taste blau hervor, man drückt sie am Gerät, die App erkennt den Pin selbst und springt
+  weiter. Gemessene Elemente werden grün, übersprungene gelb. Ein Klick auf die Skizze misst ein Element (nochmal).
+- Matrix-Abtastung über die Sonde: Spalten B7, B13, B24, B27 (aus der Analyse der Originalfirmware) werden
+  nacheinander auf 0 gelegt, so lassen sich auch Matrix-Tasten eindeutig als „Spalte × Zeile“ zuordnen. Direkt
+  angeschlossene Tasten (z. B. PTT an B11) erscheinen als „direkt, gedrückt = 0“. Beim Anhalten stellt die App
+  GPIO B wieder her.
+- Ergebnis als Tabelle zum Kopieren oder als Datei `gd73-tastenbelegung.txt`.
+- Kern: neue Bibliothek `tasten.dart` (Bedienelemente, Erkennung, Matrix-Abtaster) mit Tests.
+
+Erstes Release aus `main`: Ab dieser Version entsteht bei jeder neuen VERSION automatisch ein Testrelease.
+
+
+## 0.5.4 – 08.12.2026 – Sonde 0.13 zeigt ihren Zustand auf dem Display
+
+Auch Sonde 0.12 kam am USB nicht über `device descriptor read/64, error -110` hinaus. Ohne Einblick ins Gerät
+bleibt jede weitere Änderung geraten. Deshalb nutzt **Sonde 0.13 (`n8-gd73-sonde.bin`, 5.388 Byte)** das Display als
+Diagnosekanal:
+
+- Eigener Display-Treiber nach der Analyse der Originalfirmware: 128 × 64 monochrom, ST7565-Befehlssatz, SPI-Controller
+  0x140E0000, A0 an GPIO C6, Reset an GPIO C2, Hintergrundlicht (vermutlich) an GPIO B17.
+- Eigene, von Hand gezeichnete 5×7-Schrift (`firmware/sonde/font5x7.py` erzeugt `font5x7.h`).
+- Statusseite mit Startschritt, CPU-Ausnahmen, Takt, GINTSTS, DSTS, DCTL, GGPIO und Zählern für USB-Resets,
+  Enumerationen, RX-FIFO-Ereignisse und SETUP-Pakete, etwa alle halbe Sekunde neu. Bedeutung jeder Zeile in
+  [docs/sonde.md](docs/sonde.md).
+- USB wie 0.12, zusätzlich Interrupt-Maske und globale Freigabe wie in der Originalfirmware (die CPU fragt weiter ab).
+
+**Ergebnis am Gerät (08.12.2026, 00:55): Die Sonde läuft am USB.** Register lesen und Pins beobachten
+funktionieren, Tasten ändern die Eingänge B8–B13 (Pins 40–45).
+
+Die Sonde stellt damit erstmals Pins ein, aber nur die drei Display-Pins. Sender und alle übrigen Pins bleiben
+unberührt.
+
+
+## 0.5.3 – 08.12.2026 – Sonde 0.12 startet wie die Originalfirmware; Analyse der Originalfirmware
+
+Ab heute dürfen wir in die Originalfirmware hineinsehen (Entscheidung Daniel): **nur nachsehen, alles neu bauen**,
+keinen Code und keine Bytes übernehmen, die Erkenntnisse in eigenen Worten festhalten. Herstellerdateien bleiben
+außerhalb des Repos. Neue Seite [docs/originalfirmware-analyse.md](docs/originalfirmware-analyse.md) mit Werkzeug,
+Einzelschritten und Ergebnissen.
+
+**Was die Originalfirmware nach dem Sprung tut (in eigenen Worten):**
+- Startcode: Ausnahmetabelle ins RAM, Befehls-Cache für den Flash an, Programmteile ins SRAM ab 0x10000 kopieren,
+  Daten in einen zweiten RAM bei 0x18000800.
+- Takt: **24-MHz-Quarz** (nicht 29 MHz), PLL 672 MHz, CPU 168 MHz, Peripherie 42 MHz, USB 48 MHz. Am Ende schaltet sie
+  **alle Taktfreigaben** ein (0x1100002C = 0xFFFFFFFF). Die Sonde hatte nur Bit 16 und 17 gesetzt.
+- USB: 10-ms-Impuls auf dem Pad (GGPIO Bits 29:21), Kern-Reset, Full-Speed-PHY in GUSBCFG (Bits 5 und 6, Turnaround 9),
+  FIFOs 51/16/32/23 Worte, Full Speed in DCFG. DCTL und PCGCCTL fasst sie nie an.
+- Danach meldet sie sich selbst als **1206:0227** („walkie-talkie-C7000“), mit denselben Kennungen wie der
+  Bootloader. Ein Normalstart sieht im dmesg also aus wie der Bootloader.
+
+**Sonde 0.12 (`n8-gd73-sonde.bin`, 3.768 Byte):** folgt diesem Ablauf Schritt für Schritt in eigenem Code. Die
+Takt-Suche aus 0.10/0.11 entfällt. Befehl 5 meldet (Byte 63 = 12), ob der Takt umgestellt wurde, ob der PLL
+einrastete und wie viele gültige Anfragen ankamen. App und Kommandozeile zeigen das als Text an.
+
+**Display und Verdrahtung (Schritt 5 und 6 der Analyse):**
+- Display: **128 × 64 Punkte, monochrom**, Controller mit ST7565/UC1701-Befehlssatz an SPI (SSI 0x140E0000),
+  A0 = GPIO C6, Reset = GPIO C2. Einschaltfolge, Seiten- und Spaltenadressierung in eigenen Worten dokumentiert.
+  Startbilder liegen als 1-Bit-BMP im externen SPI-Datenflash.
+- Busse: externer Datenflash an SSI 0x140A0000 (Chip-Select GPIO A18), AT1846S an Software-I2C A7/A8 (Adresse 0x71),
+  ein zweiter Software-I2C an A5/A6 und ein Hardware-I2C (0x14080000) mit einem Baustein an 0x70.
+- Pinliste aller Ein- und Ausgänge mit Funktion, getrennt nach gesichert und Vermutung (Tastenmatrix, PTT,
+  Ein/Aus-Taste, Selbsthaltung, LEDs, Hintergrundlicht). Die Vermutungen bestätigt die Sonde am Gerät.
+
+Doku: Hardware-Seite um den Systemtakt ergänzt, Fahrplan Schritt 8 aktualisiert, Sonden-Doku mit Testanleitung 0.12.
+
+## 0.5.2 – 07.12.2026 – Sonde 0.11: übernimmt den laufenden USB-Kern des Bootloaders, Startbefehl 0x33
+
+Zweiter Test am GD-73: Sonde 0.2 geschrieben, ohne PTT eingeschaltet. Am USB hing nur der Bootloader `1206:0227`,
+keine Sonde. Pull-ups und udev scheiden damit aus. Diese Version macht den Start der Sonde unabhängig davon, in
+welchem Zustand der Bootloader das Funkgerät übergibt, und bringt ein Werkzeug, mit dem sich am Gerät klären lässt,
+ob der Bootloader die Sonde überhaupt startet.
+
+**Neuer Befund (dmesg, 07.12.2026):** Nach dem Einschalten ohne PTT meldet sich zuerst der Bootloader
+(`1206:0227`), dann **meldet er sich ab** („USB disconnect“), und gut 2 s später erscheint wiederholt ein neues
+Full-Speed-Gerät, dessen Gerätebeschreibung nie ankommt (`device descriptor read/64, error -110`, beim ersten Test
+auch `-32`). Damit ist klar: **Der Bootloader startet die Sonde.** Die Sonde schaltet ihren Pull-up ein, der Rechner
+sieht sie, aber ihr USB-Kern antwortet nicht. Vermutung A ist vom Tisch.
+
+**Sonde 0.11 (`n8-gd73-sonde.bin`, 3.896 Byte):** Verdacht: Der Bootloader übergibt USB laufend, und erst der
+Kern-Reset der Sonde legt den Kern lahm (ob die Originalfirmware beim Sprung ohne „USB disconnect“ auskommt, ist
+noch zu messen). 0.11 übernimmt den Kern deshalb so, wie er ist: kein Kern-Reset, kein Eingriff
+ins Pad (GGPIO), GUSBCFG und Geschwindigkeit bleiben. Nur kurz abmelden (damit der Rechner die Sonde neu aufzählt),
+Adresse 0, Slave-Modus, eigene FIFOs, wieder anmelden. Bleibt trotzdem jede Anfrage aus, probiert die Sonde nach je
+etwa 8 s USB-Teiler bzw. PLL-Einstellungen für 24, 25, 26 und 29 MHz Quarz durch (Takt-Suche aus 0.10), ohne die
+CPU umzuschalten.
+
+**Sonde 0.10 (Zwischenstand, nur im Branch):** Takt-Suche wie oben, noch mit Kern-Reset.
+
+**Sonde 0.9 (Zwischenstand, nur im Branch):** Das Morsen mit 0.8 ging am Gerät nicht: Der Rechner hing nach der
+ersten Anmeldung 90 s in Wiederholungen (`-110`, nach dem Port-Power-Cycle `-62`), übersah alle weiteren Signale und
+gab den Port dann ganz auf („unable to enumerate USB device“). 0.9 morst deshalb nicht mehr (die Messbits liefert
+Befehl 5, sobald USB läuft) und setzt zusätzlich die **Suspend-Steuerung des USB-Pads** (GGPIO Bits 18:17) auf 0.
+Schickt der Bootloader beim Abmelden das Pad in den Suspend, zieht der Pull-up weiter an (das Gerät erscheint), der
+Empfänger aber schläft: Der Kern sieht keine Anfrage, nicht einmal SET_ADDRESS. Genau das Bild am GD-73. Befehl 5
+meldet GGPIO, wie der Bootloader es hinterließ.
+
+**Sonde 0.8 (Zwischenstand, nur im Branch):** Erster Morse-Lauf mit 0.7: Ein Schlitz dauerte etwa 4,5 s (CPU
+also grob 40–50 MHz, nicht 168 MHz). Der Rechner hing aber nach der ersten Anmeldung 17 s in Wiederholungen
+(`-110`, `-32`) und übersah dabei die folgenden Bits. 0.8 nimmt deshalb 4-mal so lange Schlitze (etwa 18 s) mit nur
+einem kurzen Puls am Anfang (etwa 2 s). Der ganze Morse-Lauf dauert so rund 3,5 Minuten.
+
+**Sonde 0.7 (Zwischenstand, nur im Branch):** Sonde 0.6 zeigte am Gerät dasselbe Bild: Bootloader meldet sich
+ab, Sonde meldet sich an, `device descriptor read/64, error -110`, nach dem Port-Power-Cycle `device not accepting
+address, error -62`. Der Kern antwortet also auf gar nichts, auch nicht auf SET_ADDRESS. Der globale NAK war es
+nicht; ein fehlender oder falscher PHY-Takt ist wieder wahrscheinlicher. Weil die Sonde sich nie meldet, sehen wir nicht
+in den Chip. 0.7 **morst** deshalb vor dem USB-Start 10 Bits über den D+-Pull-up: Jedes Bit ist ein Zeitschlitz, bei
+1 ist der Pull-up die halbe Zeit an (dmesg: „new full-speed USB device“), bei 0 bleibt er aus. Die ersten zwei Bits
+sind immer 1 (Takt und Startmarke), dann folgen 8 Messbits: USB-Kern erreichbar, Systemtakt vom Quarz, PLL
+eingerastet, Kern-Reset fertig (PHY-Takt läuft), AHB frei, USB-Teiler 6, PCGCCTL gesetzt, PHY-Takt-Freigabe an. Aus
+dem Abstand der ersten beiden Bits folgt auch der CPU-Takt. Danach startet USB wie 0.6.
+
+**Sonde 0.6 (Zwischenstand, nur im Branch, am Gerät gescheitert):** Sonde 0.5 hat am Gerät gar nichts mehr am USB gezeigt. Das
+Umstellen des Takts hat sie lahmgelegt; der Bootloader hinterlässt PLL und Teiler also anders als angenommen. Mit 0.4
+kam der Rechner dagegen bis zur Gerätebeschreibung, und `-110` ist eine Zeitüberschreitung, kein Protokollfehler:
+Der Kern nimmt das SETUP an, liefert die Daten aber nie. Der Takt reicht also. 0.6 geht deshalb auf 0.4 zurück und
+ändert keinen Takt mehr, dazu:
+- **Globales NAK löschen:** Beim Verbinden und immer, wenn der Kern es meldet, löscht die Sonde globales IN- und
+  OUT-NAK (DCTL CGINAK/CGONAK). Hat der Bootloader vor dem Sprung „global IN NAK“ gesetzt, beantwortet der Kern jedes
+  IN mit NAK: genau das Bild `device descriptor read/64, error -110`.
+- Befehl 5 liest den Takt nur noch ab (keine Änderung) und meldet zusätzlich DCTL beim Start, wie oft ein globales
+  NAK gelöscht wurde und wie viele SETUP-Pakete die Sonde verarbeitet hat.
+
+**Sonde 0.5 (Zwischenstand, nur im Branch, am Gerät gescheitert):** Sonde 0.4 brachte am Gerät dasselbe Bild (`error -110`). 0.5 stellt
+deshalb den 48-MHz-USB-Takt selbst her, wie RadioFoundry (`hardware-dm32.md` 1.1, `platform/hrc7000/clock.c`):
+- Läuft der Chip noch auf dem 24-MHz-Quarz oder ist der PLL nicht eingerastet: PLL auf 672 MHz VCO (168 MHz
+  Systemtakt), USB-Teiler 6 = 48 MHz.
+- Läuft er auf dem PLL und ergibt VCO / 2 ein ganzes Vielfaches von 48 MHz: nur den USB-Teiler passend setzen.
+- Sonst kurz auf den Quarz, PLL auf 672 MHz, zurück.
+- Neuer Befehl 5 (Takt): meldet, wie der Bootloader CTRL, PLL, Teiler und Freigaben hinterließ, was die Sonde tat und
+  den USB-Takt vorher und nachher. `n8gd73 sonde info` und die App zeigen das beim Verbinden.
+- Annahme: 24-MHz-Systemquarz wie bei den anderen HR_C7000-Geräten. Der Flash-Controller bleibt unberührt, die
+  Sonde läuft aus dem RAM.
+
+**Sonde 0.4 (Zwischenstand, nur im Branch):** wie 0.3, dazu:
+- **USB-Takt im Kern freigeben:** PCGCCTL (0x13000E00) auf 0, beim Start, bei jedem USB-Reset und beim Aufwachen.
+  Ein Bootloader, der sich vor dem Sprung abmeldet, legt den Kern typischerweise schlafen (StopPclk: PHY-Takt aus).
+  Der Kern-Reset löscht dieses Register nicht. Ohne PHY-Takt zieht der Kern den Pull-up an, empfängt aber nichts:
+  genau das Bild aus dmesg.
+- INFO meldet PCGCCTL so, wie der Bootloader es hinterließ.
+
+**Sonde 0.3 (Zwischenstand, nur im Branch):**
+- **Läuft ganz aus dem RAM.** Im Flash steht nur noch der Einsprung; er kopiert Code, Konstanten und Daten ins SRAM
+  (ab 0x20000) und springt dorthin. Lässt der Bootloader den Flash-Controller langsam (Einzelbit-Modus, ohne Cache,
+  so beim DM-32 gemessen), brauchte die Wartezeit am Anfang der Sonde 0.2 viele Sekunden.
+- **Watchdog sofort füttern**, als ersten Befehl nach der Startsignatur, und in jeder Wartezeit. Ein scharf
+  gelassener Watchdog (4 s) hätte die langsame Sonde 0.2 sonst vorher zurückgesetzt.
+- **Eigene Ausnahmetabelle** (VBR, 128 Einträge). Eine CPU-Ausnahme landet nicht mehr in fremdem Code, sondern in
+  der Sonde: Sie merkt sich Nummer, Adresse und Startschritt, startet ihren USB-Teil neu (danach ohne Eingriff ins
+  USB-Pad) und meldet sich trotzdem.
+- **Startschritte:** Die Sonde zählt mit, wie weit der Start kam (main, USB-Takt, USB-Pad, Kern-Reset, angemeldet,
+  aufgezählt, konfiguriert). `n8gd73 sonde info` und die App zeigen Schritt und Ausnahmen.
+- Die Startsignatur steht jetzt als echte Befehle im Quelltext (`lrw r1, [psr_start]; mtcr r1, psr`) statt als
+  Zahlen; der Assembler erzeugt genau `2C 11 01 C0 20 64`, `check_image.py` prüft alle 6 Byte.
+
+**Startbefehl 0x33:**
+- Neuer Befehl `n8gd73 start`: Bootloader im Update-Modus bitten, die Anwendung zu starten. Er liest die Chip-ID
+  (zeigt, dass der Bootloader antwortet), sendet 0x33, liest 300 ms mögliche Antworten und sieht danach unter Linux
+  15 s zu, was am USB passiert: mit Zeitstempeln („Bootloader 1206:0227 weg“, „Sonde 1209:0001 am USB“) und einem
+  Urteil. `n8gd73 write <datei> --start` macht dasselbe nach dem Schreiben.
+- App, *Firmware › Sonde*: Knopf **Starten (0x33)**, Ergebnis im Protokoll. Nach dem Schreiben mit Start gibt
+  auch die App die USB-Beobachtung aus.
+
+**Fehlersuche:**
+- [docs/sonde.md](docs/sonde.md): Stand des Tests, drei Vermutungen (Bootloader startet nicht, früher Absturz,
+  zu langsam und Watchdog), was sie unterscheidet, Messplan mit Ergebnistabelle.
+- Die Originaldateien v1.05A und v1.06 haben keinen Kopf, keine Prüfsumme und kein Längenfeld und enden auf
+  Nullbytes. Geprüft nur über Metadaten, ohne den Code zu zerlegen. Eine Prüfsumme oder Endmarke fehlt der Sonde
+  also nicht.
+
+**Werkzeuge:** Der C-SKY-Compiler (GCC 14.2.0) lässt sich ohne Docker aus dem unveränderten GCC-Quellarchiv bauen;
+so gebaut kam die Sonde 0.2 bytegleich heraus (Anleitung in docs/sonde.md, Bauen). Die CI baut weiter mit dem
+RadioFoundry-Image.
+
+**Messen (Daniel):** siehe [docs/sonde.md](docs/sonde.md), Messplan. Kurz: Sonde 0.3 mit
+`n8gd73 write n8-gd73-sonde.bin --start` schreiben, dann einmal ohne und einmal mit USB-Kabel ohne PTT einschalten,
+LED und Display beobachten, `lsusb` und `dmesg` schicken.
+
 ## 0.5.1 – 07.12.2026 – Sonde 0.2: USB-Pad einschalten, Fehlersuche
 
 Erster Test der Sonde am GD-73: Sie hat sich nicht gemeldet.

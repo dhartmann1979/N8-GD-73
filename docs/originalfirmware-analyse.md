@@ -1,0 +1,190 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Die N8schicht -->
+# Analyse der Originalfirmware v1.06
+
+Stand: 08.12.2026. Seit diesem Tag dürfen wir in die Originalfirmware hineinsehen (Entscheidung Daniel), um zu
+verstehen, wie sie die Hardware ansteuert. Die Regeln dafür:
+
+- **Nur nachsehen, alles neu bauen.** Kein Code, keine Tabellen und keine Bytes aus der Originalfirmware landen im
+  Repo oder in unserer Firmware. Hier stehen nur Erkenntnisse in eigenen Worten: welche Register, welche Werte, in
+  welcher Reihenfolge.
+- **Herstellerdateien werden nie committet** (`stock/` ist ignoriert). Die Analyse läuft nur lokal.
+- Quelle: `GD-73_v1.06.bin` aus dem offiziellen Radioddity-Paket vom 27.01.2021, SHA-256
+  `382ffc7484b427d5a63bb899ef9a773208522fd13593b8439d440fc576031894`.
+
+## Werkzeug
+
+Unser eigener C-SKY-Compiler (`/opt/csky-elf`, siehe [sonde.md](sonde.md), Abschnitt „Bauen“) bringt `objdump` mit.
+Ein rohes Abbild dekodiert `objdump -b binary` nur 16-Bit-Befehle. Deshalb das Abbild in eine ELF-Datei mit
+CK803-Kennung packen und an die Ladeadresse legen:
+
+```sh
+T=/opt/csky-elf/bin/csky-elf-
+echo .text > stub.S && ${T}gcc -mcpu=ck803s -mlittle-endian -c stub.S -o stub.o
+${T}objcopy --add-section .fw=GD-73_v1.06.bin --set-section-flags .fw=alloc,code,load,contents stub.o fw.o
+printf 'SECTIONS { . = 0x0301A000; .fw : { fw.o(.fw) } }\n' > l.ld && ${T}ld -T l.ld fw.o -o fw.elf
+${T}objdump -d fw.elf > fw.dis
+```
+
+Ein Teil des Programms läuft aus dem RAM (siehe Startcode). Diesen Teil genauso mit Ladeadresse 0x00010000 aus dem
+Abbild schneiden (Datei-Offset 0x47B00, Länge 0x2170C) und getrennt disassemblieren.
+
+## Schritt 2: Startcode
+
+Was die Firmware direkt nach dem Sprung aus dem Bootloader tut:
+
+1. PSR setzen (Supervisor, Ausnahmen an), Stapel auf 0x00050000, **Ausnahmetabelle ins RAM bei 0x00010000**.
+2. **Befehls-Cache für den Flash einschalten.** Der Cache-Controller des CK803 liegt bei 0xE000F000; die Firmware
+   legt einen Bereich ab 0x03000000 fest und schaltet den Cache ein.
+3. Drei Kopier- bzw. Löschschleifen:
+   - ein Datenblock aus dem Flash in einen zweiten RAM bei **0x18000800 … 0x18004C93** (dort liegen unter anderem
+     die USB-Beschreibungen),
+   - **Programmcode und Daten ins SRAM ab 0x00010000** bis 0x0003170B (zeitkritische Teile laufen aus dem RAM, auch
+     die Takt-Einstellung),
+   - bss bis 0x000552CF löschen.
+4. Sprung in die Hauptfunktion im RAM. Diese stellt zuerst den Flash-Controller und dann den Takt ein und startet
+   danach das Betriebssystem (uC/OS) mit der Hauptaufgabe.
+
+## Schritt 4: Takt (CLK_MGR, 0x11000000)
+
+- Der **Systemquarz hat 24 MHz**. Die Firmware speichert die Frequenzen als Zahlen: Quarz 24.000.000 Hz,
+  CPU 168.000.000 Hz, Peripherie 42.000.000 Hz. Die „29.00AN“ aus der Radioddity-Ankündigung und der „25/26.00AN“
+  auf dem Foto gehören also nicht zum Systemtakt (vermutlich die RF-Referenz am AT1846S).
+- Vor dem Takt stellt sie den SPI-Flash-Controller (DesignWare SSI bei 0x04000000) auf einen langsameren Teiler und
+  schaltet den Flash in den schnelleren Lesemodus. Der Code dafür läuft aus dem RAM.
+- Ablauf der Takt-Einstellung, ebenfalls aus dem RAM:
+  1. Register 0x030 auf 4.
+  2. PLL-Register 0x010: die oberen 8 Bit behalten, darunter Referenzteiler 1, Rückkopplung 28, Nachteiler 2 und 2.
+     Das ergibt VCO 672 MHz und CPU 168 MHz.
+  3. Register 0x028 (USB- und Hilfsteiler) auf 0x00030006. USB = 672 / 2 / 7 = **48 MHz**.
+  4. Register 0x024: die unteren 4 Bit auf 4 (Peripherie 42 MHz).
+  5. CTRL 0x004: Bits 0 und 1 setzen (PLL an) und warten, bis Bit 31 meldet, dass der PLL eingerastet ist.
+  6. Bit 2 löschen, kurz warten, Bit 3 löschen (Taktquelle vom Quarz auf den PLL), warten, bis Bit 30 die
+     Umschaltung bestätigt.
+  7. **Alle Taktfreigaben einschalten: 0x02C = 0xFFFFFFFF.**
+- Für den Stromsparbetrieb gibt es eine zweite Fassung, die vorher in den Quarzbetrieb zurückgeht und weniger
+  Freigaben setzt.
+
+## Schritt 3: USB nach dem Sprung
+
+- Der USB-Kern (DWC2 bei 0x13000000) wird spät gestartet, erst wenn das Betriebssystem läuft und die übrige
+  Hardware eingestellt ist.
+- Die Firmware meldet sich danach wieder als **1206:0227** an, mit denselben Kennungen wie der Bootloader
+  (Hersteller „HMicroChip“, Produkt „walkie-talkie-C7000“), eine Schnittstelle mit vier Bulk-Endpunkten
+  (0x81 IN, 0x02 OUT, 0x83 IN, 0x04 OUT, je 64 Byte). Daran hängt das Programmieren mit der CPS. **Im dmesg sieht ein
+  Normalstart darum aus wie der Bootloader.**
+- Reihenfolge beim Start:
+  1. **Pad-Impuls:** GGPIO (0x038) lesen, die Bits 29:21 zusätzlich setzen, etwa 10 ms warten (ein Betriebssystem-Takt),
+     den alten Wert zurückschreiben. Für den Rechner ist das ein Ab- und Anstecken.
+  2. Zeiger auf den Kern setzen und den **Kern zurücksetzen**: GRSTCTL Bit 0 und 1, dazu RX-FIFO und alle TX-FIFOs
+     leeren.
+  3. GAHBCFG: globale Interrupts aus, Burst 0, kein DMA, Bit 7 an. GUSBCFG: Timeout-Kalibrierung 0, **Bit 5 und 6
+     an** (Full-Speed-Seriell-PHY), **Turnaround-Zeit 9**.
+  4. FIFOs (Worte): RX 51; EP0-TX 16 ab 51; EP1-TX 32 ab 67; EP2-TX 23 ab 99. Zusammen 122, das ganze FIFO-RAM.
+     Danach noch einmal leeren.
+  5. Globale Interrupts an, alle Interrupts quittieren, Maske: RX-FIFO, USB-Reset, Enumeration fertig, IN- und
+     OUT-Endpunkte. Masken für IN 0x11, OUT 0x09, Endpunkte 0–4 in beide Richtungen.
+  6. DCFG: **Geschwindigkeit Full Speed (3)**, Frame-Intervall 1. EP0 vorbereiten.
+- **DCTL (Soft-Disconnect) und PCGCCTL schreibt die Firmware nirgends.** Sie verlässt sich darauf, wie der
+  Bootloader beide hinterlässt.
+
+### Was die Sonde bis 0.11 anders machte
+
+| | Originalfirmware | Sonde 0.2–0.11 |
+|---|---|---|
+| Takt | stellt PLL, Teiler und USB-Takt selbst ein | übernommen (0.5: selbst, aber Peripherieteiler 2 und USB-Register 0x70006) |
+| Taktfreigaben 0x02C | **alle an** | nur Bit 16 und 17 |
+| Pad (GGPIO) | 10-ms-Impuls auf Bits 29:21, dann alter Wert | 0.2: eigener Wert; 0.9: Bits 18:17 gelöscht; 0.11: unverändert |
+| GUSBCFG | Bits 5, 6 und Turnaround 9 | unverändert |
+| FIFOs | 51 / 16 / 32 / 23 | 64 / 16 / 16 |
+| DCTL | nie angefasst | Soft-Disconnect gesetzt und gelöscht, NAKs gelöscht |
+
+**Sonde 0.12** folgt dem Ablauf der Originalfirmware Schritt für Schritt, in eigenem Code (`firmware/sonde/sonde.c`).
+
+## Schritt 5: Display
+
+**Ergebnis:** ein **monochromes Grafik-LCD mit 128 × 64 Punkten** (8 Seiten zu je 8 Zeilen) und einem Controller
+mit dem Befehlssatz der ST7565/UC1701-Familie, angeschlossen über **SPI**.
+
+| | |
+|---|---|
+| Bus | Hardware-SPI-Controller Nr. 2 der Firmware (DesignWare SSI bei **0x140E0000**), nur Senden, ein Byte je Übertragung, Chip-Select über das SSI-Register „Slave Enable“ Bit 0 |
+| Befehl/Daten (A0, RS) | **GPIO C6 (Pin 70)**: low = Befehl, high = Bilddaten |
+| Reset | **GPIO C2 (Pin 66)**: 10 ms low, dann high, 20 ms warten |
+| Licht | GPIO B17 (Pin 49) wird bei der Display-Einrichtung als Ausgang auf low gesetzt und später in den Funktionen für das Hintergrundlicht geschaltet (**Vermutung: Hintergrundlicht**) |
+
+Einschaltfolge (Befehlsbytes, in dieser Reihenfolge; Bedeutung nach dem öffentlichen ST7565-Datenblatt):
+
+| Byte | Bedeutung |
+|---|---|
+| 0xE3 | NOP (nach dem Reset) |
+| 0xA2 | Bias 1/9 |
+| 0xA0 | Spaltenrichtung normal |
+| 0xC8 | Zeilenrichtung umgekehrt |
+| 0x2C, 0x2E, 0x2F | Spannungsversorgung schrittweise ein (Booster, Regler, Folger) |
+| 0x25 | Widerstandsverhältnis des Reglers 5 |
+| 0x81, 0x1C | Kontrast 28 (zweistufiger Befehl) |
+| 0xAF | Anzeige ein |
+| 0x40 | Startzeile 0 |
+
+Schreiben ins Bild: Seite wählen (0xB0 + Seite 0–7), Spalte wählen (0x10 + oberes Halbbyte, dann unteres Halbbyte),
+danach 128 Datenbytes; jedes Byte sind 8 senkrecht übereinanderliegende Punkte, Bit 0 oben.
+
+Startbilder liegen nicht im Programm, sondern im **externen SPI-Datenflash** als 1-Bit-BMP (62 Byte Kopf + 1.024
+Byte Bild, 128 × 64, Zeilen von unten nach oben). Die Firmware dreht sie beim Laden in das Seitenformat des Displays und
+invertiert sie.
+
+## Schritt 6: Verdrahtung
+
+Pin-Nummern wie in der Sonde: 0–31 = GPIO A (0x14020000), 32–63 = B (0x14100000), 64–95 = C (0x14110000).
+Die Firmware hat eigene Hilfsfunktionen „Pin als Ausgang mit Startwert“, „Pin als Eingang mit Interrupt-Art“,
+„Pin high/low“ und „Pin lesen“; die Liste unten stammt aus allen Aufrufen dieser Funktionen. **Gesichert** heißt:
+aus dem Zusammenhang eindeutig. **Vermutung** heißt: am Gerät mit der Sonde (Pins beobachten) zu bestätigen.
+
+### Busse
+
+| Bus | Anschluss | Gerät | Stand |
+|---|---|---|---|
+| SPI (SSI 0x140E0000) | Takt/Daten über SSI-Pins, A0 = C6, Reset = C2 | Display | gesichert |
+| SPI (SSI 0x140A0000) | Chip-Select zusätzlich über **GPIO A18 (Pin 18)** | **externer SPI-Datenflash** (Befehl 0x03 „Lesen“ mit 24-Bit-Adresse; Startbilder, Daten). Passt zum zweiten SOIC-8 (GigaDevice) | gesichert |
+| Software-I2C | Takt **A7 (Pin 7)**, Daten **A8 (Pin 8)** | **AT1846S**, Adresse 0x71 (Schreibbyte 0xE2), 16-Bit-Register | gesichert |
+| Software-I2C | Takt **A5 (Pin 5)**, Daten **A6 (Pin 6)** | zweiter Baustein am I2C, noch nicht zugeordnet | offen |
+| Hardware-I2C (DesignWare, 0x14080000, 400 kHz) | Pins über die Pin-Funktion (noch offen) | Baustein an Adresse **0x70**, 8-Bit-Register 0–4 und 12–23 | offen |
+| QSPI (0x04000000) | fest | Programmflash M25PE16 (XIP) | gesichert |
+
+### Ausgänge
+
+| Pin | Funktion | Stand |
+|---|---|---|
+| A5, A6, A7, A8 (5–8) | I2C-Leitungen (Ruhe: high) | gesichert |
+| A18 (18) | Chip-Select des Datenflash | gesichert |
+| B0, B1 (32, 33) | von zwei Zeitzählern geschaltet (Blinken). **Vermutung: LEDs** | Vermutung |
+| B2, B3, B4 (34, 35, 36) | zusammen nach einem Betriebszustand geschaltet (Zustand 1: B2 und B4 an; Zustand 3: B2 und B3 an). **Vermutung: Umschaltung Sende-/Empfangsweg im RF-Teil** | Vermutung |
+| B17 (49) | bei der Display-Einrichtung low, später mit B27 zusammen geschaltet. **Vermutung: Hintergrundlicht Display** | Vermutung |
+| B18 (50) | ein/aus nach Zustand 1. **Vermutung: Audioverstärker** | Vermutung |
+| B20 (52) | wird nach dem Einschalten (Einschalttaste lang genug gehalten, Display an) auf high gesetzt. **Vermutung: Selbsthaltung der Versorgung** | Vermutung |
+| B21, B22 (53, 54) | immer gegensinnig geschaltet. **Vermutung: zweifarbige Status-LED** (rot/grün) | Vermutung |
+| B27 (59) | beim Einschalten low, mit B17 zusammen geschaltet. **Vermutung: Tastenbeleuchtung** | Vermutung |
+| B7, B13, B24, B27 (39, 45, 56, 59) | in der Tastenabfrage als Ausgänge gesetzt. **Vermutung: Spalten der Tastenmatrix** | Vermutung |
+| C2 (66) | Display-Reset | gesichert |
+| C6 (70) | Display A0 (Befehl/Daten) | gesichert |
+
+### Eingänge
+
+| Pin | Funktion | Stand |
+|---|---|---|
+| A29, B8–B10, B14–B16 (29, 40–42, 46–48) | Eingänge mit Pull-up, in der Tastenabfrage gelesen. **Vermutung: Zeilen der Tastenmatrix** | Vermutung |
+| B5–B8 (37–40) | mit wechselnder Interrupt-Flanke abgefragt. **Vermutung: Drehgeber bzw. Seitentasten** | Vermutung |
+| B11 (43) | beim Start gelesen. **Vermutung: PTT (Update-Modus)** | Vermutung |
+| B12 (44) | beim Einschalten bis zu 2 s lang abgefragt, bevor Display und Selbsthaltung angehen. **Vermutung: Ein/Aus-Taste** | Vermutung |
+| A30, A31 (30, 31) | einzeln gelesen | offen |
+| C15, C18 (79, 82) | Eingänge mit Interrupt, beim Einschalten geprüft. **Vermutung: Ladegerät bzw. Kopfhörer erkannt** | Vermutung |
+
+Die Vermutungen prüfen wir mit Sonde 0.12, sobald sie am USB läuft: *Pins beobachten*, dann nacheinander jede Taste,
+PTT, Regler, Kopfhörer und Ladekabel.
+
+## Noch offen
+
+- Pin-Funktion (Multiplexer) für SPI und Hardware-I2C, Zuordnung der beiden unbekannten I2C-Bausteine.
+- Initialisierungsfolge des AT1846S (Registerwerte) für FM-Empfang und -Senden.
+- Akkuspannung (ADC) und Tonausgabe.

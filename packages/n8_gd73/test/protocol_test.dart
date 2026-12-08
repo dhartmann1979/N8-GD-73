@@ -184,5 +184,12 @@ void main() {
       await f.enterUpgrade();
       expect(() => f.writeImage(Uint8List(200)), throwsA(isA<FlashException>()));
     });
+
+    test('Startbefehl 0x33: Funkgerät springt, keine Antwort', () async {
+      final r = SimRadio();
+      final f = Gd73Flasher(r, pause: Duration.zero);
+      expect(await f.runApp(listenMs: 50), isEmpty);
+      expect(r.started, isTrue);
+    });
   });
 }

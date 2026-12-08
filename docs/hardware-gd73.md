@@ -22,9 +22,10 @@ Quellen. Gesichert heißt: am Abbild nachgerechnet. **?** heißt: noch offen.
 | Ausführungen | **GD-73A** UHF 406,1–470 MHz, 2 W / 0,5 W · **GD-73E** PMR446, fest 0,5 W (Radioddity). Kein VHF |
 | RF-Chip | **AT1846S** (Foto der Platine, 07.12.2026) – derselbe Chip wie im DM-1701/MD-UV380; RadioFoundry hat dafür `drivers/rf/at1846s` |
 | SPI-Flash | **ST M25PE16** (Aufdruck `25PE16VG`), 16 Mbit = 2 MB (Foto) |
-| Referenzoszillator | TCXO neben dem AT1846S, Aufdruck „…00AN“ (Radioddity nennt 29.00AN); auf dem Foto nicht sicher lesbar |
-| Display | Flachbandstecker rechts auf der Platine; Controller und Auflösung **?** (Display abnehmen und Aufdruck am Flexkabel fotografieren) |
-| Weitere | ein zweiter SOIC-8-Baustein links neben dem HR_C7000 (Aufdruck nicht lesbar), 32,768-kHz-Quarz oben |
+| Systemtakt | **24-MHz-Quarz**, CPU 168 MHz, Peripherie 42 MHz, USB 48 MHz (aus der Originalfirmware, [Analyse](originalfirmware-analyse.md)) |
+| Referenzoszillator | TCXO neben dem AT1846S, Aufdruck „…00AN“ (Radioddity nennt 29.00AN); gehört zum RF-Teil, nicht zum Systemtakt |
+| Display | **128 × 64 monochrom**, Controller mit ST7565/UC1701-Befehlssatz, SPI (SSI 0x140E0000), A0 = GPIO C6, Reset = GPIO C2 ([Analyse](originalfirmware-analyse.md)) |
+| Weitere | zweiter SOIC-8 (GigaDevice) = externer SPI-Datenflash an SSI 0x140A0000, Chip-Select GPIO A18 (Startbilder, Daten); AT1846S an Software-I2C A7/A8, Adresse 0x71; 32,768-kHz-Quarz oben |
 
 ## Ladeadresse 0x0301A000
 
@@ -51,8 +52,8 @@ Nachrechnen: `dart run bin/n8gd73.dart analyze ../../stock/GD_73_V1.05A.bin` in 
   (u. a. `vocoder_frame_params_decode`, `dmr_block_decode_tag6_dispatch`). Vermutlich die gemeinsame
   Hersteller-Bibliothek für Modem/Vokoder. Das ist der Teil, den eine eigene Firmware aus dem Original übernehmen
   muss (siehe RadioFoundry „codec slot“). **Zu prüfen.**
-- Ein C-SKY-Disassembler fehlt im Werkzeugkasten noch (binutils mit `--target=csky-elf` oder der Docker-Container von
-  dm32uv-re). Damit lässt sich die Karte über Aufrufgraphen deutlich erweitern.
+- Seit 0.5.3 disassembliert unser eigener C-SKY-Compiler das Abbild (Anleitung in
+  [originalfirmware-analyse.md](originalfirmware-analyse.md)). Damit lässt sich die Karte über Aufrufgraphen erweitern.
 
 ## Update-Protokoll
 

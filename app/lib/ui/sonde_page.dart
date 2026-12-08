@@ -84,7 +84,16 @@ class _SondePageState extends State<SondePage> {
                 label: const Text('Schreiben'),
                 onPressed: s.busy || s.firmware?.isSonde != true ? null : () => s.flash(),
               ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Starten (0x33)'),
+                onPressed: s.busy ? null : s.startApp,
+              ),
             ]),
+            const SizedBox(height: 8),
+            const Text('„Starten“ bittet den Bootloader im Update-Modus, die Sonde ohne Aus- und Einschalten zu starten, '
+                'und sieht 15 s zu, was am USB passiert. Das Ergebnis steht im Protokoll.',
+                style: TextStyle(color: n8Dim)),
             const SizedBox(height: 12),
             KV('Gewählt', s.firmware?.name ?? 'keine'),
             const SizedBox(height: 8),

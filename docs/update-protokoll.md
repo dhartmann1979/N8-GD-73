@@ -23,7 +23,7 @@ LibUsbDotNet und liegt samt PDB bei; die Abläufe stehen in `MainForm` (`UsbRead
 |---|---|---|
 | `0x31` | in den Update-Modus | `68 21 43` („h!C“) |
 | `0x32` | Chip-ID lesen | ASCII, beginnt mit `0x` (z. B. `0X0200F2B2`) |
-| `0x33` | Anwendung starten | – (ungetestet) |
+| `0x33` | Anwendung starten | – (am Gerät noch ungetestet; `n8gd73 start` sendet ihn und beobachtet den USB) |
 | `0x34`, Paket `35 …` | Aktivierung mit 16-Byte-Code je Chip-ID | `68 21 35` – Werksfunktion, wird nicht gebraucht |
 
 ## Paket (immer 64 Byte)
@@ -97,7 +97,9 @@ mit Wiederholung, insgesamt 7634; Verteilung 1×: 966, 2×: 511, 3×: 346, 4×: 
 Die Zahl der nötigen Wiederholungen bleibt fast gleich, die Wartezeit schrumpft mit dem Abstand. Das Funkgerät
 braucht also weitere Sendungen, keine Zeit. Seit 0.4.1 wird nach 10 ms nachgeschickt.
    - Der Zähler steigt nur, wenn das Funkgerät ihn bestätigt.
-5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten.
+5. Optional `0x33` (Anwendung starten) oder Funkgerät aus- und einschalten. `n8gd73 write <datei> --start` und
+   `n8gd73 start` senden 0x33, lesen 300 ms lang mögliche Antworten und sehen danach unter Linux 15 s zu, ob der
+   Bootloader `1206:0227` verschwindet und die Sonde `1209:0001` erscheint ([sonde.md](sonde.md), Messplan).
 
 Das Abbild ist die reine Anwendung ab 0x0301A000 ohne Kopf, wie `GD-73_v1.06.bin` und `GD_73_V1.05A.bin`.
 

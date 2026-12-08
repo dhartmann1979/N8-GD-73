@@ -29,6 +29,9 @@
   <img src="docs/screenshots/plaene.png" width="420" alt="Band- und Frequenzpläne">
   <img src="docs/screenshots/flash.png" width="420" alt="Firmware flashen">
 </p>
+<p align="center">
+  <img src="docs/screenshots/tasten.png" width="420" alt="Tasten-Assistent">
+</p>
 
 ## Was die App kann
 
