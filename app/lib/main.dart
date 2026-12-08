@@ -17,7 +17,7 @@ import 'ui/tasten_page.dart';
 import 'ui/pages.dart';
 import 'ui/theme.dart';
 
-const appVersion = '1.0.2';
+const appVersion = '1.1.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +59,14 @@ class _N8AppState extends State<N8App> {
       final rf = Platform.environment['N8_RELAIS_DATEI'];
       if (rf != null && File(rf).existsSync()) s.relaisAusText(File(rf).readAsStringSync(), 'Beispieldatei');
       setState(() => state = s);
+      final from = db.setting('updatedFrom');
+      if (from != null && from != appVersion) {
+        s.say('App aktualisiert: $from → $appVersion.');
+        db.setSetting('updatedFrom', appVersion);
+      }
+      // Wie der N8-Client: beim Start nach neuer App und Firmware auf GitHub sehen (nicht bei Doku-Screenshots)
+      if (widget.startPage == 'home') s.checkUpdates();
+      if (widget.startPage == 'update') s.checkUpdates(manual: true); // Doku-Bild: ohne Selbst-Update
       return null;
     } catch (e) {
       return '$e';
@@ -147,6 +155,7 @@ const navTree = [
     NavItem('tasten', 'Tasten-Assistent', Icons.touch_app_outlined),
   ]),
   NavGroup('System', Icons.settings_outlined, [
+    NavItem('update', 'Aktualisierung', Icons.system_update),
     NavItem('sicherheit', 'Datenbank & Sicherheit', Icons.lock_outline),
     NavItem('log', 'Protokoll', Icons.receipt_long_outlined),
     NavItem('about', 'Über & Impressum', Icons.info_outline),
@@ -194,6 +203,7 @@ class _ShellState extends State<Shell> {
         'sonde' => SondePage(s: s),
         'tasten' => TastenPage(s: s),
         'log' => LogPage(s: s),
+        'update' => UpdatePage(s: s),
         'about' => const AboutPage(version: appVersion),
         _ => HomePage(s: s, go: go),
       };

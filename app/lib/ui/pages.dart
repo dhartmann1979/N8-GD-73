@@ -147,11 +147,16 @@ class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.s, required this.go});
   @override
   Widget build(BuildContext context) => N8Page(title: 'Übersicht', children: [
+        if (s.appUpdateAvailable)
+          N8Note(
+              'Neue Version ${s.latestRelease!.version} verfügbar. ${s.updateStatus}',
+              color: n8Warn,
+              icon: Icons.system_update),
         const N8Note(
-            'Phase 1: Dieser Flasher schreibt Firmware-Dateien für das GD-73 über USB. Eine N8-Firmware gibt es noch '
-            'nicht. Die Originalfirmware von Radioddity (v1.06 oder v1.05) lässt sich laden und schreiben, auch als '
-            'Downgrade. Das wurde am GD-73 erfolgreich getestet.',
-            icon: Icons.science_outlined),
+            'Dieses Werkzeug schreibt die N8-Firmware und die Originalfirmware von Radioddity (v1.06 oder v1.05) über '
+            'USB ins GD-73, auch als Downgrade. Die neueste N8-Firmware holt die App beim Start automatisch von GitHub, '
+            'solange sie kein neueres CPS braucht. Die App selbst aktualisiert sich ebenfalls (System › Aktualisierung).',
+            icon: Icons.nightlight_round),
         N8Pair(
           N8Block(
             title: 'Funkgerät',
@@ -170,6 +175,7 @@ class HomePage extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               KV('Gewählt', s.firmware?.name ?? 'keine'),
               KV('Größe', s.firmware == null ? '–' : '${s.firmware!.bytes.length} Byte'),
+              KV('N8-Firmware', '${s.n8FirmwareVersion}${s.ghFirmware != null && s.n8FirmwareVersion == s.ghFirmwareVersion ? ' (von GitHub)' : ' (in der App)'}'),
               KV('Originalfirmware',
                   s.stocks.isEmpty ? 'nicht geladen' : '${[for (final v in s.stocks.keys) 'v$v'].join(', ')}, geprüft',
                   color: s.stocks.isEmpty ? n8Dim : n8Good),
@@ -259,7 +265,7 @@ class FlashPage extends StatelessWidget {
                 ),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.nightlight_round),
-                label: const Text('N8-Firmware 1.0.2'),
+                label: Text('N8-Firmware ${s.n8FirmwareVersion}${s.ghFirmware != null && s.n8FirmwareVersion == s.ghFirmwareVersion ? ' (GitHub)' : ''}'),
                 onPressed: s.busy ? null : s.useN8,
               ),
               OutlinedButton.icon(
@@ -286,8 +292,9 @@ class FlashPage extends StatelessWidget {
             if (f != null && f.isN8)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: N8Note('Das ist die eigene N8-GD-73-Firmware: Startbild, Kanal und Frequenz, Empfang (FM) mit '
-                    'S-Meter, Menü, Tastentest, Kontrast und Licht, Info. Sie sendet noch nicht, PTT zeigt „Senden gesperrt“. '
+                child: N8Note('Das ist die eigene N8-GD-73-Firmware: FM-Empfang mit S-Meter und Squelch, DMR-Anzeige, '
+                    'Akku, LED, Menü. Senden ist nach jedem Einschalten aus (Menü › Senden), nur auf erlaubten Kanälen, '
+                    'kleinste Leistung, höchstens 180 s. Erste Sendeversuche nur in eine Dummy-Last. '
                     'Per USB meldet sie sich wie die Sonde, die App kann also weiter Register und Pins lesen. '
                     'Zurück zur Originalfirmware: PTT halten, einschalten, v1.06 schreiben.',
                     icon: Icons.nightlight_round),
@@ -417,10 +424,88 @@ class AboutPage extends StatelessWidget {
           icon: Icons.privacy_tip_outlined,
           child: Text(
               'Die App arbeitet lokal. Einstellungen, Profile, Kanäle, Pläne und das Protokoll liegen in einer '
-              'verschlüsselten Datenbank auf diesem Rechner. Nur „Originalfirmware laden“ (radioddity.s3.amazonaws.com) '
-              'und „Relaisliste laden“ (die Adresse, die du einträgst) rufen etwas aus dem Netz ab; dabei sieht der '
+              'verschlüsselten Datenbank auf diesem Rechner. Nur „Originalfirmware laden“ (radioddity.s3.amazonaws.com), '
+              '„Relaisliste laden“ (die Adresse, die du einträgst) und die Aktualisierung (api.github.com und '
+              'github.com: neueste App und Firmware, abschaltbar) rufen etwas aus dem Netz ab; dabei sieht der '
               'Anbieter deine IP-Adresse. Keine Telemetrie, keine Konten, keine Cookies. '
               'Verantwortlich: Dennis Prohl, info(at)auf-der-nachtschicht.de'),
         ),
       ]);
+}
+
+class UpdatePage extends StatelessWidget {
+  final AppState s;
+  const UpdatePage({super.key, required this.s});
+  @override
+  Widget build(BuildContext context) {
+    final rel = s.latestRelease;
+    final man = s.latestManifest;
+    final t = s.updateCheckedAt;
+    return N8Page(title: 'Aktualisierung', children: [
+      N8Pair(
+        N8Block(
+          title: 'App',
+          icon: Icons.system_update,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            KV('Installiert', n8Gd73Version),
+            KV('Neueste auf GitHub', rel?.version ?? 'noch nicht abgefragt',
+                color: rel == null ? n8Dim : s.appUpdateAvailable ? n8Warn : n8Good),
+            KV('Zuletzt geprüft', t == null ? '–' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} Uhr'),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Automatisch aktualisieren'),
+              subtitle: const Text('Beim Start neue Version laden, einspielen und neu starten (wie der N8-Client)'),
+              value: s.autoUpdate,
+              onChanged: (v) => s.autoUpdate = v,
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+                value: s.updateBusy ? s.updateProgress : 0, minHeight: 8, borderRadius: BorderRadius.circular(4)),
+            const SizedBox(height: 8),
+            Text(s.updateStatus, style: const TextStyle(color: n8Dim)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.refresh),
+                label: const Text('Jetzt prüfen'),
+                onPressed: s.updateBusy ? null : () => s.checkUpdates(manual: true),
+              ),
+              FilledButton.icon(
+                icon: const Icon(Icons.download),
+                label: Text(s.appUpdateAvailable ? 'Auf ${rel!.version} aktualisieren' : 'Aktuell'),
+                onPressed: s.updateBusy || s.busy || !s.appUpdateAvailable ? null : s.installAppUpdate,
+              ),
+            ]),
+          ]),
+        ),
+        N8Block(
+          title: 'N8-Firmware',
+          icon: Icons.nightlight_round,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            KV('In der App', n8Gd73Version),
+            KV('Neueste auf GitHub', man?.version ?? '–'),
+            KV('Geladen', s.ghFirmwareVersion == null ? '–' : '${s.ghFirmwareVersion} (Prüfsumme stimmt)',
+                color: s.ghFirmwareVersion == null ? n8Dim : n8Good),
+            KV('CPS-Format', man == null ? '$cpsFormat' : '$cpsFormat (Firmware: ${man.cpsFormat})',
+                color: s.firmwareNeedsNewCps ? n8Warn : null),
+            if (s.firmwareNeedsNewCps)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: N8Note('Die neueste Firmware braucht ein neueres CPS. Erst die App aktualisieren, dann bietet sie '
+                    'die Firmware an.', color: n8Warn, icon: Icons.warning_amber),
+              ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Neueste Firmware automatisch laden'),
+              subtitle: const Text('Firmware › flashen › „N8-Firmware“ nimmt dann immer die neueste passende Version'),
+              value: s.autoFirmware,
+              onChanged: (v) => s.autoFirmware = v,
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
 }

@@ -14,7 +14,7 @@
 > [!WARNING]
 > **Phase 2: eigene Firmware im Aufbau.** Der Flasher ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05
 > lassen sich laden und schreiben, auch als Downgrade. Die erste eigene Firmware ist die [Sonde](docs/sonde.md), ein
-> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) (Stand 1.0.2, Hauptanzeige im Aufbau des N8-GD-88, DMR-Anzeige, DMR-Empfangstest, Vocoder an Bord) startet am Gerät, zeigt
+> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) (Stand 1.1.0, Hauptanzeige im Aufbau des N8-GD-88, DMR-Anzeige, DMR-Empfangstest, Vocoder an Bord) startet am Gerät, zeigt
 > Display und Menü und empfängt FM mit Live-S-Meter. Neu in 0.6 (am Gerät noch ungetestet): Squelch, Lautstärke,
 > NF-Weg wie das Original und Senden zum Testen: nur wenn im Menü
 > eingeschaltet, nur PMR446 bzw. 70-cm-Simplex, kleinste Leistung aus dem Geräteabgleich, höchstens 180 s. Das CPS
@@ -57,6 +57,7 @@
 | **Band- & Frequenzpläne** | IARU-Region-1-Bandplan mit PMR446, mitgelieferte Frequenzpläne (PMR446 FM, DMR446, 70-cm-Simplex, DMR-Simplex, Relais-Raster), Import eigener Pläne als JSON/CSV/CHIRP ([Beispiele](docs/import)) |
 | **Relais & RepeaterMap** | FM- und DMR-Relais auf 70 cm im Umkreis deines Locators direkt aus der Umkreissuche von repeatermap.de (ohne Zugangsschlüssel), CTCSS und Farbcode aus den Bemerkungen; dazu RadioID.net und Dateien (CHIRP-CSV, gespeicherte Such- oder Umkreisseite); Filter nach Locator und Umkreis, Übernahme als Kanäle |
 | **Datenbank** | alles in einer verschlüsselten SQLite-Datenbank (SQLite3MultipleCiphers, ChaCha20-Poly1305); Salz über einen Schritt-für-Schritt-Assistenten beim ersten Start, Passwort optional |
+| **Aktualisierung** | wie der N8-Client: beim Start fragt die App GitHub nach der neuesten Version, lädt ein neues App-Paket, ersetzt sich selbst und startet neu (abschaltbar). Die neueste N8-Firmware holt sie automatisch, solange sie kein neueres CPS braucht (System › Aktualisierung) |
 | **Firmware** | Flasher (USB, Isolate), Originalfirmware v1.06/v1.05 laden und prüfen, Analyse, **Sonde**: eigene Test-Firmware, die per USB Pins und Register des laufenden Funkgeräts zeigt ([docs/sonde.md](docs/sonde.md)) |
 
 > [!NOTE]
@@ -97,21 +98,23 @@ Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://git
 
 **Handbuch:** [docs/de/handbuch.md](docs/de/handbuch.md) – Bedienung, Display-Erklärung, Flashen und Rückweg.
 
-Direkt zur aktuellen Version **1.0.2**:
+Direkt zur aktuellen Version **1.1.0**:
 
 | System | Download |
 |---|---|
-| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.0.2/N8-GD-73-windows-x64.zip) |
-| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.0.2/N8-GD-73-linux-x64.tar.gz) |
-| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.0.2/N8-GD-73-macos.zip) |
-| N8-Firmware fürs GD-73 (FM, Senden im Menü, DMR auch auf PMR446, LED, Akku, Mikrofon, DMR- und Vocoder-Test) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.0.2/n8-gd73.bin) |
-| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.0.2/n8-gd73-sonde.bin) |
+| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.1.0/N8-GD-73-windows-x64.zip) |
+| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.1.0/N8-GD-73-linux-x64.tar.gz) |
+| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.1.0/N8-GD-73-macos.zip) |
+| N8-Firmware fürs GD-73 (FM, Senden im Menü, DMR auch auf PMR446, LED, Akku, Mikrofon, DMR- und Vocoder-Test) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.1.0/n8-gd73.bin) |
+| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v1.1.0/n8-gd73-sonde.bin) |
 
 | System | Was zusätzlich nötig ist |
 |---|---|
 | Windows | einmal den WinUSB-Treiber für das Funkgerät im Update-Modus („USB-Gerät 1206:0227“) mit [Zadig](https://zadig.akeo.ie) installieren; `libusb-1.0.dll` liegt der App bei |
 | Linux | `sudo apt install libusb-1.0-0`, dann `sudo udev/install-udev.sh` aus dem Paket ([docs/linux-udev.md](docs/linux-udev.md)) |
 | macOS | nichts, libusb ist in der App enthalten |
+
+**Aktualisieren:** Ab 1.1.0 aktualisiert sich die App beim Start selbst (System › Aktualisierung), sofern sie ihren Ordner beschreiben darf. Liegt sie z. B. unter `/opt` ohne Schreibrechte, zeigt sie die neue Version nur an.
 
 Update-Modus am GD-73: Funkgerät aus, **PTT halten und einschalten** (rote LED), loslassen, dann USB anstecken.
 

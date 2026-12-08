@@ -153,11 +153,12 @@ jobs:
     name: GitHub-Release
     needs: [version, app, sonde]
     # Auch ohne macOS: GitHub startet den macOS-Runner nicht immer (Abbruch nach 15 min in der Warteschlange).
-    # Linux, Windows und die Firmware müssen gelungen sein (dann ist app höchstens "cancelled", nie "failure").
+    # Linux, Windows und die Firmware müssen gelungen sein; ein abgebrochener macOS-Lauf macht das Ergebnis der
+    # app-Matrix zu "failure", deshalb prüft der Schritt unten die Dateien selbst.
     if: >-
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.version.outputs.new == 'true' && needs.sonde.result == 'success' &&
-      (needs.app.result == 'success' || needs.app.result == 'cancelled')
+      needs.app.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -165,6 +166,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Firmware-Beschreibung für die App (Version, CPS-Format, Prüfsumme)
+        run: |
+          FMT=$(sed -n 's/^const int cpsFormat = \([0-9]*\);.*/\1/p' packages/n8_gd73/lib/src/update.dart)
+          test -n "$FMT" && test -f dist/n8-gd73.bin
+          printf '{"version": "%s", "cps_format": %s, "sha256": "%s", "size": %s}\n' \
+            "$(cat VERSION)" "$FMT" "$(sha256sum dist/n8-gd73.bin | cut -d' ' -f1)" "$(stat -c %s dist/n8-gd73.bin)" \
+            > dist/n8-gd73-firmware.json
+          cat dist/n8-gd73-firmware.json
       - name: Prüfsummen
         run: |
           cp LICENSE dist/LICENSE.txt

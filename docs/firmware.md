@@ -7,6 +7,7 @@ Gerät gezeigt hat (Start, Takt, USB, Display) und auf der gemessenen Tastenbele
 ([originalfirmware-analyse.md](originalfirmware-analyse.md#tastenbelegung-gemessen-am-08122026-mit-sonde-013-und-dem-tasten-assistenten)).
 
 > [!NOTE]
+> **1.1.0:** Ladeerkennung mit der Pinfunktion wie im Original; die App holt neue Firmware automatisch von GitHub.
 > **1.0.2: richtige Uhr** (Zeitgeber 1 wie im Original; vorher lief die Zeit geschätzt und viel zu schnell, deshalb sprangen Kanal und Lautstärke), **Akku- und Ladeanzeige**, **Menü › Mikrofon** 1–6, Hub-Register korrigiert.
 > **1.0.1:** neues Startlogo (Mond mit Sternen, fettes geglättetes N8).
 > **1.0 – First Release** (08.12.2026): Handbuch mit Display-Erklärung in [de/handbuch.md](de/handbuch.md).

@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import 'db.dart';
 import 'sonde_worker.dart';
+import 'updater.dart';
 import 'worker.dart';
 
 class FirmwareFile {
@@ -48,6 +49,7 @@ class AppState extends ChangeNotifier {
       if (f.stockRelease == r) stocks[r.version] = f;
     }
     _laden();
+    _ghFirmwareAusCache();
   }
 
   // ───────── CPS-Daten ─────────
@@ -365,6 +367,13 @@ class AppState extends ChangeNotifier {
 
   /// Die eigene N8-GD-73-Firmware aus der App laden und zum Schreiben wählen.
   Future<void> useN8() async {
+    final gh = ghFirmware;
+    if (gh != null && compareVersions(ghFirmwareVersion!, n8Gd73Version) > 0) {
+      firmware = gh;
+      say('N8-GD-73-Firmware $ghFirmwareVersion von GitHub gewählt (${gh.bytes.length} Byte, Prüfsumme stimmt).');
+      notifyListeners();
+      return;
+    }
     try {
       final d = await rootBundle.load('assets/firmware/n8-gd73.bin');
       firmware = FirmwareFile('n8-gd73.bin', d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
@@ -527,5 +536,177 @@ class AppState extends ChangeNotifier {
     if (f == null) return;
     firmware = f;
     say('Originalfirmware ${rel.label} gewählt.');
+  }
+
+  // ───────── Aktualisierung über GitHub (wie der N8-Client) ─────────
+  //
+  // Beim Start fragt die App das neueste Release ab. Firmware: Ist sie neuer als die eingebaute und braucht kein
+  // anderes CPS (gleiches CPS-Format), lädt die App sie automatisch und bietet sie unter Firmware flashen an. App: Ist
+  // das Release neuer, lädt die App ihr Paket, ersetzt sich nach dem Beenden selbst und startet neu (abschaltbar).
+
+  GithubRelease? latestRelease;
+  FirmwareManifest? latestManifest;
+  FirmwareFile? ghFirmware;
+  String? ghFirmwareVersion;
+  String updateStatus = '';
+  bool updateBusy = false;
+  double? updateProgress;
+  DateTime? updateCheckedAt;
+
+  bool get autoUpdate => db?.setting('autoUpdate') != '0';
+  set autoUpdate(bool v) {
+    db?.setSetting('autoUpdate', v ? '1' : '0');
+    notifyListeners();
+  }
+
+  bool get autoFirmware => db?.setting('autoFirmware') != '0';
+  set autoFirmware(bool v) {
+    db?.setSetting('autoFirmware', v ? '1' : '0');
+    notifyListeners();
+  }
+
+  /// Neuere App-Version auf GitHub?
+  bool get appUpdateAvailable => latestRelease != null && compareVersions(latestRelease!.version, n8Gd73Version) > 0;
+  /// Neueste Firmware braucht ein neueres CPS (erst die App aktualisieren)
+  bool get firmwareNeedsNewCps => latestManifest != null && latestManifest!.cpsFormat > cpsFormat;
+  /// Bezeichnung der N8-Firmware, die "N8-Firmware" wählen würde
+  String get n8FirmwareVersion =>
+      ghFirmwareVersion != null && compareVersions(ghFirmwareVersion!, n8Gd73Version) > 0 ? ghFirmwareVersion! : n8Gd73Version;
+
+  String get _ghDir => p.join(dataDir, 'github');
+
+  void _ghFirmwareAusCache() {
+    try {
+      final d = Directory(_ghDir);
+      if (!d.existsSync()) return;
+      String? best;
+      for (final f in d.listSync().whereType<File>()) {
+        final m = RegExp(r'n8-gd73-(\d+\.\d+\.\d+)\.bin$').firstMatch(p.basename(f.path));
+        if (m == null) continue;
+        if (best == null || compareVersions(m.group(1)!, best) > 0) best = m.group(1);
+      }
+      if (best == null || compareVersions(best, n8Gd73Version) <= 0) return;
+      final bytes = File(p.join(_ghDir, 'n8-gd73-$best.bin')).readAsBytesSync();
+      final sum = File(p.join(_ghDir, 'n8-gd73-$best.sha256'));
+      final f = FirmwareFile('n8-gd73-$best.bin', bytes);
+      if (sum.existsSync() && sum.readAsStringSync().trim() != f.sha256Hex) return;
+      if (!f.loaderStarts) return;
+      ghFirmware = f;
+      ghFirmwareVersion = best;
+    } catch (_) {}
+  }
+
+  /// Beim Start (und per Knopf): neuestes Release abfragen, Firmware und ggf. App laden.
+  Future<void> checkUpdates({bool manual = false}) async {
+    if (updateBusy) return;
+    if (Platform.environment['N8_NO_UPDATE'] == '1' && !manual) return;
+    updateBusy = true;
+    updateStatus = 'Frage GitHub nach der neuesten Version …';
+    notifyListeners();
+    final c = UpdateClient();
+    try {
+      final rel = latestRelease = await c.latest();
+      updateCheckedAt = DateTime.now();
+      final man = latestManifest = await c.firmwareManifest(rel);
+      // Firmware
+      if (man != null && man.cpsFormat <= cpsFormat && compareVersions(man.version, n8FirmwareVersion) > 0 &&
+          (autoFirmware || manual)) {
+        updateStatus = 'Lade N8-Firmware ${man.version} …';
+        notifyListeners();
+        final bytes = await c.firmware(rel, man, progress: (g, t) {
+          updateProgress = t == 0 ? null : g / t;
+          notifyListeners();
+        });
+        final f = FirmwareFile('n8-gd73-${man.version}.bin', bytes);
+        if (!f.loaderStarts) throw StateError('Firmware ${man.version} hat keine Startsignatur');
+        Directory(_ghDir).createSync(recursive: true);
+        File(p.join(_ghDir, f.name)).writeAsBytesSync(bytes);
+        File(p.join(_ghDir, 'n8-gd73-${man.version}.sha256')).writeAsStringSync(f.sha256Hex);
+        ghFirmware = f;
+        ghFirmwareVersion = man.version;
+        say('Neueste N8-Firmware ${man.version} von GitHub geladen (Prüfsumme stimmt). Firmware › flashen bietet sie an.');
+      } else if (man != null && man.cpsFormat > cpsFormat) {
+        say('N8-Firmware ${man.version} braucht ein neueres CPS: bitte zuerst die App aktualisieren.');
+      }
+      // App
+      if (appUpdateAvailable) {
+        say('Neue App-Version ${rel.version} verfügbar (installiert: $n8Gd73Version).');
+        if (autoUpdate && !busy && !manual) {
+          await installAppUpdate();
+          return;
+        }
+        updateStatus = 'Version ${rel.version} verfügbar.';
+      } else {
+        updateStatus = 'Die App ist aktuell ($n8Gd73Version).';
+      }
+    } catch (e) {
+      updateStatus = 'Keine Verbindung zu GitHub ($e).';
+      if (manual) say('Update-Prüfung fehlgeschlagen: $e', error: true);
+    } finally {
+      c.close();
+      updateBusy = false;
+      updateProgress = null;
+      notifyListeners();
+    }
+  }
+
+  /// App-Paket laden, entpacken, Austausch-Skript starten und die App beenden (sie startet neu).
+  Future<void> installAppUpdate() async {
+    final rel = latestRelease;
+    final name = appAssetFor(Platform.operatingSystem);
+    final asset = name == null ? null : rel?.asset(name);
+    if (rel == null || asset == null) {
+      updateStatus = 'Für dieses System gibt es kein Paket im Release.';
+      notifyListeners();
+      return;
+    }
+    final place = InstallPlace.current();
+    if (place.isDevBuild) {
+      updateStatus = 'Entwicklungsbau: Selbst-Update übersprungen.';
+      notifyListeners();
+      return;
+    }
+    if (!place.writable) {
+      updateStatus = 'Keine Schreibrechte für ${place.target}. Bitte Version ${rel.version} von GitHub herunterladen.';
+      say(updateStatus, error: true);
+      notifyListeners();
+      return;
+    }
+    if (busy) {
+      updateStatus = 'Update wartet, bis das Schreiben fertig ist.';
+      notifyListeners();
+      return;
+    }
+    updateBusy = true;
+    final c = UpdateClient();
+    try {
+      updateStatus = 'Lade App ${rel.version} …';
+      notifyListeners();
+      final bytes = await c.download(asset.url, progress: (g, t) {
+        updateProgress = t == 0 ? null : g / t;
+        updateStatus = 'Lade App ${rel.version}: ${g ~/ 1024} KB';
+        notifyListeners();
+      });
+      if (asset.sha256Hex != null && sha256Of(bytes) != asset.sha256Hex) throw StateError('Prüfsumme weicht ab');
+      updateStatus = 'Entpacke …';
+      notifyListeners();
+      final work = p.join(dataDir, 'update');
+      final neu = await unpackUpdate(bytes, asset.name, work);
+      say('App ${rel.version} geladen. Die App startet jetzt neu.');
+      db?.setSetting('updatedFrom', n8Gd73Version);
+      await startReplace(place, neu, work);
+      updateStatus = 'Neustart …';
+      notifyListeners();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      exit(0);
+    } catch (e) {
+      updateStatus = 'Update fehlgeschlagen: $e';
+      say(updateStatus, error: true);
+    } finally {
+      c.close();
+      updateBusy = false;
+      updateProgress = null;
+      notifyListeners();
+    }
   }
 }

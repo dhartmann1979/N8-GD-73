@@ -31,6 +31,7 @@ void adc_init(void) {
 	REG(ADC + 0x2C) = 0;
 	REG(ADC + 0x08) = 0;
 	REG(ADC + 0x24) = 0;
+	PINMUX_03C |= (1u << 19) | (1u << 22);	  // wie das Original vor dem Einrichten von C15/C18
 	GPIO_DDR(GPIO_C) &= ~(1u << CHARGE_PIN); // Eingang
 }
 

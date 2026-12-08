@@ -2,6 +2,25 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.1.0 – 08.12.2026 – App aktualisiert sich selbst, neueste Firmware von GitHub
+
+- **Selbst-Update wie beim N8-Client:** Beim Start fragt die App das neueste Release auf GitHub ab. Ist es neuer,
+  lädt sie das Paket für dieses System (Linux tar.gz, Windows zip, macOS zip), prüft die SHA-256-Prüfsumme von GitHub,
+  entpackt es und startet ein kleines Skript, das nach dem Beenden die Dateien austauscht und die App neu startet.
+  Abschaltbar unter **System › Aktualisierung**; dort auch „Jetzt prüfen“ und „Aktualisieren“. Ohne Schreibrechte
+  auf den App-Ordner (z. B. unter /opt) bleibt es beim Hinweis. Unter Linux an einem Testordner durchgespielt;
+  Windows und macOS sind noch ungetestet.
+- **Neueste N8-Firmware automatisch:** Jedes Release trägt jetzt `n8-gd73-firmware.json` (Version, CPS-Format,
+  Prüfsumme). Ist die Firmware dort neuer als die in der App und hat sie dasselbe CPS-Format, lädt die App sie beim
+  Start, prüft sie und bietet sie unter Firmware › flashen als „N8-Firmware x.y.z (GitHub)“ an. Braucht sie ein
+  neueres CPS, sagt die App „erst die App aktualisieren“.
+- **Releases liefen nicht mehr:** 1.0.0, 1.0.1 und 1.0.2 wurden nicht veröffentlicht, weil der macOS-Bau bei GitHub
+  abbrach und die Bedingung des Release-Schritts daran hing. Jetzt reichen Linux, Windows und die Firmware (geprüft
+  über die Dateien).
+- **Firmware 1.1.0:** wie 1.0.2, dazu die Pinfunktion für die Ladeerkennung (SYS 0x03C Bits 19/22) wie im Original.
+- Übersicht und Firmware-Seite beschreiben die Firmware jetzt richtig (sie sendet nach Freigabe im Menü);
+  Datenschutz nennt die Abfrage bei GitHub.
+
 ## 1.0.2 – 08.12.2026 – richtige Zeit, Akku, Mikrofon
 
 Nach Daniels Test von 1.0.1 (Vocoder-Test „6 ms“, Lautstärke und Kanalwahl gingen nicht) in der Originalfirmware
