@@ -69,7 +69,7 @@ Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bev
 | 2 | Art | **FM** oder **DMR** |
 | 3 | Betriebsart | **AFU** oder **FREI** (Freifunk) |
 | 4 | Lautstärke | Lautsprecher-Symbol und Stufe 0–8 |
-| 5 | Akku | Akku-Symbol (Stand wird noch nicht gemessen) |
+| 5 | Akku | drei Balken (voll) bis keiner; blinkt, wenn der Akku leer ist; beim Laden laufen die Balken durch, voll geladen stehen drei |
 | 6 | Zone | Art der Kanalliste: SIMPLEX 70CM, DMR 70CM, PMR446, PMR446 DMR; beim Ruf das Ziel |
 | 7 | Zähler | Kanal / Anzahl Kanäle |
 | 8 | Kanalnummer | klein vor dem Namen |
@@ -126,13 +126,14 @@ kommt später per CPS ins Gerät.
 | KONTAKTE | Kontaktliste (Rufzeichen, Name, ID), ▲▼ blättern |
 | SPRECHGRUPPEN | Sprechgruppen (TG und Name) |
 | SQUELCH | AUS oder Stufe 1–9 (4 = wie Originalfirmware) |
+| MIKROFON | Mikrofonverstärkung 1–6 (Vorgabe 3, Stufen wie die Originalfirmware), wirkt beim Senden |
 | SENDEN | AN / AUS – nach dem Einschalten immer AUS |
 | DISPLAY | Kontrast ▲▼, Licht mit MENU |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands (Foto hilft bei der Entwicklung) |
 | VOCODER-TEST | rechnet 5 s Sprache mit dem N8schicht-Vocoder, spielt 1 s Ton |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |
-| INFO | Firmware, Takt, Abgleich, USB, RF-Chip, Laufzeit |
+| INFO | Firmware, Zeitquelle (TAKT/APB), Abgleich, Akku (Spannung geschätzt, Messwert, LÄDT/VOLL), RF-Chip, Laufzeit; „USB“ oben, wenn verbunden |
 | AUSSCHALTEN | Gerät aus |
 
 | ![Kontakte](../screenshots/firmware/12-kontakte.png) | ![Sprechgruppen](../screenshots/firmware/13-sprechgruppen.png) | ![Info](../screenshots/firmware/10-info.png) |
@@ -172,7 +173,7 @@ melden.
 
 - DMR: Sprache wird noch nicht ausgegeben, Senden in DMR fehlt.
 - Kanalliste, Kontakte und Sprechgruppen sind fest eingebaut, bis das CPS sie schreibt.
-- Akkuanzeige ohne Messung; LED-Farben noch nicht am Gerät bestätigt.
+- Akkuspannung nur geschätzt (Schwellen wie das Original); LED-Farben noch nicht am Gerät bestätigt.
 - Die Originalfirmware lässt sich jederzeit zurückspielen (Abschnitt 2).
 
 ---

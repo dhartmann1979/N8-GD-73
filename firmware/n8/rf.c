@@ -142,7 +142,7 @@ static uint16_t tx_dac;
 static const uint8_t init_reg[] = {0x04, 0x0A, 0x1F, 0x31, 0x33, 0x34, 0x41, 0x42, 0x43, 0x44, 0x3A, 0x59, 0x47,
 				   0x4F, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x5A, 0x63};
 static const uint16_t init_val[] = {0x0FD0, 0x4C20, 0x1001, 0x0031, 0x44A5, 0x2B8B, 0x470F, 0x1036, 0x00BB, 0x07F7,
-				    0x00C3, 0x00B9, 0x7F2F, 0x2C62, 0x0094, 0x2A18, 0x0081, 0x0B02, 0x00E0, 0x8405,
+				    0x00C3, 0x0B90, 0x7F2F, 0x2C62, 0x0094, 0x2A18, 0x0081, 0x0B02, 0x00E0, 0x8405,
 				    0x0ADD, 0x3FFF};
 // Satz für 12,5 kHz (Tabellenzeile 0 der Originalfirmware), auch beim Frequenzwechsel geschrieben
 static const uint8_t band_reg[] = {0x15, 0x32, 0x3A, 0x3C, 0x3F, 0x48, 0x60, 0x62, 0x65, 0x66, 0x7F, 0x06,
@@ -255,6 +255,16 @@ static void pa_ramp(uint16_t target, int up) {
 	}
 }
 
+// Mikrofonverstärkung: Register 0x41 Bits 6:0 (Sprachpegel beim Senden), Stufen wie in der Originalfirmware
+// nachgesehen (docs/at1846s.md "Senden"); Stufe 6 zusätzlich mit kleinerem Hub (0x59).
+static const uint8_t mic_gain[6] = {0x0B, 0x0E, 0x11, 0x17, 0x1D, 0x28};
+static int mic_level = 3;
+void rf_mic(int level) {
+	if (level < 1) level = 1;
+	if (level > 6) level = 6;
+	mic_level = level;
+}
+
 int rf_tx_on(uint32_t hz, uint16_t dac) {
 	if (!present || tx_on_hz || !dac) return 0;
 	tx_on_hz = hz;
@@ -264,6 +274,9 @@ int rf_tx_on(uint32_t hz, uint16_t dac) {
 	ms(1);
 	tune(hz);
 	wr(0x30, 0x4006);
+	wr(0x41, (uint16_t)(0x4700u | mic_gain[mic_level - 1])); // Mikrofonverstärkung
+	wr(0x44, 0x0FFFu);					   // Sendepegel wie das Original im FM-Betrieb
+	wr(0x59, mic_level == 6 ? 0x0900u : 0x0A00u);		   // Hub
 	wr(0x30, 0x4046); // Sender an (Bit 6)
 	pin_out(GPIO_B, 3, 1);
 	ms(4);

@@ -69,42 +69,72 @@ uint32_t clock_setup(void) {
 
 // ───────────── Zeit ─────────────
 //
-// Der CK803 hat einen Kerntimer (CORET, 24 Bit, zählt mit dem CPU-Takt abwärts). Ob er im HR_C7000 eingebaut ist,
-// wissen wir noch nicht (die Originalfirmware nutzt ihn nicht). time_init prüft, ob er zählt. Wenn nicht, zählt
-// time_poll Schleifendurchläufe und schätzt daraus die Zeit (für Entprellen und "lang drücken" reicht das).
+// Zeitbasis (nachgesehen 08.12.2026 in der Originalfirmware, docs/originalfirmware-analyse.md "Zeitgeber"): Das
+// Original nimmt für den Systemtakt seines Betriebssystems Zeitgeber 1 des HR_C7000 (DesignWare-APB-Timer bei
+// 0x14000000, zählt mit dem APB-Takt abwärts). Bis Firmware 1.0.1 versuchten wir den CK803-Kerntimer (CORET); der
+// zählt im HR_C7000 nicht, deshalb lief die Zeit nur geschätzt (Vocoder-Test "6 ms"). Jetzt: Zeitgeber 1 frei
+// laufend, ohne Interrupt. Reihenfolge der Versuche: APB-Zeitgeber, CORET, Schleifen zählen.
 
+#define APB_HZ 42000000u // 168 MHz / 4 (CLK_DIV = 4 aus clock_setup)
 #define CPU_HZ 168000000u
-#define TICKS_PER_MS (CPU_HZ / 1000u)
 #define POLLS_PER_MS 40u // Schätzung für den Ersatzweg
 
-static int use_timer;
-static uint32_t last_val, acc, ms, polls;
+static int source; // 0 = geschätzt, 1 = CORET, 2 = APB-Zeitgeber 1
+static uint32_t last_val, acc, ms, polls, ticks_per_ms;
+
+static int apb_timer_runs(void) {
+	TIMER1_CTRL = 0;		// aus
+	TIMER1_LOAD = 0xFFFFFFFFu;	// volle 32 Bit
+	TIMER1_CTRL = (1u << 2) | 1u;	// an, frei laufend, Interrupt gesperrt
+	uint32_t a = TIMER1_VAL;
+	delay(1000);
+	uint32_t b = TIMER1_VAL;
+	return a != b;
+}
 
 void time_init(void) {
+	if (apb_timer_runs()) {
+		source = 2;
+		ticks_per_ms = APB_HZ / 1000u;
+		last_val = TIMER1_VAL;
+		return;
+	}
+	TIMER1_CTRL = 0;
 	CORET_LOAD = 0x00FFFFFFu;
 	CORET_VAL = 0;
 	CORET_CTRL = 5u; // an, CPU-Takt, ohne Interrupt
 	uint32_t a = CORET_VAL;
 	delay(1000);
 	uint32_t b = CORET_VAL;
-	use_timer = (a != b) && (CORET_CTRL & 1u);
-	last_val = CORET_VAL;
+	if ((a != b) && (CORET_CTRL & 1u)) {
+		source = 1;
+		ticks_per_ms = CPU_HZ / 1000u;
+		last_val = CORET_VAL;
+	}
 }
 
 void time_poll(void) {
-	if (use_timer) {
+	if (source == 2) {
+		uint32_t v = TIMER1_VAL;
+		acc += last_val - v; // zählt abwärts, 32 Bit
+		last_val = v;
+	} else if (source == 1) {
 		uint32_t v = CORET_VAL;
 		acc += (last_val - v) & 0x00FFFFFFu;
 		last_val = v;
-		while (acc >= TICKS_PER_MS) acc -= TICKS_PER_MS, ms++;
-	} else if (++polls >= POLLS_PER_MS) {
-		polls = 0;
-		ms++;
+	} else {
+		if (++polls >= POLLS_PER_MS) polls = 0, ms++;
+		return;
+	}
+	if (acc >= ticks_per_ms) {
+		uint32_t n = acc / ticks_per_ms;
+		ms += n;
+		acc -= n * ticks_per_ms;
 	}
 }
 
 uint32_t millis(void) { return ms; }
-int time_from_timer(void) { return use_timer; }
+int time_from_timer(void) { return source; }
 
 // Selbsthaltung lösen: B20 auf 0 (entry.S hat es beim Start auf 1 gelegt). Hängt USB am Gerät, kann es trotzdem
 // an bleiben, dann zeigt die Oberfläche einen Hinweis.

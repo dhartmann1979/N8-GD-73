@@ -9,6 +9,7 @@
 #include "cal.h"
 #include "dmr.h"
 #include "dmr_hw.h"
+#include "adc.h"
 #include "led.h"
 #include "gfx.h"
 #include "hw.h"
@@ -66,6 +67,7 @@ int main(void) {
 	if (lcd) lcd_init(ui_contrast());
 	keys_hw_init();
 	led_init();
+	adc_init();
 	ui_init(millis());
 	ui_rssi(-999); // bis der RF-Teil misst: S-Meter leer
 	stage = ST_USB;
@@ -89,7 +91,7 @@ int main(void) {
 	uint32_t tx_start = 0;
 	int ptt_prev = 0;
 
-	uint32_t next_keys = 0, next_draw = 0, next_rssi = 0, power_off_at = 0;
+	uint32_t next_keys = 0, next_draw = 0, next_rssi = 0, next_bat = 0, power_off_at = 0;
 	struct ui_status st = {0};
 	for (;;) {
 		time_poll();
@@ -135,6 +137,7 @@ int main(void) {
 			uint32_t on_ms = now - tx_start;
 			if (!ptt || on_ms >= UI_TX_LIMIT_S * 1000u) {
 				rf_tx_off(rx_hz);
+				if (audio) audio_volume(ui_volume()); // 0x44 war beim Senden auf dem Sendepegel
 				tx = ptt ? UI_TX_TIMEOUT : UI_TX_IDLE; // nach Ablauf erst PTT loslassen
 			}
 		} else if (ptt && !ptt_prev) {
@@ -151,6 +154,7 @@ int main(void) {
 				if (audio) audio_open(0);
 				sq_open = 0;
 				rx_hz = ui_freq_hz();
+				rf_mic(ui_mic());
 				tx = rf_tx_on(rx_hz, dac) ? UI_TX_ON : UI_TX_NO_RF;
 				tx_start = now;
 			}
@@ -211,6 +215,11 @@ int main(void) {
 			}
 			if (audio) audio_open(sq_open);
 			ui_squelch_open(sq_open);
+		}
+		// ── Akku einmal je Sekunde (nicht beim Senden: dort bricht die Spannung kurz ein) ──
+		if ((int32_t)(now - next_bat) >= 0 && tx != UI_TX_ON) {
+			next_bat = now + 1000;
+			ui_battery(adc_read(ADC_CH_BAT), charger_on());
 		}
 		if (lcd && (int32_t)(now - next_draw) >= 0) {
 			next_draw = now + 25; // bis 40 Bilder je Sekunde, gesendet werden nur geänderte Seiten

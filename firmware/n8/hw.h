@@ -53,6 +53,13 @@
 // Vermutete Selbsthaltung der Versorgung (Originalfirmware setzt B20 nach dem Einschalten auf 1)
 #define POWER_HOLD 20u
 
+// Zeitgeber (DesignWare-APB-Timer, 0x14000000, je Zeitgeber 0x14 Byte): +0 Ladewert, +4 aktueller Wert (zählt
+// abwärts mit dem APB-Takt), +8 Steuerung (Bit 0 an, Bit 1 periodisch, Bit 2 Interrupt gesperrt)
+#define TIMER_BASE 0x14000000u
+#define TIMER1_LOAD REG(TIMER_BASE + 0x00)
+#define TIMER1_VAL REG(TIMER_BASE + 0x04)
+#define TIMER1_CTRL REG(TIMER_BASE + 0x08)
+
 // CK803-Kerntimer (CORET), 24-Bit-Abwärtszähler mit dem CPU-Takt
 #define CORET_CTRL REG(0xE000E010u)
 #define CORET_LOAD REG(0xE000E014u)

@@ -2,6 +2,33 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.0.2 – 08.12.2026 – richtige Zeit, Akku, Mikrofon
+
+Nach Daniels Test von 1.0.1 (Vocoder-Test „6 ms“, Lautstärke und Kanalwahl gingen nicht) in der Originalfirmware
+nachgesehen und neu gebaut.
+
+- **Ursache gefunden: Die Uhr der Firmware lief falsch.** Bis 1.0.1 nahm die Firmware den Kerntimer des CK803
+  (CORET). Der zählt im HR_C7000 nicht, deshalb hat die Firmware die Zeit nur aus Schleifendurchläufen geschätzt, und
+  die Schätzung lief viel zu schnell. Folgen: Der Vocoder-Test zeigte „6 ms“ (es waren 250 Durchläufe ÷ 40), und
+  bei ▲▼ und + / − setzte die Tastenwiederholung schon nach Sekundenbruchteilen ein und lief sehr schnell. Ein
+  kurzer Druck sprang so mehrere Kanäle weiter oder die Lautstärke gleich bis 0 bzw. 8. Auch die 180-s-Sendegrenze
+  und „Ein/Aus 3 s“ waren dadurch zu kurz.
+- **Neu: Zeitgeber wie im Original.** Die Originalfirmware nimmt Zeitgeber 1 des HR_C7000 (0x14000000, zählt mit
+  dem APB-Takt 42 MHz). 1.0.2 lässt ihn frei laufen und liest ihn ohne Interrupt. Info zeigt jetzt „TAKT/APB“; nur
+  wenn er wider Erwarten nicht zählt, steht dort „TAKT/CORET“ oder „TAKT (GESCH.)“.
+- **Akku-Anzeige** oben rechts mit drei Balken, Schwellen wie im Original (ADC-Kanal 2): über 450 drei Balken,
+  411–444 zwei, 381–404 einer, 361–374 keiner, ab 354 abwärts blinkt das Symbol. Dazwischen bleibt die Stufe stehen,
+  damit nichts flackert. Gemessen wird einmal je Sekunde, beim Senden nicht.
+- **Laden:** Steckt das Ladegerät (Eingang C18 = 1, wie im Original), laufen die Balken durch; ab Messwert 481 stehen
+  drei Balken (voll). Info › Akku zeigt die geschätzte Spannung, den Messwert und „LÄDT“ bzw. „VOLL“.
+- **Mikrofonverstärkung:** Menü › Mikrofon 1–6 (Vorgabe 3), Stufen wie im Original (AT1846S 0x41). Beim Senden
+  setzt die Firmware wie das Original den Sendepegel (0x44) und den Hub (0x59); danach stellt sie die Lautstärke
+  wieder her.
+- **Fehler behoben:** In der Einschaltfolge des AT1846S stand der Hub (0x59) auf 0x00B9 statt 0x0B90 (falsch
+  abgeschrieben). Damit hätte FM fast ohne Hub gesendet.
+- Lautstärke und Kanalwahl sonst wie im Original nachgesehen: Lautstärke 0–8 schreibt Codec 0xDF und AT1846S 0x44
+  mit denselben Tabellen, in DMR nur den Codec; das passte schon.
+
 ## 1.0.1 – 08.12.2026 – Startlogo, Iconset und Banner
 
 Daniel hat das neue Erscheinungsbild freigegeben; es gilt ab jetzt überall.

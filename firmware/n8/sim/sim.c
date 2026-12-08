@@ -17,7 +17,7 @@ void keys_hw_init(void) {}
 
 static uint32_t now;
 static uint32_t held;
-static const struct ui_status st = {0x100, 1, 1, 0, 1, 0x1846, 52};
+static const struct ui_status st = {0x100, 2, 1, 0, 1, 0x1846, 52};
 
 static void shot(const char *name);
 static void tap(enum key k);
@@ -64,6 +64,7 @@ static void shot(const char *name) {
 int main(void) {
 	ui_init(now);
 	ui_cal(1, 812); // Beispielwert für die Info-Seite
+	ui_battery(430, 0); // Akku: zwei Balken (Messwert 430 = etwa 3,75 V)
 	run(100);
 	shot("01-start");
 	run(1600);
@@ -253,6 +254,20 @@ int main(void) {
 	ui_dmr(0);
 	run(500);
 	shot("26-dmr-direkt");
+
+	// Mikrofonverstärkung im Menü, Akku beim Laden und fast leer
+	tap(K_MENU);
+	menu_to("MIKROFON");
+	tap(K_MENU);
+	shot("27-menue-mikrofon");
+	tap(K_ESC);
+	ui_battery(440, 1);
+	run(700);
+	shot("28-akku-laedt");
+	ui_battery(350, 0);
+	run(1100);
+	shot("29-akku-leer");
+	ui_battery(430, 0);
 
 	press(K_POWER);
 	run(3100);

@@ -8,7 +8,7 @@
 
 struct ui_status {
 	uint32_t clock_action; // aus clock_setup
-	int timer;	       // 1 = Kerntimer zählt
+	int timer;	       // Zeitquelle: 2 = APB-Zeitgeber, 1 = Kerntimer, 0 = geschätzt
 	int usb;	       // 1 = vom Rechner konfiguriert
 	uint32_t faults;
 	int rf;		       // 1 = AT1846S antwortet
@@ -21,6 +21,7 @@ enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, 
 // Sendezustand für die Fußzeile (main.c entscheidet, ui.c zeigt an)
 enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF };
 #define UI_VOL_MAX 8
+#define UI_MIC_MAX 6 // Mikrofonverstärkung 1..6 (Stufen wie im Original, rf.c)
 #define UI_TX_LIMIT_S 180u // Freifunk: höchstens 180 s am Stück
 
 void ui_init(uint32_t now);
@@ -34,6 +35,8 @@ uint8_t ui_contrast(void);
 int ui_light(void);
 int ui_inverted(void);
 int ui_volume(void);	      // 0..8
+int ui_mic(void);	      // 1..UI_MIC_MAX
+void ui_battery(int raw, int charging); // Akku-Messwert (ADC, -1 = keiner) und Ladegerät
 int ui_squelch(void);	      // 0 = aus (immer offen), 1..9
 int ui_tx_enabled(void);      // Menü SENDEN (nach dem Einschalten immer AUS)
 int ui_tx_channel_ok(void);   // gewählter Kanal darf senden

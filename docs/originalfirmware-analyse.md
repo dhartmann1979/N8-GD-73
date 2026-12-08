@@ -259,8 +259,39 @@ In eigenen Worten, nur Abläufe und Registerwerte:
 - **Pinfunktionen der SPI-Controller:** Display und Datenflash teilen sich die Einstellung SYS 0x038 Bits 3–8 = 0
   und 0x03C Bits 3, 5, 11 (siehe Schritt 5).
 
+## Zeitgeber (nachgesehen am 08.12.2026)
+
+- Den CK803-Kerntimer (CORET, 0xE000E010) benutzt die Originalfirmware nicht; am Gerät zählt er auch nicht (Firmware
+  bis 1.0.1 hat das gezeigt: Zeit nur geschätzt).
+- Zeitgeber sind **DesignWare-APB-Timer bei 0x14000000**, je Zeitgeber 0x14 Byte: +0 Ladewert, +4 aktueller Wert,
+  +8 Steuerung, +0x0C Interrupt quittieren. Zeitgeber 1 liefert den Takt des Betriebssystems: Steuerung = 2
+  (periodisch), Ladewert = APB-Takt / Rate, dann Bit 0 an. Die Zeitgeber 2–6 bekommen dieselbe Steuerung mit eigenen
+  Ladewerten (u. a. APB/100, APB/1000, APB/8).
+- Der **APB-Takt** steht beim Original als Variable fest auf **42 000 000 Hz** (168 MHz / 4).
+- Bei 0x14030000 sitzt ein **UART** (16550-Aufbau: Teiler über LCR Bit 7, FIFO, 8N1). Für einen späteren Debug-Kanal
+  merken; die Pins sind noch nicht zugeordnet.
+
+## Akku und Laden (nachgesehen am 08.12.2026)
+
+- **ADC bei 0x140D0000.** Einrichtung: SYS 0x03C Bits 20 und 21 löschen (Pinfunktion), +0 = 0, +0 = 8, Status über
+  +0x20 = 2 löschen, bis +0x18 Bit 0 und Bits 1–5 null sind, dann +0 = 0, +0x28 = 0xA20, +0x2C = 0, +0x08 = 0,
+  +0x24 = 0. Messen: wieder warten bis frei, +0x24 = Kanalmaske (1 << Kanal), +0x14 = 1. Ergebnisse 10 Bit paarweise:
+  Kanal 0/1 in +0x30 (Bits 9:0 / 25:16), 2/3 in +0x34, 4/5 in +0x38, 6 in +0x3C.
+- **Akku = Kanal 2.** Stufen: über 450 → 3, 411–444 → 2, 381–404 → 1, 361–374 → 0, bis 354 → leer (Warnung, Symbol
+  blinkt). Werte dazwischen ändern die Stufe nicht.
+- **Ladegerät = C18** (Pin 82): 1 = steckt. Beim Laden läuft die Anzeige durch; ab Messwert **481** gilt der Akku als
+  voll. Die N8-Firmware schätzt daraus die Spannung (481 ≈ 4,2 V, also etwa 8,7 mV je Schritt).
+
+## Lautstärke und Tasten (nachgesehen am 08.12.2026)
+
+- Die Tasten + / − (B9 / B10) ändern im Original eine Stufe 0–8 (Vorgabe nach dem Rücksetzen: 8) um genau 1 je Druck,
+  zeigen kurz einen Balken und rufen dieselbe Pegelfunktion wie oben unter „NF-Weg“ auf. Die Funktion liest dabei
+  den aktuellen Kanal: Bei DMR setzt sie nur den Codec, bei FM zusätzlich AT1846S 0x44.
+- Die Tastenabfrage läuft im Original über Interrupts an B5–B8 und die Matrix; jede Taste liefert einen Code
+  (B8 = 8, B9 = 9, B10 = 10, Matrix 1–3 usw.).
+
 ## Noch offen
 
 - Pin-Funktion (Multiplexer) für SPI und Hardware-I2C, Zuordnung der beiden unbekannten I2C-Bausteine.
 - Initialisierungsfolge des AT1846S (Registerwerte) für FM-Empfang und -Senden.
-- Akkuspannung (ADC) und Tonausgabe.
+- Tonausgabe (Signaltöne).

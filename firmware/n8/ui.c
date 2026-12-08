@@ -9,6 +9,7 @@
 #include "dmr.h"
 #include "dmr_hw.h"
 #include "vocoder/voc.h"
+#include "bat.h"
 #include "gfx.h"
 #include "version.h"
 
@@ -16,7 +17,8 @@ static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel;
 static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
-static int volume = 4, squelch = 4, tx_enabled;
+static int volume = 4, squelch = 4, tx_enabled, mic = 3;
+static int bat_raw = -1, bat_lvl = 3, bat_chg; // Akku: Messwert, Stufe (bat.h), Ladegerät steckt
 static uint32_t vol_shown_at;
 static int vol_shown;
 static enum ui_tx tx_state = UI_TX_IDLE;
@@ -47,9 +49,9 @@ static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Tei
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"SENDEN", "DISPLAY",
+static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "SENDEN", "DISPLAY",
 					 "TASTENTEST", "DMR-TEST",	"VOCODER-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_LEDTEST, M_INFO, M_OFF };
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_VOCTEST, M_LEDTEST, M_INFO, M_OFF };
 static int voc_state;	      // 0 = noch nicht gemessen, 1 = läuft, 2 = Ergebnis da
 static uint32_t voc_ms, voc_hash;
 static int voc_tone;
@@ -68,6 +70,11 @@ int ui_light(void) { return light; }
 int ui_inverted(void) { return inverted; }
 int ui_volume(void) { return volume; }
 int ui_squelch(void) { return squelch; }
+int ui_mic(void) { return mic; }
+void ui_battery(int raw, int charging) {
+	bat_raw = raw, bat_chg = charging;
+	if (raw >= 0) bat_lvl = bat_level(raw, bat_lvl);
+}
 int ui_tx_enabled(void) { return tx_enabled; }
 int ui_ptt(void) { return screen == SCR_MAIN && (keys_state() & (1u << K_PTT)); }
 // Hinweis (Sendesperre, Zeit um): bleibt stehen und lässt die LED gelb blitzen, bis eine Taste ihn bestätigt
@@ -160,6 +167,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_KEYS) screen = SCR_KEYTEST;
 			if (menu_pos == M_DISPLAY) screen = SCR_DISPLAY;
 			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
+			if (menu_pos == M_MIC) mic = mic % UI_MIC_MAX + 1;
 			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
 			if (menu_pos == M_MODE) next_mode();
 			if (menu_pos == M_INFO) screen = SCR_INFO;
@@ -202,11 +210,23 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 
 // ───────────── Zeichnen ─────────────
 
+// Akku-Symbol 9 x 7 rechts in der Kopfleiste (vor dem Invertieren zeichnen): Rahmen, Kontaktnase, bis zu drei
+// Balken. Laden: Balken laufen durch, beim Laden voll: drei Balken. Leer: Rahmen blinkt.
+static uint32_t now_draw;
+static void battery_icon(int x) {
+	int lvl = bat_lvl;
+	if (bat_chg) lvl = bat_raw >= BAT_FULL_RAW ? 3 : (int)(now_draw / 500 % 4);
+	if (lvl == BAT_EMPTY && now_draw / 500 % 2) return;
+	gfx_rect(x, 1, 8, 7);
+	gfx_fill(x + 8, 3, 1, 3, 1);
+	for (int i = 0; i < lvl && i < 3; i++) gfx_fill(x + 2 + i * 2, 3, 1, 3, 1);
+}
+
 // Statuszeile: schwarzer Balken, Texte hell (invertiert)
 static void bar(const char *left, const char *mid) {
 	gfx_text(2, 1, left, 1);
 	gfx_text((128 - gfx_text_width(mid, 1)) / 2, 1, mid, 1);
-	gfx_text(128 - 2 - 5, 1, "\x07", 1); // Akku (Stand noch unbekannt)
+	battery_icon(128 - 1 - 9);
 	gfx_invert(0, 0, 128, 9);
 }
 
@@ -433,9 +453,9 @@ static void draw_main(uint32_t now) {
 	gfx_small(x + 4, 2, afu ? "AFU" : "FREI");
 	{
 		char v[2] = {(char)('0' + volume), 0};
-		gfx_small(128 - 2 - 5 - 4 - 3, 2, v); // Stufe klein, davor Lautsprecher, daneben Akku
-		gfx_text(128 - 2 - 5 - 4 - 3 - 2 - 5, 1, "\x14", 1);
-		gfx_text(128 - 2 - 5, 1, "\x07", 1);
+		gfx_small(128 - 1 - 9 - 3 - 3, 2, v); // Stufe klein, davor Lautsprecher, daneben Akku
+		gfx_text(128 - 1 - 9 - 3 - 3 - 2 - 5, 1, "\x14", 1);
+		battery_icon(128 - 1 - 9);
 	}
 	gfx_invert(0, 0, 128, 9);
 	gfx_invert(2, 1, bw, 7);
@@ -617,8 +637,8 @@ static void draw_menu(void) {
 	int top = menu_pos < MENU_ROWS ? 0 : menu_pos - MENU_ROWS + 1; // Liste rollt mit
 	for (int i = top; i < MENU_N && i < top + MENU_ROWS; i++) {
 		int y = 10 + (i - top) * 9;
-		char d[2] = {(char)('0' + squelch), 0};
-		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
+		char d[2] = {(char)('0' + squelch), 0}, m[2] = {(char)('0' + mic), 0};
+		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_TX ? (tx_enabled ? "AN" : "AUS")
 				: i == M_MODE ? (afu ? "AFU" : pmr_dmr ? "FREI DMR" : "FREI FM") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
 		if (v) gfx_text(128 - 3 - gfx_text_width(v, 1), y + 1, v, 1); // 1 Pixel Luft zur Bildlaufleiste
@@ -674,13 +694,25 @@ static void line(int y, const char *k, const char *v) {
 
 static void draw_info(const struct ui_status *st, uint32_t now) {
 	char t[12];
-	bar("INFO", "N8");
+	bar("INFO", st->usb ? "USB" : "N8");
 	line(12, "FIRMWARE", FW_VERSION);
 	gfx_fmt_hex(t, st->clock_action, 3);
-	line(21, st->timer ? "TAKT" : "TAKT (GESCH.)",
+	line(21, st->timer == 2 ? "TAKT/APB" : st->timer ? "TAKT/CORET" : "TAKT (GESCH.)",
 	     (st->clock_action & 0xC0) ? "FEHLER" : (st->clock_action & 1) ? "GESTELLT" : "OK 168MHZ");
 
-	line(30 + 9, "USB", st->usb ? "VERBUNDEN" : "-");
+	{ // Akku: geschätzte Spannung, Messwert, Laden
+		char b[20] = "-";
+		if (bat_raw >= 0) {
+			uint32_t mv = bat_mv(bat_raw);
+			gfx_fmt_fixed(b, (mv + 5) / 10, 2);
+			append(b, "V ");
+			char r[6];
+			gfx_fmt_uint(r, (uint32_t)bat_raw);
+			append(b, r);
+		}
+		if (bat_chg) append(b, bat_raw >= BAT_FULL_RAW ? " VOLL" : " L\x01DT");
+		line(30 + 9, "AKKU", b);
+	}
 	if (st->rf) {
 		char r[16] = "AT";
 		gfx_fmt_hex(r + 2, st->rf_id, 4);
@@ -795,6 +827,7 @@ static void draw_off(uint32_t now) {
 }
 
 void ui_draw(const struct ui_status *st, uint32_t now) {
+	now_draw = now;
 	gfx_clear();
 	switch (screen) {
 	case SCR_BOOT: draw_boot(); break;
