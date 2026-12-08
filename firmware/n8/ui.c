@@ -12,7 +12,7 @@ static enum ui_screen screen = SCR_BOOT;
 static uint32_t boot_at, off_at;
 static int menu_pos, afu = 1, channel, tx_blocked;
 static uint8_t contrast = 26; // am GD-73 ausprobiert (Daniel, 08.12.2026); Originalfirmware: 28 (0x1C)
-static int light = 1, inverted;
+static int light = 1, inverted, speaker = 1;
 static enum ui_request request;
 static enum key last_key = K_COUNT;
 static enum key_event last_ev;
@@ -23,7 +23,7 @@ static const char *const afu_name[] = {"ANRUF 70CM", "SIMPLEX", "SIMPLEX", "RELA
 #define AFU_N (int)(sizeof afu_ch / sizeof afu_ch[0])
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"TASTENTEST", "DISPLAY", "INFO", "AUSSCHALTEN"};
+static const char *const menu_items[] = {"TASTENTEST", "DISPLAY", "LAUTSPRECHER", "INFO", "AUSSCHALTEN"};
 #define MENU_N (int)(sizeof menu_items / sizeof menu_items[0])
 
 void ui_show(enum ui_screen s) { screen = s; }
@@ -35,6 +35,7 @@ enum ui_request ui_take_request(void) {
 uint8_t ui_contrast(void) { return contrast; }
 int ui_light(void) { return light; }
 int ui_inverted(void) { return inverted; }
+int ui_speaker(void) { return speaker; }
 
 void ui_init(uint32_t now) {
 	boot_at = now;
@@ -82,8 +83,9 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 		if (k == K_MENU && e == KE_PRESS) {
 			if (menu_pos == 0) screen = SCR_KEYTEST;
 			if (menu_pos == 1) screen = SCR_DISPLAY;
-			if (menu_pos == 2) screen = SCR_INFO;
-			if (menu_pos == 3) power_off(now);
+			if (menu_pos == 2) speaker = !speaker, request = UI_REQ_SPEAKER;
+			if (menu_pos == 3) screen = SCR_INFO;
+			if (menu_pos == 4) power_off(now);
 		}
 		break;
 	case SCR_KEYTEST: // ESC lang drücken beendet, damit ESC selbst testbar bleibt
@@ -208,14 +210,19 @@ static void draw_main(uint32_t now) {
 
 void ui_rssi(int dbm) { rssi_now = dbm; }
 
+uint32_t ui_freq_hz(void) {
+	return afu ? afu_ch[channel] * 1000u : 446006250u + 12500u * (uint32_t)channel;
+}
+
 static void draw_menu(void) {
 	bar("MENU", "N8");
 	for (int i = 0; i < MENU_N; i++) {
-		int y = 12 + i * 11;
+		int y = 11 + i * 9;
 		gfx_text(10, y + 1, menu_items[i], 1);
+		if (i == 2) gfx_text(128 - 2 - gfx_text_width(speaker ? "AN" : "AUS", 1), y + 1, speaker ? "AN" : "AUS", 1);
 		if (i == menu_pos) {
 			gfx_text(2, y + 1, "\x06", 1);
-			gfx_invert(0, y - 1, 128, 10);
+			gfx_invert(0, y, 128, 9);
 		}
 	}
 	gfx_text(2, 56, "\x04\x05 WAHL  MENU OK  ESC", 1);
@@ -269,11 +276,21 @@ static void draw_info(const struct ui_status *st, uint32_t now) {
 	gfx_fmt_hex(t, st->clock_action, 3);
 	line(21, "TAKT", (st->clock_action & 0xC0) ? "FEHLER" : (st->clock_action & 1) ? "GESTELLT" : "OK 168MHZ");
 	line(30, "ZEIT", st->timer ? "KERNTIMER" : "GESCH\x01TZT");
-	line(39, "USB", st->usb ? "VERBUNDEN" : "-");
-	gfx_fmt_uint(t, now / 1000);
-	line(48, "LAUFZEIT S", t);
-	gfx_fmt_uint(t, st->faults);
-	line(56, "AUSNAHMEN", t);
+	line(30 + 9, "USB", st->usb ? "VERBUNDEN" : "-");
+	if (st->rf) {
+		char r[16] = "AT";
+		gfx_fmt_hex(r + 2, st->rf_id, 4);
+		int n = 6;
+		r[n++] = ' ', r[n++] = 'R';
+		gfx_fmt_uint(r + n, st->rssi_raw < 0 ? 0 : (uint32_t)st->rssi_raw);
+		line(48, "RF", r);
+	} else {
+		line(48, "RF", "KEINE ANTWORT");
+	}
+	char u[16] = "LAUF ", v[16] = "AUSN. ";
+	gfx_fmt_uint(u + 5, now / 1000);
+	gfx_fmt_uint(v + 6, st->faults);
+	line(56, u, v);
 }
 
 static void draw_off(uint32_t now) {

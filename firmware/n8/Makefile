@@ -15,7 +15,7 @@ CFLAGS := -mcpu=ck803s -mlittle-endian -mno-high-registers -msoft-float -Os -std
 	-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -fno-common
 LDFLAGS := -nostdlib -nostartfiles -T n8.ld -Wl,--gc-sections -Wl,-Map=$(B)/n8-gd73.map -Wl,--no-warn-rwx-segments
 
-SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c
+SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c
 HDR := $(wildcard *.h) font.h
 
 all: $(B)/n8-gd73.bin

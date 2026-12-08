@@ -9,10 +9,11 @@
 #include "hw.h"
 #include "keys.h"
 #include "lcd.h"
+#include "rf.h"
 #include "ui.h"
 #include "usb.h"
 
-enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RUN = 5 };
+enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5 };
 
 volatile uint32_t fw_faults, fw_fault_vec, fw_fault_pc, fw_fault_stage;
 static volatile uint32_t stage;
@@ -47,12 +48,15 @@ int main(void) {
 	if (lcd) lcd_init(ui_contrast());
 	keys_hw_init();
 	ui_init(millis());
-	ui_rssi(-999); // noch kein RF-Teil: S-Meter leer
+	ui_rssi(-999); // bis der RF-Teil misst: S-Meter leer
 	stage = ST_USB;
 	if (!skip(ST_USB)) usb_init();
+	stage = ST_RF;
+	int rf = !skip(ST_RF) && rf_init();
+	uint32_t rx_hz = 0;
 	stage = ST_RUN;
 
-	uint32_t next_keys = 0, next_draw = 0, power_off_at = 0;
+	uint32_t next_keys = 0, next_draw = 0, next_rssi = 0, power_off_at = 0;
 	struct ui_status st = {0};
 	for (;;) {
 		time_poll();
@@ -72,6 +76,9 @@ int main(void) {
 			case UI_REQ_LIGHT:
 				if (lcd) lcd_light(ui_light());
 				break;
+			case UI_REQ_SPEAKER:
+				if (rf) rf_speaker(ui_speaker());
+				break;
 			case UI_REQ_INVERT:
 				if (lcd) lcd_invert(ui_inverted());
 				break;
@@ -86,12 +93,23 @@ int main(void) {
 				power_off();
 			}
 		}
+		if (rf && ui_freq_hz() != rx_hz) {
+			rx_hz = ui_freq_hz();
+			rf_rx(rx_hz); // nur Empfang
+		}
+		if (rf && (int32_t)(now - next_rssi) >= 0) {
+			next_rssi = now + 50; // S-Meter 20-mal je Sekunde
+			st.rssi_raw = rf_rssi_raw();
+			ui_rssi(st.rssi_raw < 0 ? -999 : st.rssi_raw - 135);
+		}
 		if (lcd && (int32_t)(now - next_draw) >= 0) {
 			next_draw = now + 25; // bis 40 Bilder je Sekunde, gesendet werden nur geänderte Seiten
 			st.clock_action = clock_action;
 			st.timer = time_from_timer();
 			st.usb = usb_configured();
 			st.faults = fw_faults;
+			st.rf = rf;
+			st.rf_id = rf_id();
 			ui_draw(&st, now);
 			lcd_flush();
 		}

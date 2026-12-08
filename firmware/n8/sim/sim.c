@@ -13,7 +13,7 @@ void keys_hw_init(void) {}
 
 static uint32_t now;
 static uint32_t held;
-static const struct ui_status st = {0x100, 1, 1, 0};
+static const struct ui_status st = {0x100, 1, 1, 0, 1, 0x1846, 52};
 
 static void run(uint32_t ms) {
 	for (uint32_t i = 0; i < ms; i += 5) {
@@ -81,6 +81,7 @@ int main(void) {
 	tap(K_MENU);
 	shot("07-display");
 	tap(K_ESC);
+	tap(K_DOWN);
 	tap(K_DOWN);
 	tap(K_MENU);
 	run(61000);

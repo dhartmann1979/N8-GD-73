@@ -88,15 +88,15 @@ Bisher gesichert (Details: [docs/hardware-gd73.md](docs/hardware-gd73.md)):
 
 Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://github.com/dhartmann1979/N8-GD-73/releases). Jede neue Version in `VERSION` erscheint dort automatisch als Release, mit Download-Tabelle, Änderungen und Screenshots.
 
-Direkt zur aktuellen Version **0.6.3**:
+Direkt zur aktuellen Version **0.6.4**:
 
 | System | Download |
 |---|---|
-| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.3/N8-GD-73-windows-x64.zip) |
-| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.3/N8-GD-73-linux-x64.tar.gz) |
-| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.3/N8-GD-73-macos.zip) |
-| N8-Firmware fürs GD-73 (ohne Funk) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.3/n8-gd73.bin) |
-| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.3/n8-gd73-sonde.bin) |
+| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.4/N8-GD-73-windows-x64.zip) |
+| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.4/N8-GD-73-linux-x64.tar.gz) |
+| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.4/N8-GD-73-macos.zip) |
+| N8-Firmware fürs GD-73 (ohne Funk) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.4/n8-gd73.bin) |
+| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v0.6.4/n8-gd73-sonde.bin) |
 
 | System | Was zusätzlich nötig ist |
 |---|---|

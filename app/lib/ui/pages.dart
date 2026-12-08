@@ -259,7 +259,7 @@ class FlashPage extends StatelessWidget {
                 ),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.nightlight_round),
-                label: const Text('N8-Firmware 0.4 (Test)'),
+                label: const Text('N8-Firmware 0.5 (Test)'),
                 onPressed: s.busy ? null : s.useN8,
               ),
               OutlinedButton.icon(
@@ -286,8 +286,8 @@ class FlashPage extends StatelessWidget {
             if (f != null && f.isN8)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: N8Note('Das ist die eigene N8-GD-73-Firmware (erster Stand): Startbild, Kanal und Frequenz, '
-                    'Menü, Tastentest, Kontrast und Licht, Info. Sie funkt noch nicht, PTT zeigt „Senden gesperrt“. '
+                child: N8Note('Das ist die eigene N8-GD-73-Firmware: Startbild, Kanal und Frequenz, Empfang (FM) mit '
+                    'S-Meter, Menü, Tastentest, Kontrast und Licht, Info. Sie sendet noch nicht, PTT zeigt „Senden gesperrt“. '
                     'Per USB meldet sie sich wie die Sonde, die App kann also weiter Register und Pins lesen. '
                     'Zurück zur Originalfirmware: PTT halten, einschalten, v1.06 schreiben.',
                     icon: Icons.nightlight_round),

@@ -2,6 +2,20 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 0.6.4 – 08.12.2026 – N8-Firmware 0.5: Empfang mit Live-S-Meter
+
+Weiter aus der Originalfirmware nachgesehen ([docs/at1846s.md](docs/at1846s.md)): I2C-Ablauf zum AT1846S,
+Frequenzformel (Hz / 62,5 in 0x29/0x2A), Empfang (0x30 = 0x40A6), Kanalbandbreiten-Satz, RSSI (0x1B Bits 15:8),
+Antennenweg (Empfang B2 = 0, B3 = 0, B4 = 1), NF-Verstärker B18. Korrigiert: 0x04 = 0x0FD0, 0x31 = 0x0031.
+
+Firmware 0.5:
+- **Empfang (FM)** auf dem gewählten Kanal (AFU-Liste bzw. PMR446), Frequenzwechsel mit ▲▼.
+- **Live-S-Meter** aus dem RSSI, 20-mal je Sekunde, Spitzenwert-Marke. Die dBm-Umrechnung ist vorläufig.
+- **Menü › Lautsprecher** schaltet den NF-Verstärker (B18).
+- **Info:** Chip-Kennung des AT1846S und RSSI-Rohwert.
+- **Sicher:** Der Sender wird nie eingeschaltet (B2/B3 = 0, 0x30 Bit 6 = 0), PTT zeigt weiter „Senden gesperrt“.
+
+
 ## 0.6.3 – 08.12.2026 – N8-Firmware 0.4: Display gut lesbar
 
 Test von 0.3: Mit Licht auf B17 und B27 und **Kontrast 26** ist das Display gut lesbar (Daniel). Invertieren war
