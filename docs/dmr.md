@@ -98,6 +98,31 @@ bekannten Signal (Relais oder Hotspot) fotografieren.
 
 ![DMR-Test](screenshots/firmware/19-dmr-test.png)
 
+## Empfang ab 1.6.0: Schicht-2-Modem nach RadioFoundry
+
+Ab Firmware 1.6.0 steuert `firmware/n8/dmr_hw.c` das Basisband so, wie es
+[RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) (MIT) auf seinen HR_C7000-Geräten tut. Dort ist der
+Ablauf an mehreren Funkgeräten gemessen (`docs/spec/modem-hrc7000.md` 2, 4, 5). Übernommen und für unsere
+Hauptschleife ohne Unterbrechungen angepasst (Lizenzhinweis in `firmware/n8/THIRD_PARTY.md`):
+
+- **Grundeinstellung einmal:** Synchronwörter, Schwellen, CRC/RS-Masken, Systemunterbrechungen 0x39C = 0x1187F,
+  RF_MODE 0x104 = 0x03269860, RF_CONTROL 0x110 = 0x00041F1A, Empfangsverzögerung 0x1B4 = 0x36B0, die
+  Freigabebits (Bit 31) auch für die **TDMA-Direktsynchronwörter** 1 und 2 (ohne sie erkennt der Chip Direktbetrieb
+  mit TDMA-Sync nie).
+- **Jeder Farbcode:** LOCAL_CC 0x384 Bit 8 und RF_MODE Bit 12 aus (feste Sync-Schwelle).
+- **Empfang starten/neu starten:** WORK_MODE 0x80 → 0x6E, VOICE_EMB_CTRL 0x388 = 2, LAYER2_CONTROL 0x400 = 0xC0,
+  SLOTON 0x404 = 0, TXRX 0x408 = 0xC00000 dann 0x40, SLOTON = 5. Neustart, wenn nach Empfang 390 ms nichts
+  Brauchbares kommt oder 600 ms lang nur Schlitztakt ohne Burst.
+- **Je Empfangszeitschlitz** (0x3B0 Bit 0/1, quittiert durch Schreiben): LAYER2_STATUS 0x41C Bit 30 nennt den
+  kommenden Schlitz; läuft dort ein Ruf, **TXRX = 0x8040** (Sprachzugriff), sonst 0x40. Ohne dieses Bit schreibt der
+  Chip den Sprachspeicher nicht neu (bis 1.5.x fehlte das, daher keine Sprache).
+- **Systemliste 0x398** (quittiert über 0x3A0): Bit 3 = Burst entschlüsselt → RX_TYPE_INFO 0x390 lesen
+  (Bits 14:12 Sprachburst A–F, 11:8 Datentyp, 19 Chip-Schlitz, 25/29 Fehler bei LC); Sprache = 27 Byte aus
+  0x16000960, LC-Kopf/Ende = 12 Byte aus 0x160004B0. Bit 2 = eingebettete LC (Late Entry) → 9 Byte aus 0x160004B0
+  (Talker Alias, GPS).
+- **DMR-TEST** zeigt jetzt RX_TYPE_INFO, LAYER2_STATUS, SPRACHE (Bursts/Rahmen/Fehler), IRQ (TX-Schlitz,
+  RX-Schlitz, Systemliste, Neustarts) und LC/Fehler mit Farbcode.
+
 ## Was noch fehlt
 
 1. **DMR-Basisband am Gerät bestätigen** (Menü › DMR-Test), dann Zeitschlitz-Auswahl, Embedded LC (Talker

@@ -7,19 +7,63 @@
 #include "hw.h"
 #include "rf.h"
 
-static int level = 4, open_ = -1, route_codec, pcm_on;
+static int level = 4, open_ = -1, route_codec, pcm_on, fm_c7000 = 1, fm_on, tx_on;
 
 // B18 wählt die Tonquelle für den Lautsprecherverstärker (nachgesehen 08.12. spät): 1 = analog vom AT1846S (FM),
 // 0 = Ton aus dem HR_C7000 (DMR-Sprache, Pieptöne). Die Originalfirmware legt B18 beim Start und bei jedem
 // FM-Kanal auf 1, bei DMR-Kanälen und während eines Pieptons auf 0. Bis 1.3.0 stand B18 bei FM falsch auf 0.
-static void route_apply(void) { pin_out(GPIO_B, ROUTE_PIN, (route_codec || pcm_on) ? 0 : 1); }
+// Beim FM-Senden immer B18 = 1 wie im Original (das Mikrofon erreicht den AT1846S so; mit B18 = 1 kam am Gerät
+// Mikrofonton an)
+static void route_apply(void) {
+	int codec = route_codec || pcm_on || (fm_c7000 && !tx_on);
+	if (tx_on) codec = route_codec;
+	pin_out(GPIO_B, ROUTE_PIN, codec ? 0 : 1);
+}
+
+void audio_tx(int on) {
+	tx_on = on;
+	route_apply();
+}
+
+// FM-Empfang über den HR_C7000 (nach RadioFoundry hrc7000_fm_rx, MIT; dort am DM-32 gemessen): der AT1846S liefert
+// seine NF an den Analogeingang des HR_C7000 (B18 = 0, wie bei DMR), der HR_C7000 läuft im FM-Betrieb
+// (WORK_MODE = 0x80; das Original setzt bei FM-Kanälen ebenfalls WORK_MODE Bit 7) und spielt die NF über den Codec
+// ab (AUDIO_CONTROL Bit 6). Damit regelt die Lautstärke über den Codec (0xDF) wie im Original. Über Menü › FM-TON
+// lässt sich der direkte Weg (B18 = 1, NF vom AT1846S zum Verstärker) wählen.
+#define FM_BANDWIDTH REG(SYS + 0x500)
+#define FM_DEV_COEF REG(SYS + 0x504)
+#define FM_PTT REG(SYS + 0x560)
+#define WORK_MODE REG(SYS + 0x100)
+static void fm_apply(void) {
+	if (fm_on) {
+		FM_BANDWIDTH = 0x40; // 12,5 kHz, Bandpass an
+		FM_DEV_COEF = 0x40A25;
+		FM_PTT = 0;
+		WORK_MODE = 0x80;
+		if (fm_c7000) SYS_080 |= 1u << 6;
+		else SYS_080 &= ~(1u << 6);
+	} else {
+		SYS_080 &= ~(1u << 6);
+	}
+	route_apply();
+}
+
+void audio_fm(int on) {
+	fm_on = on;
+	fm_apply();
+}
+
+void audio_fm_c7000(int on) {
+	fm_c7000 = on;
+	fm_apply();
+}
 
 void audio_route(int codec) {
 	route_codec = codec;
 	route_apply();
 }
 
-int audio_route_analog(void) { return !(route_codec || pcm_on); }
+int audio_route_analog(void) { return !(route_codec || pcm_on || fm_c7000); }
 
 static void ms(uint32_t n) { delay(40000u * n); }
 

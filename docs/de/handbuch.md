@@ -132,11 +132,12 @@ kommt später per CPS ins Gerät.
 | SPRECHGRUPPEN | Sprechgruppen (TG und Name) |
 | SQUELCH | AUS oder Stufe 1–9 (4 = wie Originalfirmware) |
 | MIKROFON | Mikrofonverstärkung 1–6 (Vorgabe 3, Stufen wie die Originalfirmware), wirkt beim Senden |
+| FM-TON | Weg der FM-NF: C7000 (Vorgabe, über den HR_C7000 und seinen Codec, Lautstärke regelbar) oder ANALOG (direkt vom Funkchip zum Verstärker) |
 | LEISTUNG | 0.5W, 0.8W, 1W, 1.5W, 2W (MENU schaltet weiter). 0,5 W und 2 W kommen aus dem Abgleich des Geräts, die Stufen dazwischen sind gerechnet. Im Freifunk fest 0,5 W |
 | SENDEN | AN / AUS – nach dem Einschalten immer AUS |
 | DISPLAY | MENU wählt die Zeile, ▲▼ ändert: Kontrast (0–63) und „LICHT AUS NACH“ (AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN, 2 MIN, IMMER AN; Vorgabe 10 S). Jede Taste, Empfang, Senden und Hinweise schalten das Licht wieder an. |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
-| DMR-TEST | Rohwerte des DMR-Basisbands, Zeile SPRACHE = geholte Bursts / dekodierte Rahmen / davon fehlerhaft (Foto hilft bei der Entwicklung) |
+| DMR-TEST | Rohwerte des DMR-Basisbands: letzter Burst (390), Schlitzstatus (41C), SPRACHE = Bursts / Rahmen / Fehler, IRQ = TX-Schlitz / RX-Schlitz / Systemliste / Neustarts, LC/Fehler mit Farbcode |
 | CODEC-TEST | zeigt, ob der DMR-Codec aus v1.06 mitgeschrieben wurde (SLOT), ob der Sicherheitschip des Geräts antwortet (CHIP 0X7A), das Ergebnis der Echtheitsprüfung und eine Probe des Decoders (DEKODER: Zeit für 200 ms Sprache, Fehler, Spitzenwert) |
 | AUDIO-TEST | schaltet Tonquelle B18 (CPU statt AT1846S), Audioschalter, Stummschaltung, RF-NF, 440-Hz-Ton laufend nachgefüllt (TON TAKT A0, zeigt AN HW oder AN UHR) und fester 1-kHz-Ton im Wiedergabepuffer (TON PUFFER A0) – beide schalten den Lautsprecher selbst ein – und Codec-Bit einzeln (▲▼ wählen, MENU schalten, P1 alle) |
 | LED-TEST | schaltet die LED-Pins einzeln (Farbzuordnung prüfen) |

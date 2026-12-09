@@ -117,6 +117,9 @@ int main(void) {
 			case UI_REQ_VOLUME:
 				if (audio) audio_volume(ui_volume());
 				break;
+			case UI_REQ_FMAUDIO:
+				if (audio) audio_fm_c7000(!ui_fm_analog());
+				break;
 			case UI_REQ_INVERT:
 				if (lcd) lcd_invert(ui_inverted());
 				break;
@@ -140,7 +143,7 @@ int main(void) {
 			uint32_t on_ms = now - tx_start;
 			if (!ptt || on_ms >= UI_TX_LIMIT_S * 1000u) {
 				rf_tx_off(rx_hz);
-				if (audio) audio_volume(ui_volume()); // 0x44 war beim Senden auf dem Sendepegel
+				if (audio) audio_tx(0), audio_volume(ui_volume()); // 0x44 war beim Senden auf dem Sendepegel
 				tx = ptt ? UI_TX_TIMEOUT : UI_TX_IDLE; // nach Ablauf erst PTT loslassen
 			}
 		} else if (ptt && !ptt_prev) {
@@ -158,7 +161,9 @@ int main(void) {
 				sq_open = 0;
 				rx_hz = ui_freq_hz();
 				rf_mic(ui_mic());
+				if (audio) audio_tx(1);
 				tx = rf_tx_on(rx_hz, dac) ? UI_TX_ON : UI_TX_NO_RF;
+				if (tx != UI_TX_ON && audio) audio_tx(0);
 				tx_start = now;
 			}
 		} else if (!ptt) {
@@ -184,35 +189,35 @@ int main(void) {
 			rf_rx(rx_hz);
 			if (audio) audio_route(dmr_ch); // B18: FM analog, DMR aus dem Prozessor (wie Original)
 			if (dmr_ch) {
-				if (audio) audio_open(0); // kein Vocoder bisher: Lautsprecher bleibt zu
+				if (audio) audio_fm(0);
 				dmr_hw_start(ui_channel_cc());
 				ui_dmr_raw(&dmr_raw);
 			} else {
 				ui_dmr_raw(0);
-				if (audio) audio_volume(ui_volume()); // 0x44 im AT1846S wieder auf die Lautstärke
+				if (audio) audio_fm(1), audio_volume(ui_volume()); // HR_C7000 im FM-Betrieb, 0x44 wieder auf die Lautstärke
 			}
 			ui_cal(cal_ok(), cal_pa_low(rx_hz));
 		}
 		// ── DMR: Basisband abfragen, LC an die Anzeige ──
 		if (dmr_hw_active()) {
-			if (dmr_hw_poll(&dmr_raw)) {
+			int ev = dmr_hw_poll(&dmr_raw, now);
+			if (ev & DMR_HW_LC) {
 				dmr_lc(&dmr_call, dmr_raw.lc, now);
 				ui_dmr(&dmr_call);
-			} else if (dmr_call.active && now - dmr_call.last_ms > 1000) {
-				dmr_call_end(&dmr_call, now);
 			}
-			// Sprache: während eines Rufs dekodieren und abspielen (Codec aus der Spenderfirmware)
-			// Sprache läuft, solange ein Ruf erkannt ist ODER das Basisband Rahmen meldet (Unterbrechungsbits in
-			// 0x3B0): so spielt die Sprache auch, wenn die Kopfdaten (LC) nicht gelesen werden konnten.
-			static uint32_t irq_sum_prev, irq_at;
-			uint32_t irq_sum = dmr_raw.n_irq[0] + dmr_raw.n_irq[1] + dmr_raw.n_irq[2] + dmr_raw.n_irq[3];
-			if (irq_sum != irq_sum_prev) irq_sum_prev = irq_sum, irq_at = now ? now : 1;
-			int frames = irq_at && now - irq_at < 400;
-			if (!frames) irq_at = 0;
-			int want = (dmr_call.active || frames) && tx != UI_TX_ON;
+			if ((ev & DMR_HW_END) && dmr_call.active) {
+				dmr_call_end(&dmr_call, now);
+				ui_dmr(&dmr_call);
+			} else if (dmr_call.active && !dmr_hw_in_call() && now - dmr_call.last_ms > 1000) {
+				dmr_call_end(&dmr_call, now);
+				ui_dmr(&dmr_call);
+			}
+			// Sprache: solange auf einem Schlitz ein Ruf mit Sprache läuft (auch ohne gelesene LC), Codec aus der
+			// Spenderfirmware dekodiert, über den Wiedergabepuffer
+			int want = dmr_hw_in_call() && tx != UI_TX_ON;
 			if (audio && want && !voice_active()) voice_start();
 			if (voice_active() && !want) voice_stop();
-			voice_poll(irq_sum, now);
+			voice_poll(now);
 			voice_stats(&dmr_raw.v_bursts, &dmr_raw.v_frames, &dmr_raw.v_err);
 		} else if (voice_active()) {
 			voice_stop();

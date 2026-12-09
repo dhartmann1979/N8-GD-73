@@ -19,7 +19,7 @@ static int menu_pos, afu = 1, channel;
 static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
 static int sq_thr_now, at_mode;
 void ui_audio_mode(int m) { at_mode = m; }
-static int volume = 4, squelch = 4, tx_enabled, mic = 3;
+static int volume = 4, squelch = 4, tx_enabled, mic = 3, fm_analog;
 static int bat_raw = -1, bat_lvl = 3, bat_chg; // Akku: Messwert, Stufe (bat.h), Ladegerät steckt
 static uint32_t vol_shown_at;
 static int vol_shown;
@@ -57,9 +57,9 @@ static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Tei
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
-static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "LEISTUNG", "SENDEN", "DISPLAY",
+static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "FM-TON", "LEISTUNG", "SENDEN", "DISPLAY",
 					 "TASTENTEST", "DMR-TEST",	"CODEC-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_POWER, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_CODECTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_FMAUDIO, M_POWER, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_CODECTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
 static int codec_state; // 0 = noch nicht geprüft, 1 = läuft, 2 = Ergebnis da
 static struct ui_codec codec_res;
 static const struct dmr_hw_raw *dmr_raw; // Rohwerte des DMR-Basisbands (nur am Gerät)
@@ -78,6 +78,7 @@ int ui_inverted(void) { return inverted; }
 int ui_volume(void) { return volume; }
 int ui_squelch(void) { return squelch; }
 int ui_mic(void) { return mic; }
+int ui_fm_analog(void) { return fm_analog; }
 // Sendeleistung: Stufen zwischen den beiden Abgleich-Tabellen des Geräts (0,5 W und 2 W); Freifunk immer Stufe 0
 static int power;
 static const char *const power_names[UI_POWER_N] = {"0.5W", "0.8W", "1W", "1.5W", "2W"};
@@ -207,6 +208,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_DISPLAY) screen = SCR_DISPLAY;
 			if (menu_pos == M_SQUELCH) squelch = (squelch + 1) % 10;
 			if (menu_pos == M_MIC) mic = mic % UI_MIC_MAX + 1;
+			if (menu_pos == M_FMAUDIO) fm_analog = !fm_analog, request = UI_REQ_FMAUDIO;
 			if (menu_pos == M_POWER && afu) power = (power + 1) % UI_POWER_N; // Freifunk: fest 0,5 W
 			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
 			if (menu_pos == M_MODE) next_mode();
@@ -725,7 +727,7 @@ static void draw_menu(void) {
 	for (int i = top; i < MENU_N && i < top + MENU_ROWS; i++) {
 		int y = 10 + (i - top) * 9;
 		char d[2] = {(char)('0' + squelch), 0}, m[2] = {(char)('0' + mic), 0};
-		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_POWER ? (afu ? power_text() : "0.5W FEST") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
+		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_FMAUDIO ? (fm_analog ? "ANALOG" : "C7000") : i == M_POWER ? (afu ? power_text() : "0.5W FEST") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
 				: i == M_MODE ? (afu ? "AFU" : pmr_dmr ? "FREI DMR" : "FREI FM") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
 		if (v) gfx_text(128 - 3 - gfx_text_width(v, 1), y + 1, v, 1); // 1 Pixel Luft zur Bildlaufleiste
@@ -869,8 +871,9 @@ static void draw_dmrtest(void) {
 	}
 	// Unterbrechungen je Bit, gekürzt auf 3 Stellen
 	char *p = t;
+	const uint32_t cnt[4] = {r->n_irq[0], r->n_irq[1], r->n_irq[2], r->n_restart}; // TX-/RX-Schlitz, System, Neustarts
 	for (int b = 0; b < 4; b++) {
-		gfx_fmt_uint(p, r->n_irq[b] % 1000u);
+		gfx_fmt_uint(p, cnt[b] % 1000u);
 		while (*p) p++;
 		*p++ = ' ';
 	}

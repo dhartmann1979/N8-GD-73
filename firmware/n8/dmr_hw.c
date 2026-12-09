@@ -1,120 +1,243 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
+// Portions adapted from RadioFoundry (MIT, Copyright (c) 2026 The RadioFoundry Authors):
+// drivers/modem/hrc7000/hrc7000.c (power-on DMR set-up) and hrc7000_dmr.c (receive restart, per-slot voice flag,
+// deframe handling), see docs/spec/modem-hrc7000.md there. The MIT notice is in THIRD_PARTY.md.
 //
-// DMR-Basisband im HR_C7000: Empfang einschalten und abfragen. Werte und Reihenfolge wie in der Originalfirmware
-// (eigene Worte in docs/dmr.md, Abschnitt „Basisband“). Alles, was die Originalfirmware abhängig von unbekannten
-// Kanaleinstellungen macht, nimmt hier die Variante „normaler Kanal, MS- und BS-Synchronwort, jeder Farbcode“.
+// DMR-Basisband im HR_C7000 als Schicht-2-Modem, ohne Unterbrechungen: die Hauptschleife fragt die
+// Unterbrechungsquellen ab (Zeitschlitz in 0x3B0 Bits 0/1, Systemliste 0x398) und reagiert wie die Handler von
+// RadioFoundry. Wichtig für die Sprache: in jedem Empfangszeitschlitz, auf dem ein Ruf läuft, TXRX_CTRL = 0x8040
+// (Sprachzugriff), sonst lässt der Chip den Sprachspeicher 0x16000960 unverändert.
 #include "dmr_hw.h"
 #include "hw.h"
 
 #define D(o) REG(SYS + (o))
-#define RXBUF ((volatile uint8_t *)(uintptr_t)0x160004B0u)
+#define BUF8(o) (*(volatile uint8_t *)(uintptr_t)(0x16000000u + (o)))
 
-// Register, die dmr_hw_start ändert; dmr_hw_stop schreibt die alten Werte zurück.
-static const uint16_t saved_regs[] = {
-	0x000, 0x070, 0x074, 0x084, 0x100, 0x104, 0x10C, 0x110, 0x120, 0x12C, 0x130, 0x134, 0x138, 0x13C, 0x140,
-	0x144, 0x148, 0x14C, 0x150, 0x154, 0x158, 0x15C, 0x160, 0x168, 0x1B0, 0x1B4, 0x350, 0x354, 0x358, 0x35C,
-	0x360, 0x364, 0x368, 0x36C, 0x370, 0x374, 0x378, 0x37C, 0x380, 0x384, 0x388, 0x38C, 0x39C, 0x400, 0x404,
-	0x408, 0x424,
-};
-#define N_SAVED (int)(sizeof saved_regs / sizeof saved_regs[0])
-static uint32_t saved[N_SAVED];
-static int active;
-static uint8_t last_lc[12];
+#define RF_MODE 0x104u
+#define RF_CONTROL 0x110u
+#define DEV_LIMITER 0x118u
+#define WORK_MODE 0x100u
+#define LOCAL_CC 0x384u
+#define VOICE_EMB_CTRL 0x388u
+#define RX_TYPE_INFO 0x390u
+#define SYS_LIST 0x398u
+#define SYS_MASK 0x39Cu
+#define SYS_CLEAR 0x3A0u
+#define INT_CLEAR 0x3B0u
+#define L2_CONTROL 0x400u
+#define L2_SLOTON 0x404u
+#define L2_TXRX 0x408u
+#define L2_STATUS 0x41Cu
+#define RX_RAM 0x4B0u
+#define VOICE_RAM 0x960u
 
-// Synchronwörter (48 Bit, je zwei 24-Bit-Hälften) nach ETSI TS 102 361-1, Tabelle 9.2; Platz wie im Original.
-static const uint32_t sync_words[14] = {
-	0xD5D7F7, 0x7FD757, // 12C: MS Daten (wird im Direktbetrieb umgestellt)
-	0x77D55F, 0x7DFD77, // 134: MS RC
-	0xD5D7F7, 0x7FD757, // 13C: MS Daten
-	0xDFF57D, 0x75DF5D, // 144: BS Daten
-	0xF7FDD5, 0xDDFD55, // 14C: Direkt Zeitschlitz 1 Daten
-	0xD7557F, 0x5FF7F5, // 154: Direkt Zeitschlitz 2 Daten
-	0x77D55F, 0x7DFD77, // 15C: MS RC
-};
+#define WM_FM 0x80u
+#define WM_DMR 0x6Eu
+#define RF_MODE_VALUE 0x03269860u // AF-Empfang mit Mittelung, IQ invertiert, Zweipunkt-TX (RadioFoundry, gemessen)
+#define RF_MODE_SYNC_AUTO (1u << 12) // dynamische Sync-Schwelle: muss bei "jeder Farbcode" aus sein
+#define LOCAL_CC_ANY (1u << 8)
+#define INT_TS 3u // 0x3B0 Bit 0/1: TX-/RX-Zeitschlitz (Bit 5 gehört der Wiedergabe, nicht anfassen)
+#define SYS_LATE_LC (1u << 2)
+#define SYS_DEFRAME (1u << 3)
+#define TXRX_RX 0x40u
+#define TXRX_RX_VOICE 0x8040u
+#define TXRX_RELEASE 0xC00000u // Empfangs- und Sende-Slotsync freigeben
+#define L2_PASSIVE 0xC0u
+#define SLOTON_RXTX 0x05u
+#define RTI_CS (1u << 27)
+
+#define VOICE_LOST_MS 390u // ohne Sprachburst auf dem Schlitz: Ruf dort vorbei
+#define RX_LOST_MS 390u	   // nach Empfang nichts Brauchbares mehr: Empfänger neu starten
+#define RX_STALE_MS 600u   // Zeitschlitze ohne brauchbaren Burst: Takt veraltet, neu starten
+
+static int active, cc_cur;
+static uint8_t voice_slots;	       // Bit je Chip-Schlitz: dort läuft ein Ruf
+static uint32_t voice_ms[2], last_rx_ms, resync_ms;
+static int rx_any, resync_pending;
+
+// Sprachbursts für voice.c (27 Byte = drei AMBE-Rahmen), kleiner Ring
+#define VQ 8u
+static uint8_t vq[VQ][27];
+static uint32_t vq_w, vq_r;
+
+static void dmr_init_once(void) {
+	static int done;
+	if (done) return;
+	done = 1;
+	// Grundeinstellung wie RadioFoundry hrc7000_power_on_init (DMR-Teil). Synchronwörter nach ETSI TS 102 361-1.
+	static const uint32_t sync[14] = {0xD5D7F7, 0x7FD757, 0x77D55F, 0x7DFD77, 0xD5D7F7, 0x7FD757, 0xDFF57D,
+					  0x75DF5D, 0xF7FDD5, 0xDDFD55, 0xD7557F, 0x5FF7F5, 0x77D55F, 0x7DFD77};
+	for (int i = 0; i < 14; i++) D(0x12C + 4 * i) = sync[i];
+	D(0x120) = 0x0978786F; // Sync-Schwellen
+	static const uint32_t masks[8] = {0x6969, 0x969696, 0, 0x999999, 0, 0xA5A5, 0xAAAA, 0xCCCC};
+	for (int i = 0; i < 8; i++) D(0x350 + 4 * i) = masks[i];
+	D(0x370) = 0xF0, D(0x374) = 0x1FF, D(0x378) = 0x10F, D(0x37C) = 0;
+	D(0x380) = 0, D(VOICE_EMB_CTRL) = 0, D(0x38C) = 0;
+	D(SYS_MASK) = 0x1187F;
+	D(0x424) = 0x551010;
+	D(0x428) = 0x900; // BS-Betrieb aus (Rücksetzwert)
+	D(0x438) = 0;
+	D(0x168) = 0x14;
+	D(0x1B4) = 0x36B0; // Empfangsverzögerung 1,4 ms
+	D(0x1B0) = 0x0BB800, D(0x10C) = 0x0BB800;
+	D(0x13C) |= 1u << 31, D(0x144) |= 1u << 31; // MS- und BS-Sync erkennen
+	D(0x14C) |= 1u << 31, D(0x154) |= 1u << 31; // TDMA-Direktsync 1/2 (ohne das nie erkannt)
+	D(RF_MODE) = RF_MODE_VALUE;
+	D(DEV_LIMITER) = 0xFF00;
+	D(RF_CONTROL) = 0x00041F1A;
+}
+
+static void clear_requests(void) {
+	D(INT_CLEAR) = INT_TS | (1u << 2);
+	D(SYS_CLEAR) = D(SYS_LIST);
+}
+
+static void set_cc_any(int cc) {
+	D(RF_MODE) &= ~RF_MODE_SYNC_AUTO; // erst die feste Schwelle, dann cc_opt = 1
+	D(LOCAL_CC) = ((uint32_t)cc & 15u) | LOCAL_CC_ANY;
+}
+
+static void rx_restart(uint32_t now) {
+	clear_requests();
+	set_cc_any(cc_cur);
+	D(WORK_MODE) = WM_FM; // über FM: setzt die DMR-Ablaufsteuerung zurück
+	D(WORK_MODE) = WM_DMR;
+	D(VOICE_EMB_CTRL) = 0x02;
+	D(L2_CONTROL) = L2_PASSIVE;
+	D(L2_SLOTON) = 0;
+	D(L2_TXRX) = TXRX_RELEASE;
+	D(L2_TXRX) = TXRX_RX;
+	D(L2_SLOTON) = SLOTON_RXTX;
+	voice_slots = 0;
+	rx_any = 0, resync_pending = 0, resync_ms = now;
+}
 
 void dmr_hw_start(int cc) {
-	if (active) dmr_hw_stop();
-	for (int i = 0; i < N_SAVED; i++) saved[i] = D(saved_regs[i]);
+	dmr_init_once();
+	cc_cur = cc;
 	D(0x000) = 0x190;
 	D(0x070) |= 1u << 31;
-	D(0x070) &= ~(1u << 5);
-	D(0x070) &= ~(1u << 2);
+	D(0x070) &= ~((1u << 5) | (1u << 2));
 	D(0x074) |= 0x41C3;
 	D(0x084) = 3;
-	for (int i = 0; i < 14; i++) D(0x12C + 4 * i) = sync_words[i];
-	D(0x144) |= 1u << 31; // BS-Datensync an
-	D(0x13C) |= 1u << 31; // MS-Datensync an
-	D(0x120) = 0x0978786F;
-	static const uint32_t blk[] = {0x6969, 0x969696, 0, 0x999999, 0, 0xA5A5, 0xAAAA, 0xCCCC, 0xF0, 0x1FF, 0x10F, 0, 0};
-	for (int i = 0; i < 13; i++) D(0x350 + 4 * i) = blk[i];
-	D(0x388) = 0;
-	D(0x38C) = 0;
-	D(0x39C) = 0x1187F;
-	D(0x424) = 0x551010;
-	// Takt- und Filterteil (Ablauf wie im Original für Kanäle ohne Direktbetrieb)
-	uint32_t v = D(0x104);
-	v &= ~(1u << 7);
-	v |= (1u << 25) | (1u << 24) | (0x98u << 15);
-	D(0x104) = v;
-	D(0x168) = 20;
-	D(0x1B4) = 14000;
-	D(0x104) = (D(0x104) & ~0x6000u) | 0x60u | (1u << 15);
-	D(0x110) |= 0x1A00u | 1u;
-	D(0x104) &= ~(1u << 11);
-	D(0x1B0) = 0xBB800;
-	D(0x10C) = 0xBB800;
-	// Betriebsart und Farbcode (Bit 8: jeden Farbcode annehmen, Vermutung)
-	D(0x100) = 0x6E;
-	D(0x384) = ((uint32_t)cc & 15u) | 0x100u;
-	D(0x39C) = 0x1007F;
-	D(0x404) = 0;
-	// Zeitschlitz schließen und Empfang starten
-	D(0x404) &= 2u;
-	D(0x408) |= (1u << 23) | (1u << 22);
-	D(0x400) = (D(0x400) & 0x10u) | 0xC4u;
-	D(0x404) |= 0x11u;
-	D(0x408) = 0x40;
-	for (int i = 0; i < 12; i++) last_lc[i] = 0;
+	D(0x080) &= ~(1u << 6); // FM-Wiedergabe aus
+	D(0x560) = 0;		// FM_PTT aus
+	vq_w = vq_r = 0;
+	rx_restart(0);
 	active = 1;
 }
 
 void dmr_hw_stop(void) {
 	if (!active) return;
-	D(0x408) = 0;
-	D(0x400) = 0;
-	for (int i = N_SAVED - 1; i >= 0; i--) D(saved_regs[i]) = saved[i];
+	D(L2_TXRX) = 0;
+	D(L2_SLOTON) = 0;
+	D(L2_CONTROL) = 0;
+	clear_requests();
+	D(WORK_MODE) = WM_FM;
 	active = 0;
+	voice_slots = 0;
 }
 
 int dmr_hw_active(void) { return active; }
 
-int dmr_hw_poll(struct dmr_hw_raw *r) {
-	if (!active) return 0;
-	r->st390 = D(0x390);
-	r->irq3b0 = D(0x3B0);
-	r->r41c = D(0x41C);
-	r->r400 = D(0x400);
-	r->r404 = D(0x404);
-	r->r408 = D(0x408);
-	r->cc = (uint8_t)((r->st390 >> 4) & 15u);
-	uint32_t pend = r->irq3b0 & 15u;
-	if (!pend) return 0;
-	for (int b = 0; b < 4; b++)
-		if (pend & (1u << b)) r->n_irq[b]++;
-	D(0x3B0) = r->irq3b0 & ~(1u << 5); // quittieren wie im Original (Bit setzen); Bit 5 gehört der Wiedergabe
-	uint8_t lc[12];
-	int same = 1;
-	for (int i = 0; i < 12; i++) {
-		lc[i] = RXBUF[i];
-		if (lc[i] != last_lc[i]) same = 0;
-	}
-	if (same) return 0;
-	for (int i = 0; i < 12; i++) last_lc[i] = r->lc[i] = lc[i];
-	if (r->st390 & (1u << 25)) {
-		r->n_err++;
+int dmr_hw_voice_pop(uint8_t out[27]) {
+	if (vq_r == vq_w) return 0;
+	for (int i = 0; i < 27; i++) out[i] = vq[vq_r % VQ][i];
+	vq_r++;
+	return 1;
+}
+
+int dmr_hw_in_call(void) { return active && voice_slots != 0; }
+
+// Ein Burst wurde entschlüsselt (Systemliste Bit 3): Art aus RX_TYPE_INFO, Sprache aus dem Sprachspeicher,
+// Kopf/Ende aus dem Empfangsspeicher
+static int rx_burst(struct dmr_hw_raw *r, uint32_t now) {
+	uint32_t rti = D(RX_TYPE_INFO);
+	r->st390 = rti;
+	r->cc = (uint8_t)((rti >> 4) & 15u);
+	unsigned vb = (rti >> 12) & 7u, dt = (rti >> 8) & 15u, sync = rti & 3u, cs = (rti >> 19) & 1u;
+	if (vb >= 1 && vb <= 6) { // Sprachburst A..F
+		uint8_t *q = vq[vq_w % VQ];
+		for (int i = 0; i < 27; i++) q[i] = BUF8(VOICE_RAM + i);
+		if (vq_w - vq_r < VQ) vq_w++;
+		voice_slots |= (uint8_t)(1u << cs);
+		voice_ms[cs] = now;
+		rx_any = 1, last_rx_ms = now;
+		r->n_voice++;
 		return 0;
 	}
-	r->n_lc++;
-	return 1;
+	if (sync != 2 || dt > 10) return 0; // RC, unbekannt
+	rx_any = 1, last_rx_ms = now;
+	int ok;
+	if (dt == 1 || dt == 2) // LC-Kopf / Ende: RS(12,9) und Golay
+		ok = (rti & ((1u << 25) | (1u << 29))) == 0;
+	else
+		ok = 0;
+	if (dt == 1 && ok) { // Sprach-LC-Kopf: Ruf beginnt, Sprache folgt auf diesem Schlitz
+		for (int i = 0; i < 12; i++) r->lc[i] = BUF8(RX_RAM + i);
+		voice_slots |= (uint8_t)(1u << cs);
+		voice_ms[cs] = now;
+		r->n_lc++;
+		return DMR_HW_LC;
+	}
+	if (dt == 2 && ok) { // Ende
+		for (int i = 0; i < 12; i++) r->lc[i] = BUF8(RX_RAM + i);
+		voice_slots &= (uint8_t)~(1u << cs);
+		r->n_lc++;
+		return DMR_HW_LC | DMR_HW_END;
+	}
+	if ((dt == 1 || dt == 2) && !ok) r->n_err++;
+	return 0;
+}
+
+int dmr_hw_poll(struct dmr_hw_raw *r, uint32_t now) {
+	if (!active) return 0;
+	int ret = 0;
+	// Zeitschlitz-Unterbrechung: für den kommenden Schlitz entscheiden (Empfang, mit Sprachzugriff wo ein Ruf läuft)
+	uint32_t ts = D(INT_CLEAR) & INT_TS;
+	r->irq3b0 = ts;
+	if (ts) {
+		D(INT_CLEAR) = ts;
+		for (int b = 0; b < 2; b++)
+			if (ts & (1u << b)) r->n_irq[b]++;
+		for (int s = 0; s < 2; s++)
+			if ((voice_slots & (1u << s)) && now - voice_ms[s] > VOICE_LOST_MS) voice_slots &= (uint8_t)~(1u << s);
+		if (!resync_pending) resync_pending = 1, resync_ms = now;
+		uint32_t st = D(L2_STATUS);
+		r->r41c = st;
+		unsigned next = (st >> 30) & 1u;
+		D(L2_TXRX) = (voice_slots & (1u << next)) ? TXRX_RX_VOICE : TXRX_RX;
+	}
+	// Systemliste: entschlüsselte Bursts, Late Entry (eingebettete LC), Schlitzfehler
+	for (int n = 0; n < 4; n++) {
+		uint32_t list = D(SYS_LIST);
+		if (!list) break;
+		D(SYS_CLEAR) = list;
+		r->n_irq[2]++;
+		if (list & ((1u << 3) | (1u << 5) | (1u << 6) | (1u << 16))) {
+			if (!resync_pending) resync_pending = 1, resync_ms = now;
+		}
+		if (list & SYS_LATE_LC) {
+			uint32_t info = D(RX_TYPE_INFO);
+			if (!(info & RTI_CS)) {
+				for (int i = 0; i < 9; i++) r->lc[i] = BUF8(RX_RAM + i);
+				for (int i = 9; i < 12; i++) r->lc[i] = 0;
+				r->n_late++;
+				ret |= DMR_HW_LC;
+			}
+		}
+		if (list & SYS_DEFRAME) ret |= rx_burst(r, now);
+	}
+	// Empfänger neu starten, wenn nach Empfang nichts mehr kommt oder der Schlitztakt veraltet ist
+	if (resync_pending) {
+		uint32_t quiet = now - (rx_any ? last_rx_ms : resync_ms);
+		if (quiet > (rx_any ? RX_LOST_MS : RX_STALE_MS)) {
+			if (voice_slots) ret |= DMR_HW_END;
+			rx_restart(now);
+			r->n_restart++;
+		}
+	}
+	r->r400 = D(L2_CONTROL), r->r404 = D(L2_SLOTON), r->r408 = D(L2_TXRX);
+	return ret;
 }

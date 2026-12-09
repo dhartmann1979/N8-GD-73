@@ -2,6 +2,27 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.6.0 – 09.12.2026 – DMR-Empfang und FM-Ton nach RadioFoundry
+
+Daniels Vorgabe (09.12.): mit [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) als Vorlage alles
+fertigstellen, ohne weitere Testrunden. RadioFoundry steht unter MIT und passt zur GPL der Firmware; übernommene Teile
+sind in `firmware/n8/THIRD_PARTY.md` vermerkt.
+
+- **DMR-Empfang neu (`dmr_hw.c`):** Das Basisband läuft jetzt als Schicht-2-Modem wie bei RadioFoundry, dort an
+  mehreren HR_C7000-Funkgeräten gemessen: einmalige Grundeinstellung (u. a. RF_MODE, RF_CONTROL,
+  Empfangsverzögerung, Erkennung auch der TDMA-Direktsynchronwörter), jeder Farbcode, Empfangsstart über
+  WORK_MODE/LAYER2-Register, Neustart bei Abriss. In jedem Empfangszeitschlitz setzt die Firmware für Schlitze mit
+  laufendem Ruf den **Sprachzugriff (0x8040)** – ohne ihn schreibt der Chip keine neue Sprache in den Sprachspeicher.
+  Jeder entschlüsselte Burst wird über RX_TYPE_INFO eingeordnet: Sprache (27 Byte) geht an den Decoder, LC-Kopf und
+  Ende an die Anzeige, eingebettete LC (Talker Alias, Position) ebenfalls.
+- **DMR-Sprache** läuft, solange auf einem Schlitz Sprache kommt (auch ohne gelesenen Kopf), dekodiert mit dem Codec
+  aus deiner v1.06 und über den Wiedergabepuffer abgespielt.
+- **FM-Ton über den HR_C7000:** Der direkte Weg vom Funkchip zum Verstärker blieb am Gerät stumm. Ab 1.6.0 läuft der
+  HR_C7000 bei FM-Kanälen im FM-Betrieb (wie im Original, WORK_MODE Bit 7) und spielt die NF über seinen Codec ab
+  (wie RadioFoundry). Damit wirkt auch die Lautstärke über den Codec wie im Original. **Menü › FM-TON** schaltet
+  zwischen C7000 (Vorgabe) und ANALOG um. Beim Senden bleibt der Mikrofonweg wie im Original (B18 = 1).
+- **DMR-TEST:** RX_TYPE_INFO, LAYER2_STATUS, SPRACHE, IRQ (TX-/RX-Schlitz, Systemliste, Neustarts), LC/Fehler.
+
 ## 1.5.1 – 09.12.2026 – FM-Ton: Subton-Auswertung wie im Original
 
 **Daniel (09.12., mit 1.5.0):** INFO zeigt für die Lautstärkestufen 0–8 genau die erwarteten Werte von 0x44

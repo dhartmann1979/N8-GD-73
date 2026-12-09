@@ -8,6 +8,6 @@
 void voice_start(void); // bei Rufbeginn (nur mit geladenem Codec)
 void voice_stop(void);	// bei Rufende
 int voice_active(void);
-// oft aufrufen: irq_sum = Summe der gezählten Basisband-Unterbrechungen (neuer Burst), now in ms
-void voice_poll(uint32_t irq_sum, uint32_t now);
+// oft aufrufen (now in ms): füllt den Wiedergabepuffer und dekodiert die Bursts aus dmr_hw_voice_pop
+void voice_poll(uint32_t now);
 void voice_stats(uint32_t *n_bursts, uint32_t *n_frames, uint32_t *n_err);

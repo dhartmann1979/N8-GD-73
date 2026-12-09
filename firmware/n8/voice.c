@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Die N8schicht
 //
-// DMR-Sprache abspielen: Sprachburst (27 Byte = drei AMBE-Rahmen) aus dem Sprachpuffer des HR_C7000 holen,
+// DMR-Sprache abspielen: Sprachburst (27 Byte = drei AMBE-Rahmen) vom Basisband holen (dmr_hw),
 // mit dem Codec aus der Spenderfirmware dekodieren und über den Tonpuffer ausgeben. Ohne Unterbrechungen: die
 // Hauptschleife ruft voice_poll() oft auf; der Takt ergibt sich aus dem Tonpuffer (8000 Samples je Sekunde).
 #include "voice.h"
 #include "audio.h"
 #include "board.h"
 #include "codec.h"
+#include "dmr_hw.h"
 #include "hw.h"
 
 #define RING 1024u // Samples (128 ms), Zweierpotenz
 static int16_t ring[RING];
 static uint32_t rd, wr;
-static uint8_t burst[27], last[27];
+static uint8_t burst[27];
 static int sub = 3, on;
-static uint32_t last_irq, last_fetch, frames, errs, bursts;
+static uint32_t frames, errs, bursts;
 
 static uint32_t fill(void) { return wr - rd; }
 
@@ -30,7 +31,6 @@ void voice_start(void) {
 		if (!codec_dec_init()) return;
 	}
 	on = 1, rd = wr = 0, sub = 3;
-	for (int i = 0; i < 27; i++) last[i] = 0;
 	audio_route(1);
 	audio_open(1);
 	audio_buf_start(millis());
@@ -45,23 +45,14 @@ void voice_stop(void) {
 
 int voice_active(void) { return on; }
 
-static int fetch(uint32_t irq_sum, uint32_t now) {
-	const volatile uint8_t *v = (const volatile uint8_t *)(uintptr_t)CODEC_VOICE_BUF;
-	int diff = 0;
-	for (int i = 0; i < 27; i++) {
-		burst[i] = v[i];
-		if (burst[i] != last[i]) diff = 1;
-	}
-	// neuer Burst: Inhalt anders, oder eine Unterbrechung des Basisbands seit dem letzten Holen (gleiche
-	// Rahmen, z. B. Stille) und mindestens 50 ms vergangen (ein Sprachburst kommt alle 60 ms)
-	if (!diff && !(irq_sum != last_irq && now - last_fetch >= 50u)) return 0;
-	for (int i = 0; i < 27; i++) last[i] = burst[i];
-	last_irq = irq_sum, last_fetch = now;
+// Nächster Sprachburst vom Basisband (dmr_hw sammelt sie beim Entschlüsseln aus dem Sprachspeicher)
+static int fetch(void) {
+	if (!dmr_hw_voice_pop(burst)) return 0;
 	bursts++;
 	return 1;
 }
 
-void voice_poll(uint32_t irq_sum, uint32_t now) {
+void voice_poll(uint32_t now) {
 	if (!on) return;
 	// Ausgabe: je 80 Samples in den Wiedergabepuffer, wenn die Hardware (oder die eigene Uhr) nachfragt;
 	// ist nichts dekodiert, Stille
@@ -75,7 +66,7 @@ void voice_poll(uint32_t irq_sum, uint32_t now) {
 	// Nachschub: ein Rahmen (160 Samples), wenn Platz ist
 	if (RING - fill() < 160u) return;
 	if (sub >= 3) {
-		if (!fetch(irq_sum, now)) return;
+		if (!fetch()) return;
 		sub = 0;
 	}
 	int16_t out[160];

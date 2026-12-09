@@ -20,7 +20,7 @@ struct ui_status {
 	int route;    // B18: 1 = Ton analog vom AT1846S, 0 = aus dem HR_C7000
 };
 
-enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_CODECTEST };
+enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_CODECTEST, UI_REQ_FMAUDIO };
 
 // Sendezustand für die Fußzeile (main.c entscheidet, ui.c zeigt an)
 enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF };
@@ -43,6 +43,7 @@ int ui_inverted(void);
 int ui_volume(void);	      // 0..8
 #define UI_POWER_N 5
 int ui_power(void);	      // 0 = 0,5 W (Abgleich klein) ... 4 = 2 W (Abgleich groß); Freifunk immer 0
+int ui_fm_analog(void); // Menü FM-TON: 0 = über den HR_C7000 (Vorgabe), 1 = analog direkt vom AT1846S
 int ui_mic(void);	      // 1..UI_MIC_MAX
 void ui_battery(int raw, int charging); // Akku-Messwert (ADC, -1 = keiner) und Ladegerät
 int ui_audio_test(void);       // Menü › Audio-Test: Schalter (AT_* in audio.h), sonst -1

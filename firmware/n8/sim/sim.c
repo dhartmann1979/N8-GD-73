@@ -202,7 +202,7 @@ int main(void) {
 
 	// Menü › DMR-Test mit Beispielwerten (am Gerät kommen sie aus dem Basisband)
 	static struct dmr_hw_raw raw = {.st390 = 0x00000014, .r41c = 0x00000203, .r404 = 0x0011, .r408 = 0x0040,
-					.n_irq = {412, 37, 0, 5}, .n_lc = 12, .n_err = 1, .cc = 1,
+					.n_irq = {0, 412, 377, 0}, .n_restart = 5, .n_lc = 12, .n_err = 1, .cc = 1,
 					.lc = {0x00, 0x00, 0x00, 0x00, 0x01, 0x06, 0x28, 0x02, 0x9A, 0x4F, 0x21, 0x07}};
 	ui_dmr_raw(&raw);
 	ui_show(SCR_DMRTEST);
