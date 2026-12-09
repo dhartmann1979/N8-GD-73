@@ -23,7 +23,7 @@ int rf_read(uint8_t reg);		// einzelnes Register lesen, -1 ohne Chip
 int rf_rssi_reg(void);			// Register 0x1B ganz (Bits 7:0 zum Vergleich in INFO), -1 ohne Chip
 int rf_mic_level_raw(void); // beim Senden: Mikrofonpegel roh (0x1A Bits 15:8), -1 ohne Chip
 int rf_rssi_dbm(void);			// aus rf_rssi_raw (dBm = raw - RF_RSSI_OFFSET), -999 ohne Chip
-void rf_mic(int level);			// Mikrofonverstärkung 1..6 für das nächste Senden
+void rf_mic(int level);			// Mikrofonverstärkung 1..10 für das nächste Senden
 int rf_tx_on(uint32_t hz, uint16_t dac); // 1 = Sender an
 void rf_tx_off(uint32_t rx_hz);		 // Sender aus, zurück auf Empfang
 int rf_tx_active(void);

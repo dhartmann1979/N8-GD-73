@@ -105,9 +105,15 @@ void audio_init(void) {
 	audio_open(0);
 }
 
-// Pegeltabellen (Werte aus der Originalfirmware abgelesen): Codec-Byte 0xDF und AT1846S 0x44 Bits 7:0
-static const uint8_t codec_vol[AUDIO_VOL_MAX + 1] = {0x8E, 0x88, 0x82, 0xBC, 0xB7, 0xB4, 0xB0, 0xAE, 0xAA};
-static const uint8_t rf_vol[AUDIO_VOL_MAX + 1] = {0x00, 0x22, 0x44, 0x66, 0x88, 0xAA, 0xCC, 0xDD, 0xEE};
+// Lautstärke (ab 1.7.0, Daniel: feiner und lauter): 16 Stufen nur über den digitalen Pegel des Codecs (Byte 0xDF,
+// Bits 5:0: 0..31 = 0..-31 dB, 32..63 = +32..+1 dB), 3 dB je Stufe von -14 dB (Stufe 1) bis +31 dB (Stufe 16). Das
+// Original nutzt 9 Stufen von -14 bis +22 dB und dreht dabei zusätzlich AT1846S 0x44 mit; hier steht 0x44 fest auf
+// dem Höchstwert des Originals (0xEE), damit jede Stufe gleich groß ist.
+#define RF_VOL 0xEEu
+static uint8_t codec_code(int l) {
+	int db = l ? -14 + 3 * (l - 1) : -14;
+	return (uint8_t)(db <= 0 ? -db : 64 - db);
+}
 
 void audio_volume(int l) {
 	if (l < 0) l = 0;
@@ -115,8 +121,8 @@ void audio_volume(int l) {
 	level = l;
 	SYS_080 |= 1u << 7;
 	SYS_AUDIO = l ? 1u : 0u;
-	CODEC_B(0xDF) = codec_vol[l] | 0x80u;
-	if (!route_codec) rf_write(0x44, (uint16_t)(0x0700u | rf_vol[l])); // DMR: nur der Codec-Pegel (wie Original)
+	CODEC_B(0xDF) = codec_code(l) | 0x80u;
+	if (!route_codec) rf_write(0x44, (uint16_t)(0x0700u | (l ? RF_VOL : 0u))); // DMR: nur der Codec-Pegel
 	SYS_080 &= ~(1u << 7);
 }
 

@@ -24,9 +24,31 @@ enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, 
 
 // Sendezustand für die Fußzeile (main.c entscheidet, ui.c zeigt an)
 enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF };
-#define UI_VOL_MAX 8
-#define UI_MIC_MAX 6 // Mikrofonverstärkung 1..6 (Stufen wie im Original, rf.c)
+#define UI_VOL_MAX 16 // 0 = aus, 1..16 in 3-dB-Schritten (audio.c)
+#define UI_MIC_MAX 10 // Mikrofonverstärkung 1..10 (rf.c; 7..10 = Original-Stufen 2..6)
 #define UI_TX_LIMIT_S 180u // Freifunk: höchstens 180 s am Stück
+
+// Kanalliste (AFU) und Grundeinstellungen aus dem Codeplug des CPS (cp.c, docs/spec/codeplug.md)
+#define UI_CH_MAX 200
+struct ui_chan {
+	uint32_t hz;
+	char name[17];
+	uint8_t tx, dmr, ts, cc; // tx = 0: nur hören
+	uint32_t tg;
+};
+void ui_set_channels(const struct ui_chan *c, int n); // n = 0: eingebaute Liste
+int ui_channel_count(void);
+const struct ui_chan *ui_channel_at(int i);
+struct ui_settings {
+	int freifunk;	  // Betriebsart nach dem Einschalten
+	int squelch;	  // 0..9
+	int light_s;	  // Sekunden bis Licht aus, 0 = immer an
+	int power_mw;	  // 500 ... 2000
+	uint32_t dmr_id;
+	char callsign[9], line1[17], line2[17];
+};
+void ui_get_settings(struct ui_settings *s);
+void ui_apply_settings(const struct ui_settings *s);
 
 void ui_init(uint32_t now);
 void ui_event(enum key k, enum key_event e, uint32_t now);
@@ -40,7 +62,7 @@ void ui_mic_level(int raw); // beim Senden: Mikrofonpegel roh (-1: keiner) statt
 int ui_light(void);
 int ui_light_timeout(void); // Sekunden bis Licht aus; 0 = immer aus, -1 = immer an
 int ui_inverted(void);
-int ui_volume(void);	      // 0..8
+int ui_volume(void);	      // 0..UI_VOL_MAX
 #define UI_POWER_N 5
 int ui_power(void);	      // 0 = 0,5 W (Abgleich klein) ... 4 = 2 W (Abgleich groß); Freifunk immer 0
 int ui_fm_analog(void); // Menü FM-TON: 0 = über den HR_C7000 (Vorgabe), 1 = analog direkt vom AT1846S

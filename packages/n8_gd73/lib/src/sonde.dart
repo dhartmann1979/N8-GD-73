@@ -202,10 +202,13 @@ class Sonde {
   int _seq = 0;
   Sonde(this.link);
 
-  Future<Uint8List> _call(int cmd, List<int> args) async {
+  /// Ein beliebiger Befehl (z. B. die Codeplug-Befehle der N8-Firmware); [timeoutMs] gesamt.
+  Future<Uint8List> command(int cmd, List<int> args, {int timeoutMs = 5000}) => _call(cmd, args, timeoutMs: timeoutMs);
+
+  Future<Uint8List> _call(int cmd, List<int> args, {int timeoutMs = 5000}) async {
     final seq = _seq = (_seq + 1) & 0xFF;
     await link.send(Uint8List.fromList([cmd, seq, 0, 0, ...args]));
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < (timeoutMs + 999) ~/ 1000; i++) {
       final r = await link.receive(timeoutMs: 1000);
       if (r.length < 4) continue;
       if (r[0] != cmd || r[1] != seq) continue; // Antwort auf eine ältere Anfrage

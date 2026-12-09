@@ -133,7 +133,8 @@ Im Tastentest bleibt ESC selbst testbar: **ESC lang** drücken führt zurück.
 | `codec.c` | DMR-Codec aus der Spenderfirmware v1.06: Slot prüfen, laden, anschließen, Echtheitsprüfung, Decoder (docs/codec.md) |
 | `voice.c` | DMR-Sprache: Burst aus dem Sprachpuffer 0x16000960, Rahmen dekodieren, Ring, Tonpuffer |
 | `si2c.c` | Software-I2C (AT1846S an A7/A8, Sicherheitschip an A5/A6) |
-| `cal.c` | Abgleichdaten aus dem Datenflash (Adresse 0, 154 Byte), DAC-Wert kleine Leistung je Frequenz |
+| `cal.c` | Abgleichdaten aus dem Datenflash (Adresse 0, 154 Byte), DAC-Wert kleine Leistung je Frequenz; ab 1.7.0 auch Datenflash schreiben (nur oberhalb 1 MB) |
+| `cp.c`, `cp_store.c` | Codeplug N8CP (Einstellungen, Kanäle, Kontakte) bauen, prüfen, übernehmen; Ablage im Datenflash und USB-Befehle 7–11 ([spec/codeplug.md](spec/codeplug.md)) |
 | `usb.c` | USB-Diagnose wie die Sonde (1209:0001), zusätzlich Befehl 6 „Tasten“ |
 | `sim/sim.c` | Simulator: spielt Tasten durch und schreibt die Bildschirme als Bilder |
 

@@ -23,3 +23,12 @@ int cal_check(const uint8_t *raw);
 // Rauschsperre: Öffnungsschwelle in -dBm aus dem Abgleich (Byte 0x7A + 2 * Bereich + breit), 0 = unbekannt
 int cal_sq(uint32_t hz, int wide);
 int cal_sq_from(const uint8_t *raw, uint32_t hz, int wide);
+
+// Datenflash direkt (cp.c): Kennung (JEDEC 0x9F), Größe aus der Kennung (0 = unbekannt), Lesen, 4-KB-Sektor löschen,
+// Seite schreiben. Löschen/Schreiben verweigern alles unter DF_PROTECT (dort liegt der Abgleich).
+#define DF_PROTECT 0x100000u
+uint32_t df_jedec(void);
+uint32_t df_size(void);
+int df_read(uint32_t addr, uint8_t *dst, unsigned n);
+int df_erase4k(uint32_t addr);
+int df_program(uint32_t addr, const uint8_t *src, unsigned n);

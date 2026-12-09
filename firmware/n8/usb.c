@@ -10,6 +10,7 @@
 #include "hw.h"
 #include "keys.h"
 #include "usb.h"
+#include "cp.h"
 #include "version.h"
 
 #define USB 0x13000000u
@@ -339,8 +340,9 @@ static void handle_cmd(void) {
 		put32(r + 12, millis());
 		n = 16;
 		break;
-	default:
-		r[2] = S_BAD;
+	default: // 7-11: Codeplug und Datenflash (cp_store.c)
+		r[2] = (uint8_t)cp_usb(cmd_buf, cmd_len, r, &n);
+		if (r[2]) n = 4;
 	}
 	ep_in_send(r, n);
 }

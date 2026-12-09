@@ -187,13 +187,17 @@ static void pa_ramp(uint16_t target, int up) {
 	}
 }
 
-// Mikrofonverstärkung: Register 0x41 Bits 6:0 (Sprachpegel beim Senden), Stufen wie in der Originalfirmware
-// nachgesehen (docs/at1846s.md "Senden"); Stufe 6 zusätzlich mit kleinerem Hub (0x59).
-static const uint8_t mic_gain[6] = {0x0B, 0x0E, 0x11, 0x17, 0x1D, 0x28};
+// Mikrofonverstärkung (ab 1.7.0, Daniel: Mikrofon stark übersteuert): 10 Stufen. Jede Stufe setzt die
+// Vorverstärkung des Mikrofon-Eingangs (0x44 Bits 11:8, Original beim Senden fest 0xF) und die digitale
+// Sprachverstärkung (0x41 Bits 6:0, Original 0x0B ... 0x28). Stufen 7-10 entsprechen den Original-Stufen 2-6 mit
+// voller Vorverstärkung; darunter wird zuerst die digitale Verstärkung, dann die Vorverstärkung kleiner.
+#define MIC_N 10
+static const uint8_t mic_pga[MIC_N] = {0x6, 0x8, 0xA, 0xC, 0xF, 0xF, 0xF, 0xF, 0xF, 0xF};
+static const uint8_t mic_gain[MIC_N] = {0x04, 0x06, 0x08, 0x08, 0x06, 0x08, 0x0B, 0x11, 0x17, 0x28};
 static int mic_level = 3;
 void rf_mic(int level) {
 	if (level < 1) level = 1;
-	if (level > 6) level = 6;
+	if (level > MIC_N) level = MIC_N;
 	mic_level = level;
 }
 
@@ -210,9 +214,9 @@ int rf_tx_on(uint32_t hz, uint16_t dac) {
 	// 0x30 = 0x4006 und 0x4046. Bis 1.4.2 fehlten 0x58, 0x0A und 0x4E (Mikrofon stark übersteuert).
 	wr(0x58, 0x800D);
 	wr(0x0A, 0x7720);
-	wr(0x44, 0x0FFFu);
-	wr(0x41, (uint16_t)(0x4700u | mic_gain[mic_level - 1])); // Mikrofonverstärkung
-	wr(0x59, mic_level == 6 ? 0x0900u : 0x0A00u);		   // Hub
+	wr(0x44, (uint16_t)(0x00FFu | mic_pga[mic_level - 1] << 8)); // Vorverstärkung Mikrofon
+	wr(0x41, (uint16_t)(0x4700u | mic_gain[mic_level - 1]));     // Mikrofonverstärkung
+	wr(0x59, mic_level == MIC_N ? 0x0900u : 0x0A00u);	     // Hub (höchste Stufe kleiner, wie Original)
 	wr(0x4E, 0x2082);					   // kein Subton
 	wr(0x30, 0x4006);
 	wr(0x30, 0x4046); // Sender an (Bit 6)

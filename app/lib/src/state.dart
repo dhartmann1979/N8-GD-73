@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -212,6 +213,88 @@ class AppState extends ChangeNotifier {
     final e = (db?.liste(table) ?? const <Eintrag>[]).where((x) => x.name == name).firstOrNull;
     if (e != null) db?.loeschen(table, e.id);
     say('„$name“ gelöscht.');
+  }
+
+  // ───────── Codeplug mit dem Gerät (N8-Firmware ab 1.7.0, USB 1209:0001) ─────────
+  Uint8List? _geraetKontakte; // N8K1 aus dem Gerät: unverändert zurückschreiben
+  String? codeplugInfo;
+
+  static Future<T> _mitN8<T>(Future<T> Function(CodeplugLink l) f) => Isolate.run(() async {
+        final link = UsbSondeLink.find();
+        if (link == null) {
+          throw CodeplugException('N8-Firmware nicht per USB gefunden (1209:0001). Funkgerät normal einschalten '
+              '(ohne PTT) und USB-Kabel stecken. ${sondeDiagnose()}');
+        }
+        try {
+          return await f(CodeplugLink(Sonde(link)));
+        } finally {
+          await link.close();
+        }
+      });
+
+  static Future<({String info, Uint8List img})> _lesenN8(CodeplugLink l) async {
+    final i = await l.info();
+    return (info: i.text(), img: await l.readImage());
+  }
+
+  static Future<String> _schreibenN8(Uint8List img) => _mitN8((l) async {
+        await l.writeImage(img);
+        return (await l.info()).text();
+      });
+
+  void _vorUsb() {
+    if (sonde != null) {
+      sonde!.close(); // Sonden-Sitzung belegt dieselbe USB-Schnittstelle
+      sonde = null;
+    }
+  }
+
+  Future<void> codeplugVomGeraet() async {
+    if (busy) return;
+    _vorUsb();
+    busy = true;
+    notifyListeners();
+    try {
+      final r = await _mitN8(_lesenN8);
+      final c = Codeplug.fromImage(r.img);
+      if (c.einstellungen != null) g = c.einstellungen!;
+      kanaele = c.kanaele;
+      _geraetKontakte = c.kontakte;
+      codeplugInfo = r.info;
+      _speichern();
+      say('Codeplug vom Gerät geladen: ${kanaele.length} Kanäle${c.einstellungen == null ? '' : ', Grundeinstellungen'}'
+          '${c.kontakte == null ? '' : ', Kontakte'} (${r.img.length} Byte).');
+    } catch (e) {
+      say('Codeplug nicht geladen: $e', error: true);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> codeplugZumGeraet() async {
+    if (busy) return;
+    final Uint8List img;
+    try {
+      img = Codeplug(einstellungen: g, kanaele: kanaele, kontakte: _geraetKontakte).toImage();
+    } catch (e) {
+      say('Codeplug nicht geschrieben: $e', error: true);
+      return;
+    }
+    _vorUsb();
+    busy = true;
+    notifyListeners();
+    try {
+      final info = await _schreibenN8(img);
+      codeplugInfo = info;
+      say('Codeplug zum Gerät geschrieben: ${kanaele.length} Kanäle und Grundeinstellungen (${img.length} Byte). '
+          'Das Gerät hat ihn sofort übernommen.');
+    } catch (e) {
+      say('Codeplug nicht geschrieben: $e', error: true);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
   }
 
   // Relais

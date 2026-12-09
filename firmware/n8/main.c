@@ -7,6 +7,7 @@
 #include "audio.h"
 #include "board.h"
 #include "cal.h"
+#include "cp.h"
 #include "dmr.h"
 #include "dmr_hw.h"
 #include "adc.h"
@@ -21,7 +22,7 @@
 #include "codec.h"
 #include "voice.h"
 
-enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5, ST_AUDIO = 7, ST_CAL = 8, ST_CODEC = 9 };
+enum { ST_START = 1, ST_TIMER = 2, ST_LCD = 3, ST_USB = 4, ST_RF = 6, ST_RUN = 5, ST_AUDIO = 7, ST_CAL = 8, ST_CODEC = 9, ST_CP = 10 };
 
 volatile uint32_t fw_faults, fw_fault_vec, fw_fault_pc, fw_fault_stage;
 static volatile uint32_t stage;
@@ -80,6 +81,8 @@ int main(void) {
 	if (audio) audio_init();
 	stage = ST_CAL;
 	if (!skip(ST_CAL)) cal_load();
+	stage = ST_CP;
+	if (!skip(ST_CP)) cp_boot(); // Codeplug aus dem Datenflash (Einstellungen, Kanäle, Kontakte)
 	stage = ST_CODEC;
 	if (!skip(ST_CODEC)) codec_load(); // Prüfung und Decoder erst beim ersten DMR-Ruf bzw. im CODEC-TEST
 	uint32_t rx_hz = 0;

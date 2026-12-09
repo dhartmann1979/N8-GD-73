@@ -289,6 +289,7 @@ class _GrundeinstellungenPageState extends State<GrundeinstellungenPage> {
     final fehler = g.pruefen(), hinweise = g.hinweise();
     String sek(int v) => v == 0 ? 'aus' : '$v s';
     return N8Page(title: 'Grundeinstellungen', children: [
+      GeraetBlock(s: s),
       N8Block(
         title: 'Sichern, laden, voreinstellen',
         icon: Icons.save_outlined,
@@ -402,6 +403,60 @@ class _GrundeinstellungenPageState extends State<GrundeinstellungenPage> {
   }
 }
 
+// ───────────────────────────── Codeplug mit dem Gerät ─────────────────────────────
+
+/// Codeplug (Grundeinstellungen + Kanäle) vom Gerät laden bzw. zum Gerät schreiben (N8-Firmware ab 1.7.0).
+class GeraetBlock extends StatelessWidget {
+  final AppState s;
+  const GeraetBlock({super.key, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    final fehler = s.g.pruefen();
+    return N8Block(
+      title: 'Codeplug im Funkgerät',
+      icon: Icons.settings_input_antenna,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 12, runSpacing: 8, children: [
+          FilledButton.icon(
+            icon: const Icon(Icons.download),
+            label: const Text('Vom Gerät laden'),
+            onPressed: s.busy ? null : s.codeplugVomGeraet,
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.upload),
+            label: const Text('Zum Gerät schreiben'),
+            onPressed: s.busy || fehler.isNotEmpty
+                ? null
+                : () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Codeplug schreiben?'),
+                        content: Text('Grundeinstellungen und ${s.kanaele.length} Kanäle werden ins Funkgerät '
+                            'geschrieben und sofort übernommen. Der Abgleich des Geräts bleibt unberührt.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Schreiben')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) await s.codeplugZumGeraet();
+                  },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+            s.codeplugInfo ??
+                'Funkgerät mit N8-Firmware normal einschalten (ohne PTT) und per USB anschließen. '
+                    'Ohne Kanäle im CPS nimmt das Gerät seine eingebaute Kanalliste.',
+            style: const TextStyle(color: n8Dim)),
+        if (fehler.isNotEmpty) Text('Erst die Grundeinstellungen korrigieren: ${fehler.first}', style: const TextStyle(color: n8Warn)),
+      ]),
+    );
+  }
+}
+
 // ───────────────────────────── Kanäle ─────────────────────────────
 
 class KanaelePage extends StatelessWidget {
@@ -413,6 +468,7 @@ class KanaelePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = s.g;
     return N8Page(title: 'Kanäle', children: [
+      GeraetBlock(s: s),
       N8Block(
         title: '${s.kanaele.length} Kanäle · geprüft für ${g.betriebsart.label}',
         icon: Icons.radio,

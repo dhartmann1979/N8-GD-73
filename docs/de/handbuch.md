@@ -57,7 +57,7 @@ schreiben (oder `n8gd73 fetch` und `n8gd73 write GD-73_v1.06.bin`). Der Bootload
 | ESC | – (bestätigt Hinweise) | zurück |
 | P1 | Betriebsart: AFU → Frei FM → Frei DMR → AFU | – |
 | PTT | Senden (wenn erlaubt) | – |
-| + / − | Lautstärke 0–8 | Lautstärke |
+| + / − | Lautstärke 0–16 (3 dB je Stufe) | Lautstärke |
 | Ein/Aus | 3 s halten: ausschalten | 3 s halten: ausschalten |
 
 Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bevor sie wieder ihre Aufgabe hat.
@@ -73,7 +73,7 @@ Jede Taste bestätigt zuerst einen offenen **Hinweis** (gelb blitzende LED), bev
 | 1 | Zustand | **RUHE**, **EMPFANG** (Squelch offen bzw. DMR-Ruf) oder **SENDEN** – kleines helles Feld in der Kopfleiste |
 | 2 | Art | **FM** oder **DMR** |
 | 3 | Betriebsart | **AFU** oder **FREI** (Freifunk) |
-| 4 | Lautstärke | Lautsprecher-Symbol und Stufe 0–8 |
+| 4 | Lautstärke | Lautsprecher-Symbol und Stufe 0–16 |
 | 5 | Akku | Ladestand in Prozent und Symbol mit drei Balken (voll) bis keiner; blinkt, wenn der Akku leer ist; beim Laden laufen die Balken durch, voll geladen stehen drei |
 | 6 | Zone | Art der Kanalliste: SIMPLEX 70CM, DMR 70CM, PMR446, PMR446 DMR; beim Ruf das Ziel |
 | 7 | Zähler | Kanal / Anzahl Kanäle |
@@ -131,7 +131,7 @@ kommt später per CPS ins Gerät.
 | KONTAKTE | Kontaktliste (Rufzeichen, Name, ID), ▲▼ blättern |
 | SPRECHGRUPPEN | Sprechgruppen (TG und Name) |
 | SQUELCH | AUS oder Stufe 1–9 (4 = wie Originalfirmware) |
-| MIKROFON | Mikrofonverstärkung 1–6 (Vorgabe 3, Stufen wie die Originalfirmware), wirkt beim Senden |
+| MIKROFON | Mikrofonverstärkung 1–10 (Vorgabe 3; 7–10 entsprechen den Original-Stufen 2–6), wirkt beim Senden |
 | FM-TON | Weg der FM-NF: C7000 (Vorgabe, über den HR_C7000 und seinen Codec, Lautstärke regelbar) oder ANALOG (direkt vom Funkchip zum Verstärker) |
 | LEISTUNG | 0.5W, 0.8W, 1W, 1.5W, 2W (MENU schaltet weiter). 0,5 W und 2 W kommen aus dem Abgleich des Geräts, die Stufen dazwischen sind gerechnet. Im Freifunk fest 0,5 W |
 | SENDEN | AN / AUS – nach dem Einschalten immer AUS |
@@ -183,7 +183,9 @@ melden.
 ## 10. Bekannte Grenzen
 
 - DMR: Der Codec wird geladen und geprüft, Sprache wird aber noch nicht ausgegeben; Senden in DMR fehlt.
-- Kanalliste, Kontakte und Sprechgruppen sind fest eingebaut, bis das CPS sie schreibt.
+- Kanalliste und Grundeinstellungen schreibt das CPS ab 1.7.0 ins Gerät (CPS › Grundeinstellungen oder Kanäle ›
+  „Zum Gerät schreiben“, Funkgerät normal eingeschaltet am USB). Kontakte bearbeitet das CPS noch nicht; Änderungen im
+  Menü am Gerät werden noch nicht gespeichert.
 - Akkuspannung nur geschätzt (Schwellen wie das Original); LED-Farben noch nicht am Gerät bestätigt.
 - Die Originalfirmware lässt sich jederzeit zurückspielen (Abschnitt 2).
 

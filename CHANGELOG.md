@@ -2,6 +2,28 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.7.0 – 09.12.2026 – Codeplug vom und zum Gerät, Lautstärke feiner und lauter, Mikrofon leiser
+
+**Daniel (09.12., mit 1.6.0):** FM-Ton über den C7000 und die Lautstärke gehen. Das CPS kann den Codeplug aber weder vom
+Gerät laden noch zum Gerät schreiben, die Lautstärke ist zu grob und nicht laut genug, das Mikrofon ist immer noch
+stark übersteuert.
+
+- **Codeplug per USB (neu):** Im CPS stehen unter *Grundeinstellungen* und *Kanäle* die Knöpfe **Vom Gerät laden** und
+  **Zum Gerät schreiben**. Übertragen werden Grundeinstellungen (Betriebsart, Rufzeichen, DMR-ID, Startzeilen,
+  Leistung, Squelch, Licht) und bis zu 200 Kanäle (FM/DMR, Farbcode, Zeitschlitz, Sprechgruppe). Das Gerät übernimmt
+  den Codeplug sofort und lädt ihn bei jedem Einschalten. Format und USB-Befehle 7–11: `docs/spec/codeplug.md`.
+- **Ablage im Datenflash:** oberste 64 KB des Datenflash, mit Besitzmarke. Liegen dort fremde Daten, schreibt die
+  Firmware nichts. Unterhalb 1 MB wird nie gelöscht – der Abgleich bleibt unberührt.
+- **Kanalliste aus dem CPS** ersetzt die eingebaute AFU-Liste. Gesendet wird weiter nur auf Simplex-Kanälen im
+  70-cm-Band, Relaiskanäle sind nur zum Hören. Die Hauptanzeige zeigt jetzt den echten Farbcode (CC0–CC15).
+- **Startbild:** Startzeile 1 und 2 aus den Grundeinstellungen.
+- **Lautstärke:** 16 statt 8 Stufen, je 3 dB, von −14 dB bis +31 dB am Codec (Original höchstens +22 dB). AT1846S
+  0x44 bleibt fest auf dem Höchstwert des Originals, damit jede Stufe gleich groß ist. Vorgabe Stufe 8.
+- **Mikrofon:** 10 Stufen statt 6, Vorgabe 3. Die unteren Stufen senken zusätzlich die Vorverstärkung des
+  Mikrofoneingangs (0x44 Bits 11:8, Original immer 0xF); Stufen 7–10 entsprechen den Original-Stufen 2–6.
+- CPS/CLI-Kern: `Codeplug`, `CodeplugLink` (lesen, schreiben, Datenflash roh lesen); Tests gegen das Abbild der
+  Firmware (`firmware/n8/test/cp_test.c`).
+
 ## 1.6.0 – 09.12.2026 – DMR-Empfang und FM-Ton nach RadioFoundry
 
 Daniels Vorgabe (09.12.): mit [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) als Vorlage alles

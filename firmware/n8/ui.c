@@ -19,7 +19,7 @@ static int menu_pos, afu = 1, channel;
 static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
 static int sq_thr_now, at_mode;
 void ui_audio_mode(int m) { at_mode = m; }
-static int volume = 4, squelch = 4, tx_enabled, mic = 3, fm_analog;
+static int volume = 8, squelch = 4, tx_enabled, mic = 3, fm_analog, power;
 static int bat_raw = -1, bat_lvl = 3, bat_chg; // Akku: Messwert, Stufe (bat.h), Ladegerät steckt
 static uint32_t vol_shown_at;
 static int vol_shown;
@@ -38,21 +38,63 @@ static enum ui_request request;
 static enum key last_key = K_COUNT;
 static enum key_event last_ev;
 
-// Kanallisten nur zur Anzeige (kein Funk in 0.1). Frequenzen in kHz.
-// AFU-Kanäle (fest, bis das CPS die Kanalliste schreibt). tx = 0: Relaisausgabe, nur hören. DMR-Kanäle: noch nur
-// Anzeige, Senden in DMR folgt. ts: 1 oder 2, 0 = beide Zeitschlitze (Direktbetrieb).
-struct chan {
-	uint32_t khz;
-	const char *name;
-	uint8_t tx, dmr, ts, cc;
-	uint32_t tg;
+// AFU-Kanalliste: ab 1.7.0 aus dem Codeplug des CPS (cp.c), sonst die eingebauten Kanäle unten. tx = 0: nur hören
+// (Relais oder Frequenz außerhalb 430-440 MHz). ts: 1 oder 2, 0 = beide Zeitschlitze (Direktbetrieb).
+#define chan ui_chan
+static const struct chan afu_default[] = {
+	{433500000u, "ANRUF 70CM", 1, 0, 0, 0, 0}, {433400000u, "SIMPLEX", 1, 0, 0, 0, 0},
+	{433600000u, "SIMPLEX", 1, 0, 0, 0, 0},	   {433450000u, "DMR DIREKT", 1, 1, 0, 1, 9},
+	{438400000u, "RELAIS", 0, 0, 0, 0, 0},	   {439100000u, "RELAIS DMR", 0, 1, 1, 1, 262},
 };
-static const struct chan afu_list[] = {
-	{433500, "ANRUF 70CM", 1, 0, 0, 0, 0},	 {433400, "SIMPLEX", 1, 0, 0, 0, 0},
-	{433600, "SIMPLEX", 1, 0, 0, 0, 0},	 {433450, "DMR DIREKT", 1, 1, 0, 1, 9},
-	{438400, "RELAIS", 0, 0, 0, 0, 0},	 {439100, "RELAIS DMR", 0, 1, 1, 1, 262},
-};
-#define AFU_N (int)(sizeof afu_list / sizeof afu_list[0])
+static struct chan afu_list[UI_CH_MAX];
+static int afu_n;
+#define AFU_N afu_n
+void ui_set_channels(const struct ui_chan *c, int n) {
+	if (n <= 0 || !c) c = afu_default, n = (int)(sizeof afu_default / sizeof afu_default[0]);
+	if (n > UI_CH_MAX) n = UI_CH_MAX;
+	for (int i = 0; i < n; i++) afu_list[i] = c[i];
+	afu_n = n;
+	if (channel >= n) channel = 0;
+}
+int ui_channel_count(void) { return afu_n; }
+const struct ui_chan *ui_channel_at(int i) { return i >= 0 && i < afu_n ? &afu_list[i] : 0; }
+static char start1[17], start2[17], callsign[9];
+static uint32_t dmr_id;
+
+static const uint16_t power_mw[UI_POWER_N] = {500, 800, 1000, 1500, 2000};
+static void copy_str(char *d, const char *s, int n) {
+	int i = 0;
+	for (; i < n && s[i]; i++) d[i] = s[i];
+	d[i] = 0;
+}
+void ui_get_settings(struct ui_settings *o) {
+	o->freifunk = !afu;
+	o->squelch = squelch;
+	o->light_s = light_to == LIGHT_N - 1 ? 0 : light_secs[light_to];
+	o->power_mw = power_mw[power];
+	o->dmr_id = dmr_id;
+	copy_str(o->callsign, callsign, 8);
+	copy_str(o->line1, start1, 16);
+	copy_str(o->line2, start2, 16);
+}
+void ui_apply_settings(const struct ui_settings *i) {
+	afu = !i->freifunk, pmr_dmr = 0, channel = 0;
+	squelch = i->squelch < 0 ? 0 : i->squelch > 9 ? 9 : i->squelch;
+	if (i->light_s <= 0) light_to = LIGHT_N - 1; // immer an
+	else {
+		int best = 1;
+		for (int k = 1; k < LIGHT_N - 1; k++)
+			if (light_secs[k] <= i->light_s) best = k;
+		light_to = best;
+	}
+	power = 0;
+	for (int k = 0; k < UI_POWER_N; k++)
+		if (power_mw[k] <= i->power_mw) power = k;
+	dmr_id = i->dmr_id;
+	copy_str(callsign, i->callsign, 8);
+	copy_str(start1, i->line1, 16);
+	copy_str(start2, i->line2, 16);
+}
 static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Teil bzw. Simulator)
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 #define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
@@ -80,7 +122,6 @@ int ui_squelch(void) { return squelch; }
 int ui_mic(void) { return mic; }
 int ui_fm_analog(void) { return fm_analog; }
 // Sendeleistung: Stufen zwischen den beiden Abgleich-Tabellen des Geräts (0,5 W und 2 W); Freifunk immer Stufe 0
-static int power;
 static const char *const power_names[UI_POWER_N] = {"0.5W", "0.8W", "1W", "1.5W", "2W"};
 int ui_power(void) { return afu ? power : 0; }
 static const char *power_text(void) { return power_names[ui_power()]; }
@@ -117,6 +158,7 @@ int ui_tx_channel_ok(void) {
 void ui_init(uint32_t now) {
 	boot_at = now;
 	if (!talkgroups_count()) contacts_defaults(); // bis das CPS eine Liste schreibt
+	if (!afu_n) ui_set_channels(0, 0);
 	screen = SCR_BOOT;
 }
 
@@ -305,7 +347,10 @@ static void draw_boot(void) {
 	gfx_text(59, 7, "N8", 4); // zweimal versetzt = fett wie im N8-Logo
 	gfx_text(61, 7, "N8", 4);
 	gfx_text(60, 7, "N8", 4);
-	gfx_text(82 - gfx_text_width("GD-73", 1) / 2, 40, "GD-73", 1);
+	const char *l1 = start1[0] ? start1 : "GD-73";
+	int w1 = gfx_text_width(l1, 1);
+	gfx_text(w1 > 90 ? (128 - w1) / 2 : 82 - w1 / 2, 40, l1, 1);
+	if (start2[0]) gfx_small((128 - gfx_small_width(start2)) / 2, 48, start2);
 	const char *v = "FIRMWARE " FW_VERSION;
 	gfx_small((128 - gfx_small_width(v)) / 2, 54, v);
 }
@@ -524,7 +569,8 @@ static void draw_main(uint32_t now) {
 	int x = gfx_small(bw + 7, 2, is_dmr ? "DMR" : "FM");
 	gfx_small(x + 4, 2, afu ? "AFU" : "FREI");
 	{
-		char v[2] = {(char)('0' + volume), 0};
+		char v[4];
+		gfx_fmt_uint(v, (uint32_t)volume);
 		// rechts: Akku-Symbol, davor Ladestand in Prozent, davor Lautsprecher mit Stufe (alles klein)
 		int bx = 128 - 1 - 9;
 		battery_icon(bx);
@@ -537,8 +583,9 @@ static void draw_main(uint32_t now) {
 			gfx_small(bx, 2, pt);
 		}
 		bx -= 3; // Abstand Lautstärke | Prozent
-	gfx_small(bx - 2 - 3, 2, v);
-		gfx_text(bx - 2 - 3 - 2 - 5, 1, "\x14", 1);
+		int vw = gfx_small_width(v);
+		gfx_small(bx - 2 - vw, 2, v);
+		gfx_text(bx - 2 - vw - 2 - 5, 1, "\x14", 1);
 	}
 	gfx_invert(0, 0, 128, 9);
 	gfx_invert(2, 1, bw, 7);
@@ -594,11 +641,13 @@ static void draw_main(uint32_t now) {
 		gfx_fmt_uint(f + 4, c->tg);
 		gfx_text(0, 32, f, 1);
 		int cx = chip(128, 32, power_text());
-		cx = chip(cx - 2, 32, c->cc ? "CC1" : "CC0");
+		char ccs[5] = {'C', 'C', 0, 0, 0};
+		gfx_fmt_uint(ccs + 2, c->cc);
+		cx = chip(cx - 2, 32, ccs);
 		chip(cx - 2, 32, ts_text());
 	} else {
 		if (afu) {
-			gfx_fmt_fixed(f + 1, afu_list[channel].khz, 3);
+			gfx_fmt_fixed(f + 1, afu_list[channel].hz / 1000u, 3);
 		} else {
 			uint32_t hz10 = 44600625u + 1250u * (uint32_t)channel;
 			gfx_fmt_fixed(f + 1, hz10 / 10, 4); // 446.0063 MHz (0,1 kHz genau)
@@ -624,9 +673,9 @@ static void draw_main(uint32_t now) {
 	} else if (vol_shown) {
 		gfx_text(0, 57, "\x14", 1);
 		for (int i = 0; i < UI_VOL_MAX; i++) {
-			int bx = 10 + i * 11, h = 2 + i * 5 / 7;
-			if (i < volume) gfx_fill(bx, 63 - h - 1, 9, h + 1, 1);
-			else gfx_fill(bx, 63, 9, 1, 1);
+			int bx = 10 + i * 6, h = 2 + i * 5 / (UI_VOL_MAX - 1);
+			if (i < volume) gfx_fill(bx, 63 - h - 1, 5, h + 1, 1);
+			else gfx_fill(bx, 63, 5, 1, 1);
 		}
 		gfx_fmt_uint(t, (uint32_t)volume);
 		foot_right(t);
@@ -718,7 +767,7 @@ void ui_mic_level(int raw) {
 }
 
 uint32_t ui_freq_hz(void) {
-	return afu ? afu_list[channel].khz * 1000u : 446006250u + 12500u * (uint32_t)channel;
+	return afu ? afu_list[channel].hz : 446006250u + 12500u * (uint32_t)channel;
 }
 
 static void draw_menu(void) {
@@ -726,7 +775,8 @@ static void draw_menu(void) {
 	int top = menu_pos < MENU_ROWS ? 0 : menu_pos - MENU_ROWS + 1; // Liste rollt mit
 	for (int i = top; i < MENU_N && i < top + MENU_ROWS; i++) {
 		int y = 10 + (i - top) * 9;
-		char d[2] = {(char)('0' + squelch), 0}, m[2] = {(char)('0' + mic), 0};
+		char d[2] = {(char)('0' + squelch), 0}, m[4];
+		gfx_fmt_uint(m, (uint32_t)mic);
 		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_FMAUDIO ? (fm_analog ? "ANALOG" : "C7000") : i == M_POWER ? (afu ? power_text() : "0.5W FEST") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
 				: i == M_MODE ? (afu ? "AFU" : pmr_dmr ? "FREI DMR" : "FREI FM") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);

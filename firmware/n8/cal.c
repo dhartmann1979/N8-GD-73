@@ -68,6 +68,85 @@ static int read(uint32_t addr, uint8_t *dst, unsigned n) {
 	return !stuck;
 }
 
+// ───── Schreiben (nur für den Codeplug-Bereich, cp.c; der Abgleich ab Adresse 0 wird nie gelöscht) ─────
+static int wait_ready(unsigned tries_max) {
+	for (unsigned t = 0; t < tries_max; t++) {
+		cs(0);
+		xfer(0x05);
+		uint8_t sr = xfer(0xFF);
+		cs(1);
+		if (stuck) return 0;
+		if (!(sr & 1u)) return 1;
+		delay(4000);
+		wdt_feed();
+	}
+	return 0;
+}
+
+static int spi_ready;
+static void ensure_spi(void) {
+	if (!spi_ready) spi_init(), spi_ready = 1;
+}
+
+uint32_t df_jedec(void) {
+	ensure_spi();
+	if (!wait_ready(1000)) return 0;
+	cs(0);
+	xfer(0x9F);
+	uint32_t v = (uint32_t)xfer(0xFF) << 16;
+	v |= (uint32_t)xfer(0xFF) << 8;
+	v |= xfer(0xFF);
+	cs(1);
+	return stuck ? 0 : v;
+}
+
+uint32_t df_size(void) {
+	uint32_t id = df_jedec(), cap = id & 0xFFu;
+	if (id == 0 || id == 0xFFFFFFu || cap < 0x13 || cap > 0x18) return 0; // 512 KB ... 16 MB, sonst unbekannt
+	return 1u << cap;
+}
+
+int df_read(uint32_t addr, uint8_t *dst, unsigned n) {
+	ensure_spi();
+	return read(addr, dst, n);
+}
+
+static void wren(void) {
+	cs(0);
+	xfer(0x06);
+	cs(1);
+}
+
+int df_erase4k(uint32_t addr) {
+	if (addr < DF_PROTECT) return 0; // Abgleich und alles davor bleibt unangetastet
+	ensure_spi();
+	if (!wait_ready(1000)) return 0;
+	wren();
+	cs(0);
+	xfer(0x20);
+	xfer((uint8_t)(addr >> 16));
+	xfer((uint8_t)(addr >> 8));
+	xfer((uint8_t)addr);
+	cs(1);
+	return wait_ready(2000) && !stuck; // bis 8 s
+}
+
+// Höchstens bis zum Ende der 256-Byte-Seite
+int df_program(uint32_t addr, const uint8_t *src, unsigned n) {
+	if (addr < DF_PROTECT || n == 0 || (addr & 0xFFu) + n > 256u) return 0;
+	ensure_spi();
+	if (!wait_ready(1000)) return 0;
+	wren();
+	cs(0);
+	xfer(0x02);
+	xfer((uint8_t)(addr >> 16));
+	xfer((uint8_t)(addr >> 8));
+	xfer((uint8_t)addr);
+	for (unsigned i = 0; i < n; i++) xfer(src[i]);
+	cs(1);
+	return wait_ready(1000) && !stuck;
+}
+
 static const uint32_t points[7] = {405025000u, 415025000u, 425025000u, 435025000u,
 				   445025000u, 455025000u, 465025000u};
 
@@ -101,6 +180,7 @@ uint16_t cal_pa_from(const uint8_t *r, uint32_t hz) {
 
 int cal_load(void) {
 	spi_init();
+	spi_ready = 1;
 	ok = read(0, raw, CAL_LEN) && cal_check(raw);
 	return ok;
 }

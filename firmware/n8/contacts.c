@@ -42,6 +42,21 @@ void contacts_defaults(void) {
 	for (int i = 0; i < ntg; i++) tg[i] = def[i];
 }
 
+// Nur prüfen (Kennung, Längen, CRC, Sortierung), ohne die Listen anzufassen
+int contacts_check(const uint8_t *b, uint32_t len) {
+	if (len < 14 || b[0] != 'N' || b[1] != '8' || b[2] != 'K' || b[3] != '1' || b[4] != 1) return 0;
+	uint32_t n1 = rd16(b + 6), n2 = rd16(b + 8), need = 12 + n1 * 24 + n2 * 20 + 2;
+	if (n1 > MAX_CT || n2 > MAX_TG || len < need) return 0;
+	if (crc16_ccitt(b, need - 2) != rd16(b + need - 2)) return 0;
+	const uint8_t *p = b + 12;
+	for (uint32_t i = 1; i < n1; i++)
+		if (rd32(p + 24 * i) <= rd32(p + 24 * (i - 1))) return 0;
+	p += 24 * n1;
+	for (uint32_t i = 1; i < n2; i++)
+		if (rd32(p + 20 * i) <= rd32(p + 20 * (i - 1))) return 0;
+	return 1;
+}
+
 int contacts_load(const uint8_t *b, uint32_t len) {
 	if (len < 14 || b[0] != 'N' || b[1] != '8' || b[2] != 'K' || b[3] != '1' || b[4] != 1) return 0;
 	uint32_t n1 = rd16(b + 6), n2 = rd16(b + 8), need = 12 + n1 * 24 + n2 * 20 + 2;

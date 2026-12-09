@@ -5,10 +5,10 @@
 #pragma once
 #include <stdint.h>
 
-#define AUDIO_VOL_MAX 8
+#define AUDIO_VOL_MAX 16
 
 void audio_init(void);		  // Codec-Einschaltfolge, Ausgang stumm
-void audio_volume(int level);	  // 0..8 (Codec-Pegel + AT1846S 0x44)
+void audio_volume(int level);	  // 0..16: Codec-Pegel -14 ... +31 dB in 3-dB-Schritten, AT1846S 0x44 fest
 void audio_open(int on);	  // Lautsprecher an (Squelch offen) oder stumm
 void audio_route(int codec);	  // Tonquelle B18: 0 = analog vom AT1846S (FM), 1 = aus dem HR_C7000 (DMR)
 void audio_fm(int on);		  // FM-Kanal aktiv: HR_C7000 im FM-Betrieb, NF je nach audio_fm_c7000

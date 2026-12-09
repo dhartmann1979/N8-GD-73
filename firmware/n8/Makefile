@@ -15,7 +15,7 @@ CFLAGS := -mcpu=ck803s -mlittle-endian -mno-high-registers -msoft-float -Os -std
 	-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -fno-common
 LDFLAGS := -nostdlib -nostartfiles -T n8.ld -Wl,--gc-sections -Wl,-Map=$(B)/n8-gd73.map -Wl,--no-warn-rwx-segments
 
-SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c audio.c cal.c dmr.c contacts.c dmr_hw.c led.c adc.c bat.c si2c.c codec.c voice.c
+SRC := main.c board.c lcd.c gfx.c keys.c keys_hw.c ui.c usb.c rf.c audio.c cal.c dmr.c contacts.c dmr_hw.c led.c adc.c bat.c si2c.c codec.c voice.c cp.c cp_store.c
 HDR := $(wildcard *.h) font.h
 
 # Vocoder (C++, vocoder/src aus N8Crosslink). Die Bibliothek liegt fertig im Repo (vocoder/libn8voc.a), damit die
@@ -44,13 +44,15 @@ $(B)/n8-gd73.bin: $(B)/n8-gd73.elf
 sim: $(B)/sim/n8sim
 	cd $(B)/sim && mkdir -p anim && ./n8sim >/dev/null
 
-$(B)/sim/n8sim: sim/sim.c gfx.c keys.c ui.c dmr.c contacts.c bat.c $(HDR) | $(B)
+$(B)/sim/n8sim: sim/sim.c gfx.c keys.c ui.c dmr.c contacts.c bat.c cp.c $(HDR) | $(B)
 	mkdir -p $(B)/sim
-	cc -std=c11 -Wall -Wextra -Werror -O1 -I. sim/sim.c gfx.c keys.c ui.c dmr.c contacts.c bat.c -o $@
+	cc -std=c11 -Wall -Wextra -Werror -O1 -I. sim/sim.c gfx.c keys.c ui.c dmr.c contacts.c bat.c cp.c -o $@
 
 test: $(B)
 	cc -std=c11 -Wall -Wextra -Werror -O1 -I. test/dmr_test.c dmr.c contacts.c -o $(B)/dmr_test
 	$(B)/dmr_test
+	cc -std=c11 -Wall -Wextra -Werror -O1 -I. test/cp_test.c cp.c ui.c gfx.c keys.c dmr.c contacts.c bat.c -o $(B)/cp_test
+	$(B)/cp_test $(B)/cp_default.bin
 	if command -v g++ >/dev/null; then $(MAKE) voc-test; else echo "kein g++: Vocoder-Test übersprungen"; fi
 
 voc-test: | $(B)

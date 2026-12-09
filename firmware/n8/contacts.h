@@ -23,6 +23,7 @@ struct talkgroup {
 // Block laden (prüft Kennung, Version, Längen, CRC). Liefert 1 bei Erfolg; sonst bleiben die Listen leer bzw. die
 // eingebauten Sprechgruppen.
 int contacts_load(const uint8_t *blk, uint32_t len);
+int contacts_check(const uint8_t *blk, uint32_t len); // nur prüfen, 1 = in Ordnung
 void contacts_defaults(void); // eingebaute Sprechgruppen, keine Kontakte
 
 int contacts_count(void);
