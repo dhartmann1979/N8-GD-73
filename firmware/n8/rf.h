@@ -26,5 +26,6 @@ int rf_rssi_dbm(void);			// aus rf_rssi_raw (dBm = raw - RF_RSSI_OFFSET), -999 o
 void rf_tx_tone(uint16_t hz_x10);		// CTCSS beim nächsten Senden (0,1 Hz), 0 = keiner
 void rf_mic(int level);			// Mikrofonverstärkung 1..10 für das nächste Senden
 int rf_tx_on(uint32_t hz, uint16_t dac); // 1 = Sender an
+int rf_dmr_tx_on(uint32_t hz, uint16_t dac); // DMR: Träger und PA an, Modulation vom HR_C7000
 void rf_tx_off(uint32_t rx_hz);		 // Sender aus, zurück auf Empfang
 int rf_tx_active(void);

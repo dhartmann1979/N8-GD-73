@@ -30,3 +30,12 @@ int dmr_hw_poll(struct dmr_hw_raw *r, uint32_t now);
 int dmr_hw_voice_pop(uint8_t out[27]);
 // 1, solange auf einem Schlitz ein Ruf mit Sprache läuft.
 int dmr_hw_in_call(void);
+
+// ───── Senden (ab 1.9.0, nach RadioFoundry modem-hrc7000.md 6.1-6.3, ungetestet) ─────
+// Start: LC (9 Byte: FLCO, FID, Dienste, Ziel 3, Quelle 3) und Sende-Farbcode. Danach je Sprachburst 27 Byte über
+// dmr_hw_tx_voice nachliefern (sonst Stille). dmr_hw_tx_end sendet den Endburst; dmr_hw_tx_done meldet das Ende.
+void dmr_hw_tx_start(const uint8_t lc[9], int cc, uint32_t now);
+int dmr_hw_tx_voice(const uint8_t v[27]); // 1 = angenommen, 0 = Puffer voll
+int dmr_hw_tx_space(void);		  // freie Plätze für Sprachbursts
+void dmr_hw_tx_end(void);
+int dmr_hw_tx_active(void); // 1 vom Start bis nach dem Endburst

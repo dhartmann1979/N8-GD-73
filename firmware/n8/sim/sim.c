@@ -270,6 +270,8 @@ int main(void) {
 	menu_to("MIKROFON");
 	tap(K_MENU);
 	shot("27-menue-mikrofon");
+	menu_to("DMR-SENDEN");
+	shot("31-menue-dmr-senden");
 	menu_to("LEISTUNG");
 	tap(K_MENU);
 	tap(K_MENU);

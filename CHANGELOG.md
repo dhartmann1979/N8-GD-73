@@ -2,6 +2,20 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.9.0 – 09.12.2026 – DMR-Senden (im Menü gesperrt, ungetestet)
+
+**Daniel (09.12., Entscheidungskarte):** DMR-Senden einbauen, im Menü gesperrt.
+
+- **DMR-Senden (neu, ungetestet):** Gruppenruf auf AFU-DMR-Simplexkanälen an die Sprechgruppe des Kanals (ohne
+  Eintrag TG 9), mit eigener DMR-ID aus dem CPS, Zeitschlitz und Farbcode aus dem Kanal. Das Mikrofon läuft durch den
+  Encoder des Codecs aus der Spenderfirmware v1.06 (nur beim Flashen aus der eigenen Datei, nichts davon im Repo).
+  Ablauf nach RadioFoundry: 3 Sprachköpfe, Sprachbursts A–F, Abschluss (`docs/dmr.md#senden-ab-190`).
+- **Menü › DMR-SENDEN:** zusätzliche Sperre nur für DMR, nach jedem Einschalten AUS und nie gespeichert. Ohne
+  *Senden = AN*, *DMR-Senden = AN*, DMR-ID oder Codec gibt es einen Hinweis statt Sendung.
+- Freifunk-DMR (PMR446) bleibt nur Empfang.
+- **Erster Test nur an einer Dummy-Last.** Offen am Gerät: Mikrofon-Takt (0x3B0 Bit 4), Pegel am Encoder,
+  Dauerträger statt Tastung je Burst.
+
 ## 1.8.0 – 09.12.2026 – Einstellungen bleiben gespeichert, CTCSS, Kontakte im CPS
 
 **Daniel (09.12.):** alle offenen Punkte fertigstellen.

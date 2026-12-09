@@ -8,7 +8,8 @@ Eigene Firmware im N8-Design für das **Radioddity GD-73** (GD-73A, 70 cm) und d
 
 > **Stand der Firmware:** FM-Empfang und FM-Senden (nur mit Abgleich, nur erlaubte Kanäle), DMR-Anzeige mit
 > Kontakten, Sprechgruppen, Talker Alias und Position, erster DMR-Empfangstest am Basisband, N8schicht-Vocoder an Bord.
-> DMR-Sprache hören und DMR-Senden folgen. Erste Sendeversuche bitte nur an einer Dummy-Last.
+> DMR-Sprache mit dem Codec aus der Spenderfirmware v1.06, DMR-Senden ab 1.9.0 eingebaut (ungetestet, im Menü
+> gesperrt). Erste Sendeversuche bitte nur an einer Dummy-Last.
 
 ## Inhalt
 
@@ -110,7 +111,7 @@ Zone, Status und Belegungsleiste.
 
 | Betriebsart | Kanäle | Senden |
 |---|---|---|
-| **AFU** | Anruf 433,500, Simplex 433,400 / 433,600, DMR direkt 433,450 (TS1/2), Relais 438,400 (FM), Relais DMR 439,100 (TS1, TG 262) | FM-Simplex, Relais nur hören, DMR noch nicht |
+| **AFU** | Anruf 433,500, Simplex 433,400 / 433,600, DMR direkt 433,450 (TS1/2), Relais 438,400 (FM), Relais DMR 439,100 (TS1, TG 262) | FM- und DMR-Simplex (DMR nur mit *Menü › DMR-Senden = AN*), Relais nur hören |
 | **Frei FM** | PMR446 Kanal 1–16 (446,00625 MHz + n × 12,5 kHz) | FM, 500 mW, 180 s |
 | **Frei DMR** | PMR446 Kanal 1–16, Farbcode 1, beide Zeitschlitze | noch nicht |
 
@@ -135,6 +136,7 @@ kommt später per CPS ins Gerät.
 | FM-TON | Weg der FM-NF: C7000 (Vorgabe, über den HR_C7000 und seinen Codec, Lautstärke regelbar) oder ANALOG (direkt vom Funkchip zum Verstärker) |
 | LEISTUNG | 0.5W, 0.8W, 1W, 1.5W, 2W (MENU schaltet weiter). 0,5 W und 2 W kommen aus dem Abgleich des Geräts, die Stufen dazwischen sind gerechnet. Im Freifunk fest 0,5 W |
 | SENDEN | AN / AUS – nach dem Einschalten immer AUS |
+| DMR-SENDEN | AN / AUS – zusätzliche Sperre nur für DMR, nach dem Einschalten immer AUS, wird nicht gespeichert. Gesendet wird nur auf AFU-Simplex-Kanälen, mit eigener DMR-ID aus dem CPS und dem Codec aus v1.06 |
 | DISPLAY | MENU wählt die Zeile, ▲▼ ändert: Kontrast (0–63) und „LICHT AUS NACH“ (AUS, 5 S, 10 S, 15 S, 20 S, 30 S, 1 MIN, 2 MIN, IMMER AN; Vorgabe 10 S). Jede Taste, Empfang, Senden und Hinweise schalten das Licht wieder an. |
 | TASTENTEST | zeigt jede gedrückte Taste; ESC lang = zurück |
 | DMR-TEST | Rohwerte des DMR-Basisbands: letzter Burst (390), Schlitzstatus (41C), SPRACHE = Bursts / Rahmen / Fehler, IRQ = TX-Schlitz / RX-Schlitz / Systemliste / Neustarts, LC/Fehler mit Farbcode |
@@ -152,7 +154,20 @@ kommt später per CPS ins Gerät.
 - Rufe zeigen Ziel, Rufzeichen, Name bzw. **Talker Alias**, Zeitschlitz und ID.
 - Sendet die Gegenstation ihre **Position** mit (GPS im Embedded LC), stehen unten Locator, Geschwindigkeit und
   Richtung.
-- Kontakte und Sprechgruppen liegen im Einstellungsblock (Beispieldaten, bis das CPS die Listen schreibt).
+- Kontakte und Sprechgruppen schreibt das CPS (*CPS › Kontakte & Sprechgruppen*, dann „Zum Gerät schreiben“).
+
+### DMR senden (ab 1.9.0, ungetestet)
+
+1. Im CPS unter *Grundeinstellungen* die eigene **DMR-ID** eintragen und zum Gerät schreiben.
+2. Beim Flashen muss der **Codec aus v1.06** mitgeschrieben worden sein (*Menü › Codec-Test*: SLOT BEREIT).
+3. *Menü › Senden = AN* **und** *Menü › DMR-Senden = AN*.
+4. AFU-DMR-Simplexkanal wählen, PTT drücken. Gesendet wird ein Gruppenruf an die Sprechgruppe des Kanals (ohne
+   Eintrag TG 9), Zeitschlitz und Farbcode aus dem Kanal.
+
+Fehlt etwas, nennt der Hinweis den Grund: „DMR-Senden aus: MENU“, „DMR-ID fehlt (CPS)“ oder „Codec fehlt“.
+**Erster Test nur an einer Dummy-Last.** Im Freifunk (Frei DMR) bleibt DMR-Senden gesperrt.
+
+![DMR-Senden](../screenshots/firmware/31-menue-dmr-senden.png)
 
 | ![Ruf](../screenshots/firmware/15-dmr-ruf.png) | ![Alias](../screenshots/firmware/16-dmr-alias.png) | ![Position](../screenshots/firmware/17-dmr-position.png) |
 |---|---|---|

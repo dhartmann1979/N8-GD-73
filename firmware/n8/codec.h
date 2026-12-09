@@ -42,4 +42,7 @@ void codec_auth_run(struct codec_auth *r);
 int codec_dec_init(void);
 int codec_dec_ready(void);
 int codec_dec_frame(const uint8_t *in9, int sub, int16_t *out160); // Fehlerzahl, -1 ohne Codec
+// Kodieren (für DMR-Senden): nach codec_dec_init bereit; 160 Samples -> 9 Byte. -1 ohne Codec
+int codec_enc_ready(void);
+int codec_enc_frame(const int16_t *in160, uint8_t *out9);
 #define CODEC_VOICE_BUF 0x16000960u

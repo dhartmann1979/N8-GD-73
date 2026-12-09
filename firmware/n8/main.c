@@ -59,6 +59,13 @@ void n8_fault(uint32_t vec, uint32_t pc) {
 
 static int skip(uint32_t st) { return fw_faults && fw_fault_stage == st; }
 
+// Kodierer vorbereiten wie beim ersten Empfang: Echtheitsprüfung, dann Decoder und Encoder
+static int enc_prepare(void) {
+	struct codec_auth a;
+	codec_auth_run(&a);
+	return codec_dec_init() && codec_enc_ready();
+}
+
 int main(void) {
 	stage = ST_START;
 	if (!fw_faults) clock_action = clock_setup();
@@ -101,6 +108,10 @@ int main(void) {
 	enum ui_tx tx = UI_TX_IDLE;
 	uint32_t tx_start = 0;
 	int ptt_prev = 0;
+	// DMR senden
+	static int16_t dtx_pcm[160];
+	static uint8_t dtx_burst[27];
+	int dtx = 0, dtx_ending = 0, dtx_timeout = 0, dtx_n = 0, dtx_f = 0;
 
 	uint32_t next_keys = 0, next_draw = 0, next_rssi = 0, next_bat = 0, power_off_at = 0;
 	struct ui_status st = {0};
@@ -149,12 +160,72 @@ int main(void) {
 		}
 		// ── Senden: nur bei gedrückter PTT, Menü SENDEN = AN, erlaubter Kanal, Abgleich vorhanden, 180 s ──
 		int ptt = ui_ptt();
-		if (tx == UI_TX_ON) {
+		if (tx == UI_TX_ON && dtx) {
+			// DMR: Mikrofon -> Kodierer -> Sprachbursts; nach PTT los erst Endburst, dann Träger aus
+			uint32_t on_ms = now - tx_start;
+			if (!dtx_ending && (!ptt || on_ms >= UI_TX_LIMIT_S * 1000u)) {
+				dmr_hw_tx_end();
+				dtx_ending = 1;
+				dtx_timeout = ptt;
+			}
+			int16_t m80[80];
+			if (!dtx_ending && audio_mic_read(now, m80)) {
+				for (int i = 0; i < 80; i++) dtx_pcm[dtx_n++] = m80[i];
+				if (dtx_n == 160) {
+					dtx_n = 0;
+					if (codec_enc_frame(dtx_pcm, dtx_burst + 9 * dtx_f) == 0 && ++dtx_f == 3) {
+						dtx_f = 0;
+						dmr_hw_tx_voice(dtx_burst);
+					}
+				}
+			}
+			if (!dmr_hw_tx_active() || now - tx_start > (UI_TX_LIMIT_S + 5u) * 1000u) {
+				rf_tx_off(rx_hz);
+				if (audio) audio_mic_stop(), audio_tx(0), audio_volume(ui_volume());
+				dtx = 0;
+				tx = dtx_timeout || ptt ? UI_TX_TIMEOUT : UI_TX_IDLE;
+				if (!ptt) tx = UI_TX_IDLE;
+			}
+		} else if (tx == UI_TX_ON) {
 			uint32_t on_ms = now - tx_start;
 			if (!ptt || on_ms >= UI_TX_LIMIT_S * 1000u) {
 				rf_tx_off(rx_hz);
 				if (audio) audio_tx(0), audio_volume(ui_volume()); // 0x44 war beim Senden auf dem Sendepegel
 				tx = ptt ? UI_TX_TIMEOUT : UI_TX_IDLE; // nach Ablauf erst PTT loslassen
+			}
+		} else if (ptt && !ptt_prev && ui_channel_dmr()) {
+			// DMR senden (ab 1.9.0, ungetestet): nur AFU-Simplex, Menü SENDEN und DMR-SENDEN an, DMR-ID im Codeplug
+			uint16_t dac = cal_pa_level(ui_freq_hz(), ui_power());
+			if (!ui_tx_enabled())
+				tx = UI_TX_OFF_MENU;
+			else if (!ui_dmr_tx_enabled())
+				tx = UI_TX_DMR_OFF;
+			else if (!ui_tx_channel_ok())
+				tx = UI_TX_BAND;
+			else if (!ui_dmr_id())
+				tx = UI_TX_NO_ID;
+			else if (!rf || !dmr_hw_active())
+				tx = UI_TX_NO_RF;
+			else if (!dac)
+				tx = UI_TX_NO_CAL;
+			else if (!codec_enc_ready() && !(codec_status() == CODEC_READY && enc_prepare()))
+				tx = UI_TX_NO_CODEC;
+			else {
+				voice_stop();
+				if (audio) audio_open(0), audio_tx(1), audio_mic_start(now);
+				uint32_t tg = ui_channel_tg() ? ui_channel_tg() : 9u, id = ui_dmr_id();
+				uint8_t lc[9] = {0x00, 0x00, 0x00, (uint8_t)(tg >> 16), (uint8_t)(tg >> 8), (uint8_t)tg,
+						 (uint8_t)(id >> 16), (uint8_t)(id >> 8), (uint8_t)id};
+				rx_hz = ui_freq_hz();
+				if (rf_dmr_tx_on(rx_hz, dac)) {
+					dmr_hw_tx_start(lc, ui_channel_cc(), now);
+					dtx = 1, dtx_ending = 0, dtx_timeout = 0, dtx_n = 0, dtx_f = 0;
+					tx = UI_TX_ON;
+				} else {
+					if (audio) audio_mic_stop(), audio_tx(0);
+					tx = UI_TX_NO_RF;
+				}
+				tx_start = now;
 			}
 		} else if (ptt && !ptt_prev) {
 			uint16_t dac = cal_pa_level(ui_freq_hz(), ui_power()) /* Freifunk: ui_power() = 0 = 0,5 W */;

@@ -239,6 +239,34 @@ int rf_tx_on(uint32_t hz, uint16_t dac) {
 	return 1;
 }
 
+// DMR senden (ab 1.9.0, ungetestet): Satz wie das Original vor dem Sendeeinschalten auf einem DMR-Kanal (nachgesehen
+// 09.12.): 0x30 = 0x4006, 2 ms, 0x4026, 0x58 = 0x8405, 0x33 = 0x44A5, 0x44 = 0x0AD1, 0x3A = 0x40C3, Frequenz,
+// 0x30 = 0x4046, 0x4E = 0x20C2. Die Modulation kommt vom HR_C7000 (B18 = 0). Der Träger bleibt für
+// die ganze Aussendung an (noch kein Ein-/Ausschalten je Burst).
+int rf_dmr_tx_on(uint32_t hz, uint16_t dac) {
+	if (!present || tx_on_hz || !dac) return 0;
+	tx_on_hz = hz;
+	tx_dac = dac;
+	DAC_PA = 0;
+	pin_out(GPIO_B, 4, 0);
+	ms(1);
+	wr(0x30, 0x4006);
+	ms(2);
+	wr(0x30, 0x4026);
+	wr(0x58, 0x8405);
+	wr(0x33, 0x44A5);
+	wr(0x44, 0x0AD1);
+	wr(0x3A, 0x40C3);
+	tune(hz); // 0x05 je nach Frequenz wie beim Empfang
+	wr(0x30, 0x4046);
+	wr(0x4E, 0x20C2);
+	pin_out(GPIO_B, 3, 1);
+	ms(4);
+	pin_out(GPIO_B, 2, 1);
+	pa_ramp(dac, 1);
+	return 1;
+}
+
 void rf_tx_off(uint32_t rx_hz) {
 	if (!tx_on_hz) {
 		DAC_PA = 0;

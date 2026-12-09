@@ -19,7 +19,7 @@ static int menu_pos, afu = 1, channel;
 static int pmr_dmr; // Freifunk: PMR446-Kanäle in DMR statt FM (Daniel testet DMR auf PMR446 Kanal 1)
 static int sq_thr_now, at_mode;
 void ui_audio_mode(int m) { at_mode = m; }
-static int volume = 8, squelch = 4, tx_enabled, mic = 3, fm_analog, power;
+static int volume = 8, squelch = 4, tx_enabled, dmr_tx_enabled, mic = 3, fm_analog, power;
 static int bat_raw = -1, bat_lvl = 3, bat_chg; // Akku: Messwert, Stufe (bat.h), Ladegerät steckt
 static uint32_t vol_shown_at;
 static int vol_shown;
@@ -111,9 +111,9 @@ void ui_apply_settings(const struct ui_settings *i) {
 static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Teil bzw. Simulator)
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
 
-static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "FM-TON", "LEISTUNG", "SENDEN", "DISPLAY",
+static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "FM-TON", "LEISTUNG", "SENDEN", "DMR-SENDEN", "DISPLAY",
 					 "TASTENTEST", "DMR-TEST",	"CODEC-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
-enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_FMAUDIO, M_POWER, M_TX, M_DISPLAY, M_KEYS, M_DMRTEST, M_CODECTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
+enum { M_MODE, M_CONTACTS, M_TGS, M_SQUELCH, M_MIC, M_FMAUDIO, M_POWER, M_TX, M_DMRTX, M_DISPLAY, M_KEYS, M_DMRTEST, M_CODECTEST, M_AUDIOTEST, M_LEDTEST, M_INFO, M_OFF };
 static int codec_state; // 0 = noch nicht geprüft, 1 = läuft, 2 = Ergebnis da
 static struct ui_codec codec_res;
 static const struct dmr_hw_raw *dmr_raw; // Rohwerte des DMR-Basisbands (nur am Gerät)
@@ -151,6 +151,9 @@ void ui_battery(int raw, int charging) {
 	if (raw >= 0) bat_lvl = bat_level(raw, bat_lvl);
 }
 int ui_tx_enabled(void) { return tx_enabled; }
+int ui_dmr_tx_enabled(void) { return dmr_tx_enabled; }
+uint32_t ui_dmr_id(void) { return dmr_id; }
+uint32_t ui_channel_tg(void) { return afu ? afu_list[channel].tg : 0; }
 int ui_ptt(void) { return screen == SCR_MAIN && (keys_state() & (1u << K_PTT)); }
 // Hinweis (Sendesperre, Zeit um): bleibt stehen und lässt die LED gelb blitzen, bis eine Taste ihn bestätigt
 static enum ui_tx hint;
@@ -171,7 +174,7 @@ void ui_cal(int ok, int dac) { cal_ok_ = ok, pa_dac = dac; }
 int ui_tx_channel_ok(void) {
 	uint32_t hz = ui_freq_hz();
 	if (!afu) return !pmr_dmr && hz > 446000000u && hz < 446200000u; // DMR-Senden folgt
-	return afu_list[channel].tx && !afu_list[channel].dmr && hz >= 430000000u && hz <= 440000000u;
+	return afu_list[channel].tx && hz >= 430000000u && hz <= 440000000u; // DMR: zusätzlich Menü DMR-SENDEN (main.c)
 }
 
 void ui_init(uint32_t now) {
@@ -272,6 +275,7 @@ void ui_event(enum key k, enum key_event e, uint32_t now) {
 			if (menu_pos == M_FMAUDIO) fm_analog = !fm_analog, request = UI_REQ_FMAUDIO;
 			if (menu_pos == M_POWER && afu) power = (power + 1) % UI_POWER_N; // Freifunk: fest 0,5 W
 			if (menu_pos == M_TX) tx_enabled = !tx_enabled;
+			if (menu_pos == M_DMRTX) dmr_tx_enabled = !dmr_tx_enabled;
 			if (menu_pos == M_MODE) next_mode();
 			if (menu_pos == M_INFO) screen = SCR_INFO;
 			if (menu_pos == M_DMRTEST) screen = SCR_DMRTEST;
@@ -683,7 +687,8 @@ static void draw_main(uint32_t now) {
 	if (vol_shown && now - vol_shown_at > 1500) vol_shown = 0;
 	if (tx_state > UI_TX_ON || hint) {
 		static const char *const why[] = {"", "", "Senden aus: MENU", "Kein Sendekanal", "Abgleich fehlt",
-						  "Zeit um: PTT los", "RF fehlt"};
+						  "Zeit um: PTT los", "RF fehlt", "DMR-Senden aus: MENU", "DMR-ID fehlt (CPS)",
+						  "Codec fehlt"};
 		const char *w = why[tx_state > UI_TX_ON ? tx_state : hint];
 		gfx_fill(0, FOOT_Y, 128, 7, 0); // nichts darüber mit invertieren
 		gfx_small((128 - gfx_small_width(w)) / 2, FOOT_Y + 1, w);
@@ -796,7 +801,7 @@ static void draw_menu(void) {
 		int y = 10 + (i - top) * 9;
 		char d[2] = {(char)('0' + squelch), 0}, m[4];
 		gfx_fmt_uint(m, (uint32_t)mic);
-		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_FMAUDIO ? (fm_analog ? "ANALOG" : "C7000") : i == M_POWER ? (afu ? power_text() : "0.5W FEST") : i == M_TX ? (tx_enabled ? "AN" : "AUS")
+		const char *v = i == M_SQUELCH ? (squelch ? d : "AUS") : i == M_MIC ? m : i == M_FMAUDIO ? (fm_analog ? "ANALOG" : "C7000") : i == M_POWER ? (afu ? power_text() : "0.5W FEST") : i == M_TX ? (tx_enabled ? "AN" : "AUS") : i == M_DMRTX ? (dmr_tx_enabled ? "AN" : "AUS")
 				: i == M_MODE ? (afu ? "AFU" : pmr_dmr ? "FREI DMR" : "FREI FM") : 0;
 		gfx_text(10, y + 1, menu_items[i], 1);
 		if (v) gfx_text(128 - 3 - gfx_text_width(v, 1), y + 1, v, 1); // 1 Pixel Luft zur Bildlaufleiste

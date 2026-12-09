@@ -18,4 +18,4 @@ export 'src/stock.dart';
 export 'src/tasten.dart';
 export 'src/update.dart';
 
-const String n8Gd73Version = '1.8.0';
+const String n8Gd73Version = '1.9.0';

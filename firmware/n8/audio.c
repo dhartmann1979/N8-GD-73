@@ -252,6 +252,41 @@ void audio_buf_write(const int16_t *s80) {
 	for (int i = 0; i < 80; i++) pb[i] = s80[i];
 }
 
+// ───────── Mikrofon für DMR-Senden: Aufnahmepuffer 0x18000000 (80 Samples, 10 ms) ─────────
+// Das Original liest ihn in Unterbrechung 60 (SYS 0x080 Bit 4 = Aufnahme an, Ereignis in 0x3B0 Bit 4). Wie beim
+// Wiedergabepuffer: Ereignisbit beobachten, sonst eigene 10-ms-Uhr.
+#define MIC_BUF 0x18000000u
+static uint32_t mic_bit, mic_last, mic_events;
+
+void audio_mic_start(uint32_t now) {
+	SYS_080 |= 1u << 4;
+	IRQ3B0 |= 1u << 4;
+	mic_bit = IRQ3B0 & (1u << 4);
+	mic_last = now, mic_events = 0;
+}
+
+void audio_mic_stop(void) { SYS_080 &= ~(1u << 4); }
+
+int audio_mic_read(uint32_t now, int16_t *s80) {
+	uint32_t b = IRQ3B0 & (1u << 4);
+	int due = 0;
+	if (b != mic_bit) {
+		IRQ3B0 |= 1u << 4;
+		mic_bit = IRQ3B0 & (1u << 4);
+		mic_events++;
+		mic_last = now;
+		due = 1;
+	} else if (!mic_events && now - mic_last >= 10u) {
+		mic_last += 10u;
+		if (now - mic_last >= 10u) mic_last = now;
+		due = 1;
+	}
+	if (!due) return 0;
+	volatile int16_t *mb = (volatile int16_t *)(uintptr_t)MIC_BUF;
+	for (int i = 0; i < 80; i++) s80[i] = mb[i];
+	return 1;
+}
+
 int audio_buf_mode(void) { return buf_events ? 2 : buf_timer ? 1 : 0; }
 
 // Menü › Audio-Test: jedes Glied des NF-Wegs einzeln schalten (Bits wie AT_* in audio.h)

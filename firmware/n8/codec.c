@@ -264,6 +264,63 @@ typedef void (*fn_synth)(uint32_t out, int n, uint32_t bits, int gain, int flags
 
 static int dec_ready;
 
+// ───────── Sprache kodieren (Ablauf wie die Encoder-Aufgabe der v1.06, nachgesehen 09.12., eigene Umsetzung) ─────
+//
+// Zustand ab 0x50268 (Felder wie v1.06), Eingabering 0x519BC (160 Samples), Bits 0x51B00 (je Bit ein 16-Bit-Wort),
+// Schlüssel 0x51B90 (49 Bits, bei uns 0), Zustand der Fehlerkorrektur 0x51948. Je 20 ms zwei Analyseschritte zu 80
+// Samples: der erste nur Analyse, der zweite liefert 49 Bits; dann Verschleierung (XOR), Fehlerschutz auf 72 Bits.
+#define EN 0x00050268u
+#define EN_RING 0x000519BCu
+#define EN_BITS 0x00051B00u
+#define EN_KEY 0x00051B90u
+#define EN_FEC 0x00051948u
+typedef void (*fn_einit)(uint32_t, int, int);
+typedef void (*fn_eparm)(uint32_t, int, int);
+typedef int (*fn_anal)(uint32_t bits, int a, uint32_t in, int n, int gain, int last, int b, uint32_t st);
+typedef void (*fn_efec)(uint32_t in, uint32_t out, int mode, uint32_t fec);
+
+static int enc_ready;
+static void enc_init(void) {
+	static const struct {
+		uint16_t off;
+		int16_t v;
+	} f[] = {{0x172C, 6208}, {0x1740, -22}, {0x1742, 20},	{0x1744, -10},	{0x1746, -40}, {0x1748, 16384},
+		 {0x174A, 3276}, {0x174C, 3276}, {0x174E, 1310}, {0x1750, 10},	{0x1752, 20},  {0x173C, 128},
+		 {0x173E, -20},	 {0x173A, 8192}};
+	for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++) H16(EN + f[i].off) = f[i].v;
+	((fn_einit)K(0x17F44u))(EN, 1, 1);
+	((fn_init2)K(0x19814u))(EN_FEC, 1);
+	((fn_eparm)K(0x17E70u))(EN, H16(EN + 0x173C), H16(EN + 0x173E));
+	*(volatile uint8_t *)(uintptr_t)(EN + 5930u) = 0;
+	H16(EN + 0x1732) = 0, H16(EN + 0x1734) = 0, H16(EN + 0x1736) = 0, H16(EN + 0x1738) = 0;
+	H16(EN + 0x1896) = 0, H16(EN + 0x1894) = 0;
+	enc_ready = 1;
+}
+
+int codec_enc_ready(void) { return dec_ready && enc_ready; }
+
+// 160 Samples (8 kHz) -> ein Rahmen (9 Byte, 72 Bit, höchstwertiges Bit zuerst)
+int codec_enc_frame(const int16_t *in160, uint8_t *out9) {
+	if (!codec_enc_ready()) return -1;
+	for (int half = 0; half < 2; half++) {
+		uint32_t idx = (uint16_t)H16(EN + 0x1896) % 160u;
+		for (int i = 0; i < 80; i++) H16(EN_RING + 2u * (idx + (uint32_t)i)) = in160[80 * half + i];
+		if (half == 0) H16(EN + 0x172E) = H16(EN + 0x172C);
+		int r = ((fn_anal)K(0x17DD8u))(EN_BITS, H16(EN + 0x1736), EN_RING + 2u * idx, 80, H16(EN + 0x172E), half,
+					       H16(EN + 0x173A), EN);
+		if (half) H16(EN + 0x1730) = (int16_t)r;
+		H16(EN + 0x1896) = (int16_t)((idx + 80u) % 160u);
+		H16(EN + 0x1732) = (int16_t)(half ? 0 : 1);
+	}
+	for (int i = 0; i < 49; i++) H16(EN_BITS + 2u * (uint32_t)i) ^= H16(EN_KEY + 2u * (uint32_t)i);
+	((fn_efec)K(0x1987Cu))(EN_BITS, EN_BITS, H16(EN + 0x1738), EN_FEC);
+	for (int i = 0; i < 9; i++) out9[i] = 0;
+	for (int i = 0; i < 72; i++)
+		if (H16(EN_BITS + 2u * (uint32_t)i) & 1) out9[i >> 3] |= (uint8_t)(0x80u >> (i & 7));
+	wdt_feed();
+	return 0;
+}
+
 int codec_dec_init(void) {
 	dec_ready = 0;
 	if (status != CODEC_READY) return 0;
@@ -276,6 +333,7 @@ int codec_dec_init(void) {
 	((fn_init2)K(0x19814u))(ST_FEC, 1);
 	((fn_synth)K(0x17B44u))(0x00052EF2u, 80, ST_BITS, 0, 8, 0, ST);
 	((fn_gain)K(0x17BE8u))(ST, 128, -20);
+	enc_init();
 	dec_ready = 1;
 	return 1;
 }

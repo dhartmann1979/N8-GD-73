@@ -130,8 +130,33 @@ Hauptschleife ohne Unterbrechungen angepasst (Lizenzhinweis in `firmware/n8/THIR
 2. **Sprache:** ab 1.4.0 dekodiert die Firmware die Sprache mit dem Codec aus der Spenderfirmware v1.06 und spielt
    sie während eines Rufs ab ([codec.md](codec.md#dekodieren-in-der-n8-firmware-ab-140-nachgesehen-am-08122026-spät)).
    Am Gerät noch zu bestätigen.
-3. **Kontaktliste per CPS** schreiben (USB-Befehl und Ablage im Datenflash).
-4. **DMR senden** (eigene ID, Talker Alias und Position mitsenden), erst nach Freigabe und nur in eine Dummy-Last.
+3. ~~Kontaktliste per CPS~~ – erledigt in 1.8.0 (Block N8K1 im Codeplug).
+4. **DMR senden:** ab 1.9.0 eingebaut (siehe unten), am Gerät ungetestet. Talker Alias und Position mitsenden
+   fehlen noch.
+
+## Senden ab 1.9.0 (nach RadioFoundry, docs/spec/modem-hrc7000.md 6.1–6.3)
+
+Freigabe: *Menü › Senden* und *Menü › DMR-Senden* (beide nach dem Einschalten AUS), AFU-Simplexkanal, eigene
+DMR-ID aus dem CPS, Codec-Slot vorhanden, Abgleich vorhanden. Freifunk-DMR bleibt nur Empfang.
+
+Ablauf:
+
+1. **Codec vorbereiten:** Echtheitsprüfung über den Sicherheitschip (wie beim Empfang), dann Decoder und Encoder
+   initialisieren. Der Encoder ist der Teil des v1.06-Codecs, der in der Spenderdatei ohnehin mitkommt:
+   Analyse (2 × 80 Abtastwerte = 20 ms) → 49 Bit, Schlüssel-XOR (Privacy, bei uns 0) → FEC → 72 Bit = 9 Byte.
+2. **Mikrofon:** Codec-Eingang SYS_080 Bit 4, je 10 ms 80 Abtastwerte aus 0x18000000. Taktquelle ist das
+   Ereignis 0x3B0 Bit 4, bei Ausbleiben der eigene 10-ms-Takt (Annahme, am Gerät zu prüfen).
+3. **HF:** AT1846S wie das Original für DMR-TX (0x30 = 4006 → 4026, 0x58 = 8405, 0x33 = 44A5, 0x44 = 0AD1,
+   0x3A = 40C3, Frequenz, 0x30 = 4046, 0x4E = 20C2), B18 = 0 (Modulation kommt vom HR_C7000). Der Träger bleibt
+   für die ganze Sendung an (das Original tastet je Burst – am Gerät prüfen).
+4. **Basisband:** LAYER2_CONTROL = 0xC3, Gruppenruf-LC {FLCO 0, FID 0, Optionen 0, TG (3 Byte), eigene ID (3 Byte)}
+   in den TX-Speicher 0x16000000. Bei jedem zweiten TX-Zeitschlitz-Takt (0x3B0 Bit 0) TXRX = 0x80 und SEND_TYPE
+   (0x418): 3 × Sprachkopf 0x10, dann Sprache 0x08 + (Burst A–F << 4) mit 27 Byte in 0x16000960, nach
+   PTT-Loslassen der Rest des Superrahmens und ein Abschluss 0x20.
+5. **Ende:** LAYER2_CONTROL = 0xC0, TXRX = 0x40, Farbcode wieder auf Empfang, AT1846S aus, Mikrofon aus.
+   Bleibt der Zeitschlitztakt 200 ms aus, bricht die Firmware ab.
+
+Leere Warteschlange (Encoder zu langsam) füllt die Firmware mit dem AMBE-Stillerahmen auf.
 
 ## Vocoder und Lizenz
 

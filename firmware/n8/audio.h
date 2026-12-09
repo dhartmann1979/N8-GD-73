@@ -43,3 +43,8 @@ int audio_buf_mode(void);		  // 2 = Takt aus der Hardware, 1 = eigene Uhr, 0 = n
 #define AT_ANALOG 64u	// Codec 0xDF Bit 7
 #define AT_N 7
 void audio_test(unsigned bits);
+
+// Mikrofon über den Codec des HR_C7000 (DMR-Senden): Aufnahme an/aus, je 10 ms 80 Samples (1 = neue da)
+void audio_mic_start(uint32_t now);
+void audio_mic_stop(void);
+int audio_mic_read(uint32_t now, int16_t *s80);

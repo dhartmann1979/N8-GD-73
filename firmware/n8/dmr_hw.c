@@ -52,6 +52,15 @@
 #define RX_STALE_MS 600u   // Zeitschlitze ohne brauchbaren Burst: Takt veraltet, neu starten
 
 static int active, cc_cur;
+// Senden
+enum { TX_OFF, TX_HDR, TX_VOICE, TX_TERM, TX_DONE };
+static int tx_state, tx_turn, tx_hdr, tx_burst, tx_end_req;
+static uint8_t tx_lc[9];
+static uint32_t tx_tick_ms;
+#define TQ 4u
+static uint8_t tq[TQ][27];
+static uint32_t tq_w, tq_r;
+static const uint8_t ambe_silence[9] = {0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B};
 static uint8_t voice_slots;	       // Bit je Chip-Schlitz: dort läuft ein Ruf
 static uint32_t voice_ms[2], last_rx_ms, resync_ms;
 static int rx_any, resync_pending;
@@ -191,9 +200,105 @@ static int rx_burst(struct dmr_hw_raw *r, uint32_t now) {
 	return 0;
 }
 
+#define TX_RAM 0x000u
+#define L2_SEND_TYPE 0x418u
+#define L2_ACTIVE 0xC3u
+#define TXRX_TX 0x80u
+#define ST_HDR 0x10u
+#define ST_TERM 0x20u
+
+void dmr_hw_tx_start(const uint8_t lc[9], int cc, uint32_t now) {
+	if (!active) return;
+	for (int i = 0; i < 9; i++) tx_lc[i] = lc[i];
+	for (int i = 0; i < 9; i++) BUF8(TX_RAM + i) = lc[i];
+	for (int i = 9; i < 12; i++) BUF8(TX_RAM + i) = 0;
+	D(LOCAL_CC) = (uint32_t)cc & 15u; // Sende-Farbcode, ohne "jeder Farbcode"
+	clear_requests();
+	D(L2_CONTROL) = L2_ACTIVE; // wir geben den Schlitztakt vor
+	D(L2_TXRX) = 0;
+	tq_w = tq_r = 0;
+	tx_state = TX_HDR, tx_turn = 1, tx_hdr = 0, tx_burst = 0, tx_end_req = 0;
+	tx_tick_ms = now;
+	voice_slots = 0;
+}
+
+int dmr_hw_tx_space(void) { return (int)(TQ - (tq_w - tq_r)); }
+
+int dmr_hw_tx_voice(const uint8_t v[27]) {
+	if (tq_w - tq_r >= TQ) return 0;
+	for (int i = 0; i < 27; i++) tq[tq_w % TQ][i] = v[i];
+	tq_w++;
+	return 1;
+}
+
+void dmr_hw_tx_end(void) {
+	if (tx_state == TX_HDR || tx_state == TX_VOICE) tx_end_req = 1;
+}
+
+int dmr_hw_tx_active(void) { return tx_state != TX_OFF; }
+
+// Ein Sende-Zeitschlitz: jeder zweite gehört uns (Direktbetrieb, eigener Takt)
+static void tx_tick(uint32_t now) {
+	tx_tick_ms = now;
+	if (tx_state == TX_DONE) { // Ende wie RadioFoundry 5.2a: passiver Takt, Empfang im nächsten Schlitz
+		D(L2_CONTROL) = L2_PASSIVE;
+		D(L2_TXRX) = TXRX_RX;
+		D(LOCAL_CC) = ((uint32_t)cc_cur & 15u) | LOCAL_CC_ANY;
+		tx_state = TX_OFF;
+		rx_any = 0, resync_pending = 1, resync_ms = now;
+		return;
+	}
+	tx_turn ^= 1;
+	if (!tx_turn) {
+		D(L2_TXRX) = 0;
+		return;
+	}
+	if (tx_state == TX_HDR) {
+		D(L2_SEND_TYPE) = ST_HDR;
+		if (++tx_hdr >= 3) tx_state = tx_end_req ? TX_TERM : TX_VOICE;
+	} else if (tx_state == TX_VOICE) {
+		if (tx_burst == 0)
+			for (int i = 0; i < 9; i++) BUF8(TX_RAM + i) = tx_lc[i]; // eingebettete LC ab Burst A
+		if (tq_r != tq_w) {
+			for (int i = 0; i < 27; i++) BUF8(VOICE_RAM + i) = tq[tq_r % TQ][i];
+			tq_r++;
+		} else {
+			for (int i = 0; i < 27; i++) BUF8(VOICE_RAM + i) = ambe_silence[i % 9];
+		}
+		D(L2_SEND_TYPE) = 0x08u + ((uint32_t)tx_burst << 4);
+		tx_burst = (tx_burst + 1) % 6;
+		if (tx_end_req && tx_burst == 0) tx_state = TX_TERM; // Überrahmen fertig, dann Ende
+	} else if (tx_state == TX_TERM) {
+		for (int i = 0; i < 27; i++) BUF8(VOICE_RAM + i) = ambe_silence[i % 9];
+		for (int i = 0; i < 9; i++) BUF8(TX_RAM + i) = tx_lc[i];
+		for (int i = 9; i < 12; i++) BUF8(TX_RAM + i) = 0;
+		D(L2_SEND_TYPE) = ST_TERM;
+		tx_state = TX_DONE;
+	}
+	D(L2_TXRX) = TXRX_TX;
+}
+
 int dmr_hw_poll(struct dmr_hw_raw *r, uint32_t now) {
 	if (!active) return 0;
 	int ret = 0;
+	if (tx_state != TX_OFF) { // Senden: nur der Sende-Zeitschlitz zählt
+		uint32_t ts = D(INT_CLEAR) & INT_TS;
+		if (ts) {
+			D(INT_CLEAR) = ts;
+			for (int b = 0; b < 2; b++)
+				if (ts & (1u << b)) r->n_irq[b]++;
+			if (ts & 1u) tx_tick(now);
+		}
+		uint32_t list = D(SYS_LIST);
+		if (list) D(SYS_CLEAR) = list;
+		if (tx_state != TX_OFF && now - tx_tick_ms > 200u) { // Takt steht: abbrechen wie RadioFoundry 3.3
+			tx_state = TX_OFF;
+			rx_restart(now);
+			r->n_restart++;
+		}
+		r->r400 = D(L2_CONTROL), r->r404 = D(L2_SLOTON), r->r408 = D(L2_TXRX);
+		return 0;
+	}
 	// Zeitschlitz-Unterbrechung: für den kommenden Schlitz entscheiden (Empfang, mit Sprachzugriff wo ein Ruf läuft)
 	uint32_t ts = D(INT_CLEAR) & INT_TS;
 	r->irq3b0 = ts;

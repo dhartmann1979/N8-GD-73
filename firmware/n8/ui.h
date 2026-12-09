@@ -23,7 +23,7 @@ struct ui_status {
 enum ui_request { UI_REQ_NONE, UI_REQ_POWER_OFF, UI_REQ_CONTRAST, UI_REQ_LIGHT, UI_REQ_INVERT, UI_REQ_VOLUME, UI_REQ_CODECTEST, UI_REQ_FMAUDIO };
 
 // Sendezustand für die Fußzeile (main.c entscheidet, ui.c zeigt an)
-enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF };
+enum ui_tx { UI_TX_IDLE, UI_TX_ON, UI_TX_OFF_MENU, UI_TX_BAND, UI_TX_NO_CAL, UI_TX_TIMEOUT, UI_TX_NO_RF, UI_TX_DMR_OFF, UI_TX_NO_ID, UI_TX_NO_CODEC };
 #define UI_VOL_MAX 16 // 0 = aus, 1..16 in 3-dB-Schritten (audio.c)
 #define UI_MIC_MAX 10 // Mikrofonverstärkung 1..10 (rf.c; 7..10 = Original-Stufen 2..6)
 #define UI_TX_LIMIT_S 180u // Freifunk: höchstens 180 s am Stück
@@ -77,6 +77,9 @@ int ui_audio_test(void);       // Menü › Audio-Test: Schalter (AT_* in audio.
 int ui_battery_percent(void); // -1 ohne Messwert
 int ui_charging(void);
 int ui_squelch(void);	      // 0 = aus (immer offen), 1..9
+int ui_dmr_tx_enabled(void); // Menü DMR-SENDEN (nach dem Einschalten immer AUS)
+uint32_t ui_dmr_id(void);     // eigene DMR-ID aus dem Codeplug, 0 = keine
+uint32_t ui_channel_tg(void); // Sprechgruppe des gewählten DMR-Kanals
 int ui_tx_enabled(void);      // Menü SENDEN (nach dem Einschalten immer AUS)
 int ui_tx_channel_ok(void);   // gewählter Kanal darf senden
 int ui_ptt(void);	      // PTT gedrückt und Hauptanzeige sichtbar
