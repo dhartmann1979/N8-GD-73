@@ -38,7 +38,8 @@ Kopf: `N8C1`, Version 1 (Byte 4), Anzahl (Byte 6–7, höchstens 200), dann je K
 | 32 | 4 | Sprechgruppe |
 
 Die Firmware sendet nur auf Simplex-Kanälen (Senden = Empfang) im 70-cm-Band; Relaiskanäle sind dort nur zum Hören.
-CTCSS und Leistung je Kanal werden gespeichert, aber noch nicht ausgewertet (Leistung kommt aus dem Menü).
+Ab 1.8.0 sendet die Firmware den CTCSS-Ton des Kanals (AT1846S wie das Original: 0x59 = 0x0992, 0x4A = Ton in
+0,01 Hz, 0x4D = 0x5500, 0x4E = 0x2602) und begrenzt die Menüleistung auf die Leistung des Kanals (0 = keine Grenze).
 
 ## USB-Befehle (Anfrage cmd, seq, 0, 0, Argumente)
 
@@ -62,4 +63,5 @@ Bereich leer (0xFF) sein, sonst verweigert die Firmware (Fehler 8) und löscht n
 nach unserer Analyse nur Adressen bis etwa 0x138000.
 
 Beim Einschalten lädt die Firmware den gespeicherten Codeplug; ohne einen baut sie ihn aus ihren eingebauten Werten, so
-dass „Vom Gerät laden“ immer etwas liefert. Menüänderungen am Gerät werden (noch) nicht in den Codeplug geschrieben.
+dass „Vom Gerät laden“ immer etwas liefert. Ab 1.8.0 speichert das Gerät Änderungen aus dem Menü selbst in den
+Einstellungsblock (siehe [einstellungsblock.md](einstellungsblock.md)).

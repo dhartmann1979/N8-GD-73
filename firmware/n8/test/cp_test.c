@@ -32,9 +32,9 @@ int main(int argc, char **argv) {
 	CHECK(cp_check(img, n - 1) == CP_E_MAGIC);
 
 	// Kanäle ändern, Abbild neu bauen, Standard setzen, Abbild übernehmen: Liste muss wieder da sein
-	struct ui_chan ch[3] = {{433500000u, "TEST A", 1, 0, 0, 0, 0},
-				{439000000u, "RELAIS DMR", 0, 1, 2, 7, 26232},
-				{446006250u, "PMR 1", 1, 0, 0, 0, 0}};
+	struct ui_chan ch[3] = {{433500000u, "TEST A", 1, 0, 0, 0, 0, 0, 0},
+				{439000000u, "RELAIS DMR", 0, 1, 2, 7, 26232, 0, 0},
+				{446006250u, "PMR 1", 1, 0, 0, 0, 0, 0, 0}};
 	ui_set_channels(ch, 3);
 	struct ui_settings s;
 	ui_get_settings(&s);
@@ -57,6 +57,17 @@ int main(int argc, char **argv) {
 	ui_get_settings(&d);
 	CHECK(strcmp(d.callsign, "DL1ABC") == 0 && strcmp(d.line1, "HALLO") == 0);
 	CHECK(d.squelch == 7 && d.power_mw == 1000 && d.light_s == 30 && d.dmr_id == 2621234);
+	// Gerätezustand eintragen und wiederherstellen
+	ui_get_settings(&d);
+	d.volume = 13, d.mic = 2, d.contrast = 30;
+	ui_apply_settings(&d);
+	CHECK(cp_patch_settings(img, n) == 1);
+	CHECK(cp_patch_settings(img, n) == 0);
+	CHECK(cp_check(img, n) == CP_OK);
+	d.volume = 1, d.mic = 9;
+	ui_apply_settings(&d);
+	CHECK(cp_apply(img, n) == CP_OK);
+	CHECK(ui_volume() == 13 && ui_mic() == 2 && ui_contrast() == 30);
 	printf("cp_test: %s\n", fails ? "FEHLER" : "alles gut");
 	return fails != 0;
 }

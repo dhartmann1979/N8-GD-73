@@ -33,6 +33,10 @@ int cp_check(const uint8_t *img, uint32_t len);
 int cp_apply(const uint8_t *img, uint32_t len);
 uint32_t cp_image_len(const uint8_t *img); // aus dem Kopf, 0 = kein Abbild
 uint16_t cp_crc(const uint8_t *img, uint32_t len);
+int cp_patch_settings(uint8_t *img, uint32_t len); // Gerätezustand eintragen: 1 geändert, 0 gleich, -1 kein Block
+
+void cp_save_poll(uint32_t now, int busy);
+void cp_save_flush(uint32_t now); // vor dem Ausschalten // cp_store.c: Änderungen 5 s nach der letzten speichern (busy: z. B. Senden)
 
 // cp_store.c (nur am Gerät)
 void cp_boot(void);			 // beim Start: aus dem Datenflash laden, sonst aus dem Zustand bauen

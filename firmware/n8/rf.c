@@ -201,6 +201,11 @@ void rf_mic(int level) {
 	mic_level = level;
 }
 
+// Sendeton (CTCSS) in 0,1 Hz für das nächste Senden, 0 = keiner. Ablauf wie das Original (docs/at1846s.md "Senden"):
+// 0x59 = 0x0992, 0x4A = Ton in 0,01 Hz, 0x4D = 0x5500, 0x4E = 0x2602 (Bits 10:9 = CTCSS senden).
+static uint16_t tx_tone;
+void rf_tx_tone(uint16_t hz_x10) { tx_tone = hz_x10; }
+
 int rf_tx_on(uint32_t hz, uint16_t dac) {
 	if (!present || tx_on_hz || !dac) return 0;
 	tx_on_hz = hz;
@@ -216,8 +221,15 @@ int rf_tx_on(uint32_t hz, uint16_t dac) {
 	wr(0x0A, 0x7720);
 	wr(0x44, (uint16_t)(0x00FFu | mic_pga[mic_level - 1] << 8)); // Vorverstärkung Mikrofon
 	wr(0x41, (uint16_t)(0x4700u | mic_gain[mic_level - 1]));     // Mikrofonverstärkung
-	wr(0x59, mic_level == MIC_N ? 0x0900u : 0x0A00u);	     // Hub (höchste Stufe kleiner, wie Original)
-	wr(0x4E, 0x2082);					   // kein Subton
+	if (tx_tone) {
+		wr(0x59, 0x0992);
+		wr(0x4A, (uint16_t)(tx_tone * 10u));
+		wr(0x4D, 0x5500);
+		wr(0x4E, 0x2602);
+	} else {
+		wr(0x59, mic_level == MIC_N ? 0x0900u : 0x0A00u); // Hub (höchste Stufe kleiner, wie Original)
+		wr(0x4E, 0x2082);				   // kein Subton
+	}
 	wr(0x30, 0x4006);
 	wr(0x30, 0x4046); // Sender an (Bit 6)
 	pin_out(GPIO_B, 3, 1);

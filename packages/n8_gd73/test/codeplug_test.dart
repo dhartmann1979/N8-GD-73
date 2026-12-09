@@ -96,4 +96,18 @@ void main() {
     final d = await l.read();
     expect(d.kanaele.map((k) => k.name), ['Anruf 70cm', 'DB0XYZ Duesseldo', 'PMR 1']);
   });
+
+  test('Kontakte: CSV, Block, Firmware-Format', () {
+    const csv = 'RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY\n2621234,dl1abc,Jörg,X,Y\n3101111,K1ABC,Al,B,C\n'
+        '2621111,"DO1XY",Anna,,\n';
+    final k = kontakteAusCsv(csv, praefixe: ['DL', 'DO']);
+    expect(k.map((c) => c.rufzeichen), ['DL1ABC', 'DO1XY']);
+    final b = kontakteBlock(k, standardSprechgruppen());
+    final r = kontakteAusBlock(b);
+    expect(r.kontakte.first.id, 2621111); // sortiert
+    expect(r.kontakte[1].name, 'Joerg');
+    expect(r.gruppen.length, 5);
+    final img = Codeplug(kanaele: [], kontakte: b).toImage();
+    expect(Codeplug.fromImage(img).kontakte, b);
+  });
 }

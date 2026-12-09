@@ -35,7 +35,10 @@ struct ui_chan {
 	char name[17];
 	uint8_t tx, dmr, ts, cc; // tx = 0: nur hören
 	uint32_t tg;
+	uint16_t power_mw; // Höchstleistung des Kanals, 0 = wie im Menü
+	uint16_t ctcss;	   // Sendeton in 0,1 Hz, 0 = keiner
 };
+int ui_channel_ctcss(void); // Sendeton des gewählten Kanals in 0,1 Hz (nur AFU-FM), 0 = keiner
 void ui_set_channels(const struct ui_chan *c, int n); // n = 0: eingebaute Liste
 int ui_channel_count(void);
 const struct ui_chan *ui_channel_at(int i);
@@ -46,6 +49,8 @@ struct ui_settings {
 	int power_mw;	  // 500 ... 2000
 	uint32_t dmr_id;
 	char callsign[9], line1[17], line2[17];
+	// Gerätezustand (Menü/Tasten), im Einstellungsblock ab Byte 78; has_state = 0: unverändert lassen
+	int has_state, volume, mic, fm_analog, contrast, channel, pmr_dmr;
 };
 void ui_get_settings(struct ui_settings *s);
 void ui_apply_settings(const struct ui_settings *s);

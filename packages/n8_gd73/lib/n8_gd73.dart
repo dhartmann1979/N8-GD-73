@@ -8,6 +8,7 @@ export 'src/codec.dart';
 export 'src/codeplug.dart';
 export 'src/flasher.dart';
 export 'src/freifunk.dart';
+export 'src/kontakte.dart';
 export 'src/libusb.dart' show LibUsb, UsbDevice, UsbException;
 export 'src/plans.dart';
 export 'src/protocol.dart';
@@ -17,4 +18,4 @@ export 'src/stock.dart';
 export 'src/tasten.dart';
 export 'src/update.dart';
 
-const String n8Gd73Version = '1.7.0';
+const String n8Gd73Version = '1.8.0';

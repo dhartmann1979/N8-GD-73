@@ -167,7 +167,7 @@ List<Kanal> kanaeleAusBlock(Uint8List b) {
             mode: b[o + 24] & 1 != 0 ? Modulation.dmr : Modulation.fm,
             farbcode: b[o + 25],
             zeitschlitz: b[o + 26],
-            leistungMw: bd.getUint16(o + 28, Endian.little),
+            leistungMw: bd.getUint16(o + 28, Endian.little) == 0 ? 500 : bd.getUint16(o + 28, Endian.little),
             ctcss: ct == 0 ? '' : (ct / 10).toStringAsFixed(1),
             sprechgruppe: bd.getUint32(o + 32, Endian.little),
             quelle: 'Gerät');

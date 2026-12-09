@@ -890,3 +890,127 @@ class SicherheitPage extends StatelessWidget {
     ]);
   }
 }
+
+// ───────────────────────────── Kontakte & Sprechgruppen ─────────────────────────────
+
+class KontaktePage extends StatefulWidget {
+  final AppState s;
+  const KontaktePage({super.key, required this.s});
+  @override
+  State<KontaktePage> createState() => _KontaktePageState();
+}
+
+class _KontaktePageState extends State<KontaktePage> {
+  final praefix = TextEditingController(text: 'DA DB DC DD DF DG DH DJ DK DL DM DN DO');
+  final tg = TextEditingController(), tgName = TextEditingController();
+  bool ersetzen = true;
+
+  @override
+  void dispose() {
+    praefix.dispose();
+    tg.dispose();
+    tgName.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return N8Page(title: 'Kontakte & Sprechgruppen', children: [
+      GeraetBlock(s: s),
+      N8Block(
+        title: '${s.kontakte.length} von $kontakteMax Kontakten',
+        icon: Icons.contacts_outlined,
+        actions: [
+          TextButton.icon(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: const Text('Leeren'),
+              onPressed: s.kontakte.isEmpty ? null : s.kontakteLeeren),
+        ],
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text(
+              'CSV mit Spalten für DMR-ID, Rufzeichen und Name einlesen, z. B. die Nutzerliste von radioid.net '
+              '(user.csv). Das Gerät fasst 600 Kontakte – darum nach Rufzeichen-Anfang filtern.',
+              style: TextStyle(color: n8Dim)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SizedBox(
+                width: 420,
+                child: TextField(
+                    controller: praefix,
+                    decoration: const InputDecoration(labelText: 'Nur Rufzeichen mit diesem Anfang (leer = alle)'))),
+            FilterChip(label: const Text('Liste ersetzen'), selected: ersetzen, onSelected: (v) => setState(() => ersetzen = v)),
+            FilledButton.icon(
+              icon: const Icon(Icons.upload_file),
+              label: const Text('CSV einlesen …'),
+              onPressed: () async {
+                final p = await _open('Kontakte (CSV)', ['csv', 'txt']);
+                if (p != null && context.mounted) {
+                  _try(context, s, () => s.kontakteImportieren(File(p).readAsStringSync(), praefix.text, ersetzen: ersetzen));
+                }
+              },
+            ),
+          ]),
+          const SizedBox(height: 8),
+          if (s.kontakte.isNotEmpty)
+            SizedBox(
+              height: 320,
+              child: ListView.builder(
+                itemCount: s.kontakte.length,
+                itemBuilder: (_, i) {
+                  final k = s.kontakte[i];
+                  return ListTile(
+                    dense: true,
+                    title: Text('${k.rufzeichen}  ${k.name}'),
+                    subtitle: Text('ID ${k.id}'),
+                    trailing: IconButton(icon: const Icon(Icons.close, size: 18), tooltip: 'Löschen', onPressed: () => s.kontaktLoeschen(i)),
+                  );
+                },
+              ),
+            ),
+        ]),
+      ),
+      N8Block(
+        title: '${s.sprechgruppen.length} von $sprechgruppenMax Sprechgruppen',
+        icon: Icons.groups_outlined,
+        actions: [
+          TextButton.icon(
+              icon: const Icon(Icons.restart_alt),
+              label: const Text('Standard'),
+              onPressed: () {
+                for (final g in standardSprechgruppen()) {
+                  s.sprechgruppeSetzen(g);
+                }
+              }),
+        ],
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SizedBox(width: 140, child: TextField(controller: tg, decoration: const InputDecoration(labelText: 'TG'), keyboardType: TextInputType.number)),
+            SizedBox(width: 240, child: TextField(controller: tgName, decoration: const InputDecoration(labelText: 'Name (16 Zeichen)'))),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Hinzufügen'),
+              onPressed: () {
+                final n = int.tryParse(tg.text.trim());
+                if (n == null || n <= 0 || n > 0xFFFFFF) {
+                  toast(context, 'TG: Zahl von 1 bis 16777215', error: true);
+                  return;
+                }
+                s.sprechgruppeSetzen(Sprechgruppe(n, tgName.text.trim().isEmpty ? 'TG $n' : tgName.text.trim()));
+                tg.clear();
+                tgName.clear();
+              },
+            ),
+          ]),
+          const SizedBox(height: 8),
+          for (var i = 0; i < s.sprechgruppen.length; i++)
+            ListTile(
+              dense: true,
+              title: Text('TG ${s.sprechgruppen[i].tg}  ${s.sprechgruppen[i].name}'),
+              trailing: IconButton(icon: const Icon(Icons.close, size: 18), tooltip: 'Löschen', onPressed: () => s.sprechgruppeLoeschen(i)),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}

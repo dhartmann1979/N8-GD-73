@@ -5,6 +5,7 @@
 #include "cp.h"
 #include "contacts.h"
 #include "ui.h"
+#include <stddef.h>
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -44,6 +45,20 @@ uint32_t cp_image_len(const uint8_t *img) {
 	return n >= CP_HDR && n <= CP_MAX ? n : 0;
 }
 
+// Gerätezustand ab Byte 78 (docs/spec/einstellungsblock.md), gültig nur mit Marke 0xA5 in Byte 85
+static void put_state(uint8_t *b, const struct ui_settings *s) {
+	b[78] = (uint8_t)s->volume, b[79] = (uint8_t)s->mic, b[80] = (uint8_t)s->fm_analog;
+	b[81] = (uint8_t)s->contrast;
+	wr16(b + 82, (uint32_t)s->channel);
+	b[84] = (uint8_t)s->pmr_dmr, b[85] = 0xA5;
+}
+
+static void get_state(const uint8_t *b, struct ui_settings *s) {
+	s->has_state = b[85] == 0xA5;
+	s->volume = b[78], s->mic = b[79], s->fm_analog = b[80], s->contrast = b[81];
+	s->channel = rd16(b + 82), s->pmr_dmr = b[84];
+}
+
 static uint32_t build_settings(uint8_t *b) {
 	struct ui_settings s;
 	ui_get_settings(&s);
@@ -62,6 +77,7 @@ static uint32_t build_settings(uint8_t *b) {
 	wr16(b + 72, 180);
 	wr16(b + 74, (uint32_t)s.light_s);
 	b[76] = 1, b[77] = 1;
+	put_state(b, &s);
 	wr16(b + 126, crc_step(0xFFFF, b, 126));
 	return CP_SET_LEN;
 }
@@ -80,7 +96,8 @@ static uint32_t build_channels(uint8_t *b, uint32_t room) {
 		put_str(p + 8, c->name, 16);
 		p[24] = c->dmr ? 1 : 0;
 		p[25] = c->cc, p[26] = c->ts;
-		wr16(p + 28, 500);
+		wr16(p + 28, c->power_mw);
+		wr16(p + 30, c->ctcss);
 		wr32(p + 32, c->tg);
 	}
 	uint32_t len = (uint32_t)(p - b);
@@ -156,6 +173,7 @@ int cp_apply(const uint8_t *img, uint32_t len) {
 		s.power_mw = rd16(p + 68);
 		s.squelch = p[70];
 		s.light_s = rd16(p + 74);
+		get_state(p, &s);
 		ui_apply_settings(&s);
 	}
 	if (section(img, len, 1, &p, &n) > 0) {
@@ -171,10 +189,38 @@ int cp_apply(const uint8_t *img, uint32_t len) {
 			ch[i].cc = q[25] & 15;
 			ch[i].ts = q[26] <= 2 ? q[26] : 0;
 			ch[i].tg = rd32(q + 32);
+			ch[i].power_mw = rd16(q + 28);
+			uint16_t ct = rd16(q + 30);
+			ch[i].ctcss = ct >= 600 && ct <= 2600 ? ct : 0; // 60,0 ... 260,0 Hz
 		}
 		ui_set_channels(ch, cnt); // 0 Kanäle: eingebaute Liste
 	}
 	if (section(img, len, 2, &p, &n) > 0) contacts_load(p, n);
 	else contacts_defaults();
 	return CP_OK;
+}
+
+// Aktuellen Zustand (Menü, Tasten) in den Einstellungsblock des Abbilds schreiben; alle anderen Felder (vom CPS)
+// bleiben. 1 = geändert, 0 = nichts zu tun, -1 = kein Einstellungsblock im Abbild.
+int cp_patch_settings(uint8_t *img, uint32_t len) {
+	const uint8_t *cp;
+	uint32_t n;
+	if (cp_check(img, len) || section(img, len, 0, &cp, &n) <= 0) return -1;
+	uint8_t *b = (uint8_t *)(uintptr_t)cp, old[CP_SET_LEN];
+	for (uint32_t i = 0; i < CP_SET_LEN; i++) old[i] = b[i];
+	struct ui_settings s;
+	ui_get_settings(&s);
+	b[5] = (uint8_t)((b[5] & ~1u) | (s.freifunk ? 1u : 0u));
+	wr32(b + 8, s.dmr_id);
+	wr16(b + 68, (uint32_t)s.power_mw);
+	b[70] = (uint8_t)s.squelch;
+	wr16(b + 74, (uint32_t)s.light_s);
+	put_state(b, &s);
+	wr16(b + 126, crc_step(0xFFFF, b, 126));
+	int same = 1;
+	for (uint32_t i = 0; i < CP_SET_LEN; i++)
+		if (old[i] != b[i]) same = 0;
+	if (same) return 0;
+	wr16(img + 28, cp_crc(img, len));
+	return 1;
 }

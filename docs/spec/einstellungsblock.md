@@ -25,8 +25,19 @@ Alle Zahlen Little Endian, Texte ASCII, mit 0 aufgefüllt.
 | 74 | 2 | Beleuchtung | Sekunden, 0 immer an |
 | 76 | 1 | DMR-Farbcode | 0 … 15 |
 | 77 | 1 | Zeitschlitz | 1, 2 |
-| 78 | 48 | reserviert | 0 |
+| 78 | 1 | Lautstärke (Gerätezustand) | 0 … 16 |
+| 79 | 1 | Mikrofonstufe | 1 … 10 |
+| 80 | 1 | FM-Ton | 0 C7000, 1 analog |
+| 81 | 1 | Kontrast | 10 … 50 |
+| 82 | 2 | zuletzt gewählter Kanal | ab 0 |
+| 84 | 1 | Freifunk-Art | 0 FM, 1 DMR |
+| 85 | 1 | Marke Gerätezustand | 0xA5 = Bytes 78–84 gültig (vom CPS: 0, das Gerät behält dann seinen Zustand) |
+| 86 | 40 | reserviert | 0 |
 | 126 | 2 | Prüfsumme | CRC-16/CCITT-FALSE (Polynom 0x1021, Start 0xFFFF) über Byte 0 … 125 |
 
 Ein Block mit falscher Kennung, Version oder Prüfsumme wird verworfen; die Firmware nimmt dann ihre Standardwerte.
 Neue Felder kommen in den reservierten Bereich, eine neue Version nur bei inkompatiblen Änderungen.
+
+Ab Firmware 1.8.0 trägt das Gerät Änderungen aus Menü und Tasten (Betriebsart, Squelch, Licht, Leistung und den
+Gerätezustand ab Byte 78) selbst in diesen Block ein und speichert ihn 5 s nach der letzten Änderung bzw. beim
+Ausschalten im Datenflash (nur der erste 4-KB-Sektor des Codeplugs).

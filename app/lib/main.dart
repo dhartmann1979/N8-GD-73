@@ -17,7 +17,7 @@ import 'ui/tasten_page.dart';
 import 'ui/pages.dart';
 import 'ui/theme.dart';
 
-const appVersion = '1.7.0';
+const appVersion = '1.8.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -145,6 +145,7 @@ const navTree = [
   NavGroup('CPS', Icons.list_alt, [
     NavItem('grundeinstellungen', 'Grundeinstellungen', Icons.tune),
     NavItem('kanaele', 'Kanäle', Icons.radio),
+    NavItem('kontakte', 'Kontakte & Sprechgruppen', Icons.contacts_outlined),
     NavItem('plaene', 'Band- & Frequenzpläne', Icons.table_chart_outlined),
     NavItem('relais', 'Relais & RepeaterMap', Icons.cell_tower),
   ]),
@@ -195,6 +196,7 @@ class _ShellState extends State<Shell> {
         'betriebsart' => BetriebsartPage(s: s),
         'grundeinstellungen' => GrundeinstellungenPage(s: s),
         'kanaele' => KanaelePage(s: s, go: go),
+        'kontakte' => KontaktePage(s: s),
         'plaene' => PlaenePage(s: s, go: go),
         'relais' => RelaisPage(s: s),
         'sicherheit' => SicherheitPage(s: s),

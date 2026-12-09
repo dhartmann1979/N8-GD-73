@@ -183,9 +183,10 @@ melden.
 ## 10. Bekannte Grenzen
 
 - DMR: Der Codec wird geladen und geprüft, Sprache wird aber noch nicht ausgegeben; Senden in DMR fehlt.
-- Kanalliste und Grundeinstellungen schreibt das CPS ab 1.7.0 ins Gerät (CPS › Grundeinstellungen oder Kanäle ›
-  „Zum Gerät schreiben“, Funkgerät normal eingeschaltet am USB). Kontakte bearbeitet das CPS noch nicht; Änderungen im
-  Menü am Gerät werden noch nicht gespeichert.
+- Kanalliste, Grundeinstellungen, Kontakte und Sprechgruppen schreibt das CPS ins Gerät (CPS › „Zum Gerät
+  schreiben“, Funkgerät normal eingeschaltet am USB). Einstellungen aus dem Menü (Lautstärke, Mikrofon, Kanal,
+  Squelch, Licht, Leistung, Betriebsart, Kontrast) speichert das Gerät 5 s nach der letzten Änderung und beim
+  Ausschalten.
 - Akkuspannung nur geschätzt (Schwellen wie das Original); LED-Farben noch nicht am Gerät bestätigt.
 - Die Originalfirmware lässt sich jederzeit zurückspielen (Abschnitt 2).
 

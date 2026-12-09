@@ -87,6 +87,65 @@ static int write_flash(uint32_t len) {
 	return CP_OK;
 }
 
+// Nur den ersten 4-KB-Sektor neu schreiben (dort liegen Kopf und Einstellungsblock)
+static int write_first_sector(uint32_t len) {
+	uint32_t l = len < 0x1000u ? len : 0x1000u;
+	if (!df_erase4k(base)) return CP_E_FLASH;
+	for (uint32_t o = 0; o < l; o += 256u) {
+		uint32_t n = l - o < 256u ? l - o : 256u;
+		if (!df_program(base + o, stage + o, n)) return CP_E_FLASH;
+	}
+	for (uint32_t o = 0; o < l; o += 256u) {
+		uint32_t n = l - o < 256u ? l - o : 256u;
+		if (!df_read(base + o, buf, n)) return CP_E_FLASH;
+		for (uint32_t i = 0; i < n; i++)
+			if (buf[i] != stage[o + i]) return CP_E_VERIFY;
+	}
+	return CP_OK;
+}
+
+// Menü-/Tastenänderungen speichern: alle 0,5 s den Zustand ins Abbild eintragen (auf einer Kopie); ist er anders
+// als gespeichert und 5 s lang unverändert, wird geschrieben. Nur der erste Sektor, wenn das Abbild schon im Flash
+// liegt, sonst das ganze Abbild (erstes Speichern).
+static uint32_t save_check_at, save_changed_at;
+static uint16_t save_candidate;
+static int save_failed;
+
+void cp_save_poll(uint32_t now, int busy) {
+	if ((int32_t)(now - save_check_at) < 0 || !img_len || save_failed) return;
+	save_check_at = now + 500;
+	for (uint32_t i = 0; i < img_len; i++) stage[i] = img[i];
+	if (cp_patch_settings(stage, img_len) != 1) {
+		save_candidate = 0;
+		return;
+	}
+	uint16_t c = (uint16_t)(stage[28] | stage[29] << 8);
+	if (c != save_candidate) {
+		save_candidate = c;
+		save_changed_at = now;
+		return;
+	}
+	if (busy || now - save_changed_at < 5000u) return;
+	int e = source == 1 && area_state() == AREA_OURS ? write_first_sector(img_len) : write_flash(img_len);
+	if (e) {
+		last_err = e;
+		save_failed = e == CP_E_FOREIGN || e == CP_E_FLASH; // nicht dauernd neu versuchen
+		return;
+	}
+	for (uint32_t i = 0; i < img_len; i++) img[i] = stage[i];
+	source = 1;
+	save_candidate = 0;
+}
+
+// Vor dem Ausschalten: sofort speichern, was sich geändert hat
+void cp_save_flush(uint32_t now) {
+	save_check_at = now;
+	save_candidate = 0;
+	cp_save_poll(now, 0); // trägt den Kandidaten ein
+	save_check_at = now, save_changed_at = now - 5000u;
+	cp_save_poll(now, 0);
+}
+
 int cp_usb(const uint8_t *in, uint32_t len, uint8_t *out, uint32_t *n) {
 	switch (in[0]) {
 	case C_CP_INFO:

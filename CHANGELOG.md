@@ -2,6 +2,22 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.8.0 – 09.12.2026 – Einstellungen bleiben gespeichert, CTCSS, Kontakte im CPS
+
+**Daniel (09.12.):** alle offenen Punkte fertigstellen.
+
+- **Einstellungen bleiben erhalten:** Lautstärke, Mikrofonstufe, gewählter Kanal, Betriebsart (AFU / Frei FM /
+  Frei DMR), Squelch, Licht-Abschaltzeit, Leistung, FM-Ton und Kontrast speichert das Gerät 5 s nach der letzten
+  Änderung und beim Ausschalten im Codeplug (Einstellungsblock ab Byte 78, `docs/spec/einstellungsblock.md`).
+  Geschrieben wird nur der erste 4-KB-Sektor des Codeplugs, nie während des Sendens.
+- **CTCSS beim Senden:** Hat ein Kanal im CPS einen CTCSS-Ton, sendet die Firmware ihn mit (AT1846S wie das
+  Original: 0x59 = 0x0992, 0x4A = Ton, 0x4D = 0x5500, 0x4E = 0x2602).
+- **Leistung je Kanal:** Die Kanalleistung aus dem CPS ist die Obergrenze für die Menüleistung.
+- **CPS › Kontakte & Sprechgruppen (neu):** Kontakte aus CSV einlesen (z. B. radioid.net `user.csv`, Filter nach
+  Rufzeichen-Anfang, höchstens 600), Sprechgruppen bearbeiten (höchstens 64). Beides wird mit „Zum Gerät schreiben“
+  übertragen und mit „Vom Gerät laden“ zurückgelesen (Block N8K1).
+- Tests: `cp_test` prüft Eintragen und Wiederherstellen des Gerätezustands, `codeplug_test` den CSV-Import und N8K1.
+
 ## 1.7.0 – 09.12.2026 – Codeplug vom und zum Gerät, Lautstärke feiner und lauter, Mikrofon leiser
 
 **Daniel (09.12., mit 1.6.0):** FM-Ton über den C7000 und die Lautstärke gehen. Das CPS kann den Codeplug aber weder vom

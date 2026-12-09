@@ -69,6 +69,8 @@ class AppState extends ChangeNotifier {
   // ───────── CPS-Daten ─────────
   Grundeinstellungen g = Grundeinstellungen();
   List<Kanal> kanaele = [];
+  List<Kontakt> kontakte = [];
+  List<Sprechgruppe> sprechgruppen = standardSprechgruppen();
   List<Relais> relais = [];
   String relaisQuelle = '';
   String locator = '';
@@ -82,6 +84,10 @@ class AppState extends ChangeNotifier {
       if (j != null) g = Grundeinstellungen.fromJson((jsonDecode(j) as Map).cast());
       final k = d.setting('kanaele');
       if (k != null) kanaele = [for (final x in jsonDecode(k) as List) Kanal.fromJson(x as Map)];
+      final kt = d.setting('kontakte');
+      if (kt != null) kontakte = [for (final x in jsonDecode(kt) as List) Kontakt.fromJson(x as Map)];
+      final sg = d.setting('sprechgruppen');
+      if (sg != null) sprechgruppen = [for (final x in jsonDecode(sg) as List) Sprechgruppe.fromJson(x as Map)];
       locator = d.setting('locator') ?? '';
       radiusKm = double.tryParse(d.setting('radiusKm') ?? '') ?? 50;
     } catch (e) {
@@ -92,6 +98,8 @@ class AppState extends ChangeNotifier {
   void _speichern() {
     db?.setSetting('grundeinstellungen', jsonEncode(g.toJson()));
     db?.setSetting('kanaele', jsonEncode([for (final k in kanaele) k.toJson()]));
+    db?.setSetting('kontakte', jsonEncode([for (final k in kontakte) k.toJson()]));
+    db?.setSetting('sprechgruppen', jsonEncode([for (final g in sprechgruppen) g.toJson()]));
     db?.setSetting('locator', locator);
     db?.setSetting('radiusKm', '$radiusKm');
   }
@@ -216,7 +224,6 @@ class AppState extends ChangeNotifier {
   }
 
   // ───────── Codeplug mit dem Gerät (N8-Firmware ab 1.7.0, USB 1209:0001) ─────────
-  Uint8List? _geraetKontakte; // N8K1 aus dem Gerät: unverändert zurückschreiben
   String? codeplugInfo;
 
   static Future<T> _mitN8<T>(Future<T> Function(CodeplugLink l) f) => Isolate.run(() async {
@@ -259,7 +266,11 @@ class AppState extends ChangeNotifier {
       final c = Codeplug.fromImage(r.img);
       if (c.einstellungen != null) g = c.einstellungen!;
       kanaele = c.kanaele;
-      _geraetKontakte = c.kontakte;
+      if (c.kontakte != null) {
+        final k = kontakteAusBlock(c.kontakte!);
+        kontakte = k.kontakte;
+        sprechgruppen = k.gruppen;
+      }
       codeplugInfo = r.info;
       _speichern();
       say('Codeplug vom Gerät geladen: ${kanaele.length} Kanäle${c.einstellungen == null ? '' : ', Grundeinstellungen'}'
@@ -276,7 +287,11 @@ class AppState extends ChangeNotifier {
     if (busy) return;
     final Uint8List img;
     try {
-      img = Codeplug(einstellungen: g, kanaele: kanaele, kontakte: _geraetKontakte).toImage();
+      img = Codeplug(
+              einstellungen: g,
+              kanaele: kanaele,
+              kontakte: kontakteBlock(kontakte, sprechgruppen.isEmpty ? standardSprechgruppen() : sprechgruppen))
+          .toImage();
     } catch (e) {
       say('Codeplug nicht geschrieben: $e', error: true);
       return;
@@ -287,7 +302,8 @@ class AppState extends ChangeNotifier {
     try {
       final info = await _schreibenN8(img);
       codeplugInfo = info;
-      say('Codeplug zum Gerät geschrieben: ${kanaele.length} Kanäle und Grundeinstellungen (${img.length} Byte). '
+      say('Codeplug zum Gerät geschrieben: ${kanaele.length} Kanäle, ${kontakte.length} Kontakte, '
+          '${sprechgruppen.length} Sprechgruppen und Grundeinstellungen (${img.length} Byte). '
           'Das Gerät hat ihn sofort übernommen.');
     } catch (e) {
       say('Codeplug nicht geschrieben: $e', error: true);
@@ -295,6 +311,49 @@ class AppState extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  // Kontakte und Sprechgruppen
+  void kontakteImportieren(String text, String praefixe, {bool ersetzen = false}) {
+    final neu = kontakteAusCsv(text, praefixe: praefixe.split(RegExp(r'[ ,;]+')));
+    final m = <int, Kontakt>{if (!ersetzen) for (final k in kontakte) k.id: k, for (final k in neu) k.id: k};
+    var l = m.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    final zuViel = l.length > kontakteMax;
+    if (zuViel) l = l.sublist(0, kontakteMax);
+    kontakte = l;
+    _speichern();
+    say('${neu.length} Kontakte gelesen, jetzt ${kontakte.length}'
+        '${zuViel ? ' (auf $kontakteMax gekürzt – Präfix-Filter enger fassen)' : ''}.', error: zuViel);
+  }
+
+  void kontaktLoeschen(int i) {
+    kontakte.removeAt(i);
+    _speichern();
+    notifyListeners();
+  }
+
+  void kontakteLeeren() {
+    kontakte = [];
+    _speichern();
+    notifyListeners();
+  }
+
+  void sprechgruppeSetzen(Sprechgruppe g) {
+    sprechgruppen.removeWhere((x) => x.tg == g.tg);
+    if (sprechgruppen.length >= sprechgruppenMax) {
+      say('Höchstens $sprechgruppenMax Sprechgruppen.', error: true);
+      return;
+    }
+    sprechgruppen.add(g);
+    sprechgruppen.sort((a, b) => a.tg.compareTo(b.tg));
+    _speichern();
+    notifyListeners();
+  }
+
+  void sprechgruppeLoeschen(int i) {
+    sprechgruppen.removeAt(i);
+    _speichern();
+    notifyListeners();
   }
 
   // Relais

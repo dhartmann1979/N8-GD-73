@@ -26,6 +26,7 @@ static int vol_shown;
 static enum ui_tx tx_state = UI_TX_IDLE;
 static uint32_t tx_secs;
 static int sq_open, cal_ok_, pa_dac;
+#define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 static uint8_t contrast = 26; // am GD-73 ausprobiert (Daniel, 08.12.2026); Originalfirmware: 28 (0x1C)
 static int light = 1, inverted;
 // Hintergrundlicht: Abschaltzeit wählbar (Menü DISPLAY), Index in light_secs; 0 = immer aus, letzter = immer an
@@ -42,9 +43,9 @@ static enum key_event last_ev;
 // (Relais oder Frequenz außerhalb 430-440 MHz). ts: 1 oder 2, 0 = beide Zeitschlitze (Direktbetrieb).
 #define chan ui_chan
 static const struct chan afu_default[] = {
-	{433500000u, "ANRUF 70CM", 1, 0, 0, 0, 0}, {433400000u, "SIMPLEX", 1, 0, 0, 0, 0},
-	{433600000u, "SIMPLEX", 1, 0, 0, 0, 0},	   {433450000u, "DMR DIREKT", 1, 1, 0, 1, 9},
-	{438400000u, "RELAIS", 0, 0, 0, 0, 0},	   {439100000u, "RELAIS DMR", 0, 1, 1, 1, 262},
+	{433500000u, "ANRUF 70CM", 1, 0, 0, 0, 0, 0, 0}, {433400000u, "SIMPLEX", 1, 0, 0, 0, 0, 0, 0},
+	{433600000u, "SIMPLEX", 1, 0, 0, 0, 0, 0, 0},	   {433450000u, "DMR DIREKT", 1, 1, 0, 1, 9, 0, 0},
+	{438400000u, "RELAIS", 0, 0, 0, 0, 0, 0, 0},	   {439100000u, "RELAIS DMR", 0, 1, 1, 1, 262, 0, 0},
 };
 static struct chan afu_list[UI_CH_MAX];
 static int afu_n;
@@ -76,6 +77,9 @@ void ui_get_settings(struct ui_settings *o) {
 	copy_str(o->callsign, callsign, 8);
 	copy_str(o->line1, start1, 16);
 	copy_str(o->line2, start2, 16);
+	o->has_state = 1;
+	o->volume = volume, o->mic = mic, o->fm_analog = fm_analog, o->contrast = contrast;
+	o->channel = channel, o->pmr_dmr = pmr_dmr;
 }
 void ui_apply_settings(const struct ui_settings *i) {
 	afu = !i->freifunk, pmr_dmr = 0, channel = 0;
@@ -94,10 +98,18 @@ void ui_apply_settings(const struct ui_settings *i) {
 	copy_str(callsign, i->callsign, 8);
 	copy_str(start1, i->line1, 16);
 	copy_str(start2, i->line2, 16);
+	if (i->has_state) {
+		volume = i->volume < 0 ? 0 : i->volume > UI_VOL_MAX ? UI_VOL_MAX : i->volume;
+		mic = i->mic < 1 ? 1 : i->mic > UI_MIC_MAX ? UI_MIC_MAX : i->mic;
+		fm_analog = !!i->fm_analog;
+		if (i->contrast >= 10 && i->contrast <= 50) contrast = (uint8_t)i->contrast; // unlesbar ausgeschlossen
+		pmr_dmr = afu ? 0 : !!i->pmr_dmr;
+		int n = afu ? afu_n : PMR_N;
+		channel = i->channel >= 0 && i->channel < n ? i->channel : 0;
+	}
 }
 static const struct dmr_call *dmr_now; // laufender/letzter DMR-Ruf (vom DMR-Teil bzw. Simulator)
 static int list_pos;		       // Kontakte/Sprechgruppen: erster sichtbarer Eintrag
-#define PMR_N 16 // PMR446: 446,00625 MHz + n * 12,5 kHz
 
 static const char *const menu_items[] = {"BETRIEB", "KONTAKTE",   "SPRECHGRUPPEN", "SQUELCH",	"MIKROFON", "FM-TON", "LEISTUNG", "SENDEN", "DISPLAY",
 					 "TASTENTEST", "DMR-TEST",	"CODEC-TEST", "AUDIO-TEST", "LED-TEST", "INFO",	  "AUSSCHALTEN"};
@@ -123,7 +135,14 @@ int ui_mic(void) { return mic; }
 int ui_fm_analog(void) { return fm_analog; }
 // Sendeleistung: Stufen zwischen den beiden Abgleich-Tabellen des Geräts (0,5 W und 2 W); Freifunk immer Stufe 0
 static const char *const power_names[UI_POWER_N] = {"0.5W", "0.8W", "1W", "1.5W", "2W"};
-int ui_power(void) { return afu ? power : 0; }
+int ui_power(void) {
+	if (!afu) return 0;
+	int p = power, lim = afu_list[channel].power_mw;
+	if (lim)
+		while (p > 0 && power_mw[p] > lim) p--;
+	return p;
+}
+int ui_channel_ctcss(void) { return afu && !afu_list[channel].dmr ? afu_list[channel].ctcss : 0; }
 static const char *power_text(void) { return power_names[ui_power()]; }
 int ui_battery_percent(void) { return bat_percent(bat_raw); }
 int ui_charging(void) { return bat_chg; }

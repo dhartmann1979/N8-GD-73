@@ -82,7 +82,12 @@ int main(void) {
 	stage = ST_CAL;
 	if (!skip(ST_CAL)) cal_load();
 	stage = ST_CP;
-	if (!skip(ST_CP)) cp_boot(); // Codeplug aus dem Datenflash (Einstellungen, Kanäle, Kontakte)
+	int cp = !skip(ST_CP);
+	if (cp) {
+		cp_boot(); // Codeplug aus dem Datenflash (Einstellungen, Kanäle, Kontakte, gespeicherter Gerätezustand)
+		if (lcd) lcd_contrast(ui_contrast());
+		if (audio) audio_fm_c7000(!ui_fm_analog()), audio_volume(ui_volume());
+	}
 	stage = ST_CODEC;
 	if (!skip(ST_CODEC)) codec_load(); // Prüfung und Decoder erst beim ersten DMR-Ruf bzw. im CODEC-TEST
 	uint32_t rx_hz = 0;
@@ -103,6 +108,7 @@ int main(void) {
 		time_poll();
 		uint32_t now = millis();
 		usb_task();
+		if (cp) cp_save_poll(now, tx == UI_TX_ON);
 		if ((int32_t)(now - next_keys) >= 0) {
 			next_keys = now + 5;
 			keys_feed(keys_hw_scan(), now);
@@ -130,6 +136,7 @@ int main(void) {
 				codec_test_at = now + 200; // erst "PRÜFT" zeigen, dann prüfen
 				break;
 			case UI_REQ_POWER_OFF:
+				if (cp) cp_save_flush(now);
 				power_off_at = now + 300; // erst "AUS" zeigen
 				break;
 			default:
@@ -164,6 +171,7 @@ int main(void) {
 				sq_open = 0;
 				rx_hz = ui_freq_hz();
 				rf_mic(ui_mic());
+				rf_tx_tone((uint16_t)ui_channel_ctcss());
 				if (audio) audio_tx(1);
 				tx = rf_tx_on(rx_hz, dac) ? UI_TX_ON : UI_TX_NO_RF;
 				if (tx != UI_TX_ON && audio) audio_tx(0);
