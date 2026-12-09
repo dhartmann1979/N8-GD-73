@@ -2,6 +2,18 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 1.5.1 – 09.12.2026 – FM-Ton: Subton-Auswertung wie im Original
+
+**Daniel (09.12., mit 1.5.0):** INFO zeigt für die Lautstärkestufen 0–8 genau die erwarteten Werte von 0x44
+(0700 … 07EE), es kommt aber bei FM gar kein Ton.
+
+- **FM-Empfang:** Nach dem Kanalwechsel richtet das Original bei jedem FM-Empfang noch die Subton-Auswertung des
+  AT1846S ein. Für Kanäle ohne Subton schreibt es 0x4A = 0x3480, 0x4D = 5500, **0x3A = 0x40C9**,
+  **0x4E = 0x2602**, **0x58 = 0x8404**, 0x5B = 0x1314 und löscht danach Bit 3 von 0x58. Die N8-Firmware ließ das
+  weg und behielt 0x3A = 0x40C3 und 0x58 = 0x8405. Vermutung: In diesem Zustand gibt der Chip die NF nur bei
+  erkanntem Subton frei. Ab 1.5.1 schreibt die Firmware den Satz wie das Original.
+- Die Lautstärke selbst war schon richtig (Rücklesen bestätigt), sie war nur nicht zu hören.
+
 ## 1.5.0 – 09.12.2026 – Mikrofon, Kanalwechsel, DMR-Sprache ohne Kopfdaten
 
 **Rückmeldung Daniel (09.12., mit 1.4.2):** FM-Empfang läuft, aber das Mikrofon ist beim Senden stark übersteuert,

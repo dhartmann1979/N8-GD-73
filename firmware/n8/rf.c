@@ -147,6 +147,18 @@ void rf_rx(uint32_t hz) {
 		wr(0x33, 0x44A5);
 		wr(0x44, 0x0AD1);
 		wr(0x3A, 0x40C3);
+		// Danach richtet das Original (nachgesehen 09.12.) bei jedem FM-Empfang noch die Subton-Auswertung ein; für
+		// Kanäle ohne Subton: 0x4A = 0x3480, 0x4D = 5500, 0x3A = 0x40C9, 0x4E = 0x2602, 0x58 = 0x8404, 0x5B = 0x1314,
+		// dann 0x58 Bit 3 löschen. Bis 1.5.0 fehlte das, und bei FM kam kein Ton (Vermutung: mit 0x3A = 0x40C3
+		// gibt der AT1846S die NF nur bei erkanntem Subton frei).
+		wr(0x4A, 0x3480);
+		wr(0x4D, 5500);
+		wr(0x3A, 0x40C9);
+		wr(0x4E, 0x2602);
+		wr(0x58, 0x8404);
+		wr(0x5B, 0x1314);
+		int v58 = rd(0x58);
+		wr(0x58, (uint16_t)((v58 < 0 ? 0x8404 : v58) & ~0x0008));
 	}
 	ms(2);
 	// Empfang an mit NF aus, wie das Original bei jedem Kanalwechsel (FM und DMR); die NF gibt erst die Rauschsperre
