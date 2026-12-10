@@ -110,6 +110,7 @@ static void flush_queue(void) {
 static void n8_task(void *arg) {
 	(void)arg;
 	uint32_t seen = draw_seq, idle = 0, ms = 0;
+	int dirty = 0;
 	for (;;) {
 		v106_delay(OPTIK_TICK_MS);
 		ms += OPTIK_TICK_MS;
@@ -118,14 +119,18 @@ static void n8_task(void *arg) {
 		uint32_t s = draw_seq;
 		// erst schicken, wenn ein Takt lang nichts mehr gezeichnet wurde (spätestens nach 100 ms trotzdem),
 		// oder wenn das Bild sich von selbst bewegt (Animationen in compose.c)
-		if (s != seen && idle < 5) {
-			seen = s, idle++;
-			continue;
+		if (s != seen) {
+			dirty = 1;
+			seen = s;
+			if (idle < 5) {
+				idle++;
+				continue;
+			}
 		}
+		idle = 0;
 		if (optik.logo && s != logo_seq) optik.logo = 0;
-		int changed = s != seen || optik_animating();
-		seen = s, idle = 0;
-		if (!changed && !full_redraw && !optik.logo) continue;
+		if (!dirty && !optik_animating() && !full_redraw && !optik.logo) continue;
+		dirty = 0;
 		v106_lock();
 		for (int p = 0; p < 8; p++)
 			for (int x = 0; x < SH_W; x++) snap[p][x] = shadow[p][x];

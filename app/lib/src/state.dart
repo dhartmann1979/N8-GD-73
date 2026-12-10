@@ -223,6 +223,94 @@ class AppState extends ChangeNotifier {
     say('„$name“ gelöscht.');
   }
 
+  // ───────── Codeplug der Originalfirmware v1.06 (USB 1206:0227, docs/spec/original-codeplug.md) ─────────
+  Uint8List? originalCp;
+  String? originalCpInfo;
+
+  /// Ordner für automatische Sicherungen: vor jedem Schreiben und nach jedem Lesen eine Datei mit Zeitstempel.
+  String get originalSicherungen => p.join(dataDir, 'original-codeplug');
+
+  static Future<T> _mitOriginal<T>(Future<T> Function(StockCpSession s) f) => Isolate.run(() async {
+        final link = UsbStockCpLink.find();
+        if (link == null) {
+          throw StockCpException('GD-73 mit Originalfirmware nicht per USB gefunden (1206:0227). Funkgerät normal '
+              'einschalten (ohne PTT) und USB-Kabel stecken.');
+        }
+        try {
+          return await f(StockCpSession(link));
+        } finally {
+          await link.close();
+        }
+      });
+
+  String _sichern(Uint8List img, String anlass) {
+    final d = Directory(originalSicherungen)..createSync(recursive: true);
+    final t = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
+    final f = File(p.join(d.path, 'gd73-original-$t-$anlass.bin'))..writeAsBytesSync(img);
+    return f.path;
+  }
+
+  Future<void> originalVomGeraet() async {
+    if (busy) return;
+    _vorUsb();
+    busy = true;
+    progress = 0;
+    notifyListeners();
+    try {
+      final r = await _mitOriginal((s) async {
+        final i = await s.info();
+        return (info: i.text, img: await s.read());
+      });
+      originalCp = r.img;
+      originalCpInfo = r.info;
+      final f = _sichern(r.img, 'gelesen');
+      say('Original-Codeplug gelesen (${r.img.length} Byte, Gerät „${r.info}“), gesichert: $f');
+    } catch (e) {
+      say('Original-Codeplug nicht gelesen: $e', error: true);
+    } finally {
+      busy = false;
+      progress = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> originalZumGeraet() async {
+    final img = originalCp;
+    if (busy || img == null) return;
+    _vorUsb();
+    busy = true;
+    notifyListeners();
+    try {
+      // Vorher den Stand im Gerät sichern, damit nichts verloren geht
+      final alt = await _mitOriginal((s) => s.read());
+      final f = _sichern(alt, 'vor-schreiben');
+      await _mitOriginal((s) => s.write(img));
+      say('Original-Codeplug geschrieben, das Gerät startet neu. Vorheriger Stand gesichert: $f');
+    } catch (e) {
+      say('Original-Codeplug nicht geschrieben: $e', error: true);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void originalAusDatei(String path) {
+    final b = File(path).readAsBytesSync();
+    if (b.length != stockCpSize) {
+      throw StockCpException('Keine Codeplug-Datei der Originalfirmware: ${b.length} Byte statt $stockCpSize');
+    }
+    originalCp = b;
+    originalCpInfo = p.basename(path);
+    say('Original-Codeplug aus Datei geladen: ${p.basename(path)}');
+    notifyListeners();
+  }
+
+  void originalInDatei(String path) {
+    if (originalCp == null) return;
+    File(path).writeAsBytesSync(originalCp!);
+    say('Original-Codeplug gespeichert: $path');
+  }
+
   // ───────── Codeplug mit dem Gerät (N8-Firmware ab 1.7.0, USB 1209:0001) ─────────
   String? codeplugInfo;
 

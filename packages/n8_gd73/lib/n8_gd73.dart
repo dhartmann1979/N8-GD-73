@@ -16,7 +16,8 @@ export 'src/protocol.dart';
 export 'src/settings.dart';
 export 'src/sonde.dart';
 export 'src/stock.dart';
+export 'src/stock_codeplug.dart';
 export 'src/tasten.dart';
 export 'src/update.dart';
 
-const String n8Gd73Version = '1.9.0';
+const String n8Gd73Version = '2.0.0';

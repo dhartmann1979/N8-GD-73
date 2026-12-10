@@ -1014,7 +1014,7 @@ def main():
     ap.add_argument('stock')
     ap.add_argument('--patch')
     ap.add_argument('--cross', default=os.environ.get('CROSS', 'csky-elf-'))
-    ap.add_argument('--skript', help='Ablauf: Zeilen "warte MS", "taste NAME|PIN MS", "bild NAME", "sichern DATEI"')
+    ap.add_argument('--skript', help='Ablauf: Zeilen "warte MS", "taste NAME|PIN MS", "bild NAME", "sichern DATEI", "datenflash ADR HEX…"')
     ap.add_argument('--laden', help='gesicherten Zustand laden (Skriptbefehl "sichern DATEI" legt ihn an)')
     ap.add_argument('-o', '--out', default='emu-bilder')
     a = ap.parse_args()
@@ -1037,6 +1037,10 @@ def main():
                 b.key(p[1], True)
                 sim.run_ms(int(p[2]) if len(p) > 2 else 150)
                 b.key(p[1], False)
+            elif p[0] == 'datenflash':  # datenflash ADRESSE BYTES…: Inhalt des Datenflash vorgeben (vor dem Start)
+                a0 = int(p[1], 0)
+                for i, v in enumerate(p[2:]):
+                    b.df.mem[a0 + i] = int(v, 16)
             elif p[0] == 'sichern':
                 sim.save(p[1])
             elif p[0] == 'bild':

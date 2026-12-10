@@ -96,7 +96,36 @@ n8gd73 write GD-73_v1.06.bin --optik n8-gd73-optik.n8p      # mit N8-Optik schre
 
 | Stufe | Inhalt | Stand |
 |---|---|---|
-| 1 | Patch-Rahmen, Display-Schicht mit eigenem Task, N8-Schrift, N8-Startlogo, flackerfreies Bild | gebaut (2.0.0), am Gerät offen |
+| 1 | Patch-Rahmen, Display-Schicht mit eigenem Task, N8-Schrift, N8-Startlogo, flackerfreies Bild | 2.0.0, im Simulator geprüft, am Gerät offen |
 | 2 | Menüs und Listen im N8-Stil (Rahmen, Titelzeile, Auswahlbalken, Bildlaufleiste) | in Arbeit |
 | 3 | Hauptanzeige im N8-Layout (Kopfleiste, Zone/Status, Kanal, Frequenz, S-Meter, Fußzeile) | in Arbeit |
-| 4 | CPS für den Codeplug der Originalfirmware | geplant |
+| 4 | CPS für den Codeplug der Originalfirmware | 2.0.0: lesen, sichern, schreiben (`docs/spec/original-codeplug.md`); Bearbeiten der Kanäle/Zonen/Kontakte folgt |
+
+## Simulator (`tools/emu/gd73emu.py`)
+
+Damit niemand ein ungeprüftes Abbild flasht, läuft die Originalfirmware – mit oder ohne Patch – auf dem PC. Der
+Simulator führt den C-SKY-Code aus (objdump zerlegt, jede Zeile wird eine kleine Python-Funktion, PyPy macht es
+erträglich schnell) und bildet nach, was v1.06 zum Laufen braucht: Takt und Zeitgeber (Betriebssystem-Takt
+10 ms), Interrupt-Controller, GPIO mit Interrupts und der Tastenmatrix (Spalten B13/B24, Zeilen B14–B16),
+SPI-Display, SPI-Datenflash, I2C-Controller, ADC. Die Echtheitsprüfung mit dem Sicherheitschip liefert im
+Simulator „echt“ (im Gerät antwortet der Chip selbst). Funk ist nur Speicher.
+
+```
+pypy3 tools/emu/gd73emu.py GD-73_v1.06.bin --patch firmware/optik/build/n8-gd73-optik.n8p \
+      --cross /opt/csky-elf/bin/csky-elf- --skript ablauf.txt -o bilder/
+```
+
+Skriptzeilen: `datenflash ADR HEX…` (vor dem Start Datenflash vorgeben, z. B. `0x522 59 5A AA FE 54` als
+Codeplug-Kennung, `0x5B1 01` Menüsprache Englisch, `0x5D0 02` Startbild), `taste EIN 2050` (Einschalten),
+`taste MENU|ESC|AUF|AB|P1|P2|SEITE|LAUTER|LEISER|PTT [ms]`, `warte MS`, `bild NAME`, `sichern DATEI`
+(Zustand speichern, mit `--laden` weitermachen). Der Start bis zur Hauptanzeige dauert im Simulator etwa 7 s
+Gerätezeit (rund 1,5 min Rechenzeit).
+
+Gefunden hat der Simulator gleich einen Fehler, bevor ihn jemand am Gerät sah: In der ersten Fassung der
+Display-Schicht verschluckte die Entprellung jede Änderung, das Display blieb nach dem ersten Bild leer
+(behoben in 2.0.0).
+
+<img src="screenshots/optik/vergleich-original-n8.png" width="520" alt="Links Original v1.06, rechts mit N8-Optik (Simulator)">
+
+Links Original v1.06, rechts mit N8-Optik 2.0.0 (Startbild, Hauptanzeige ohne Kanäle, Menü, Untermenü). Die
+Hauptanzeige ist leer, weil der Simulator noch keinen Codeplug mit Kanälen hat.

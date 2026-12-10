@@ -13,6 +13,8 @@
 //   n8gd73 analyze <datei> [--dm32re dir] [-o karte.json]
 //   n8gd73 sonde info|lesen <adr> [n]|bytes <adr> [n]|schreiben <adr> <wert> [--maske m]|gpio
 //                                           mit der N8-GD-73-Sonde Register lesen und schreiben (firmware/sonde)
+//   n8gd73 original info|lesen <datei>|schreiben <datei>
+//                                           Codeplug der Originalfirmware v1.06 lesen/schreiben (Gerät normal an)
 
 import 'dart:async';
 import 'dart:convert';
@@ -45,6 +47,7 @@ Future<void> main(List<String> argv) async {
     ..addOption('maske', help: 'schreiben: nur diese Bits ändern')
     ..addOption('ms', help: 'gpio: Abstand der Abfragen in ms', defaultsTo: '50')
     ..addFlag('force', help: 'schreiben: auch außerhalb der Peripherie', negatable: false));
+  p.addCommand('original');
   p.addCommand('analyze', ArgParser()
     ..addOption('dm32re', help: 'Pfad zu awkaplan/dm32uv-re')
     ..addOption('out', abbr: 'o'));
@@ -59,7 +62,7 @@ Future<void> main(List<String> argv) async {
   final c = a.command;
   if (a['help'] == true || c == null) {
     stdout.writeln('N8-GD-73 $n8Gd73Version – Flasher und Werkzeuge für das Radioddity GD-73\n');
-    stdout.writeln('Befehle: id, write <datei>, optik <v1.06> <patch>, start, packets <datei>, fetch, analyze <datei>, sonde …\n${p.usage}\n$updateHint');
+    stdout.writeln('Befehle: id, write <datei>, optik <v1.06> <patch>, start, packets <datei>, fetch, analyze <datei>, sonde …, original info|lesen|schreiben\n${p.usage}\n$updateHint');
     return;
   }
   try {
@@ -122,6 +125,8 @@ Future<void> main(List<String> argv) async {
         if (!fw.verified) exit(3);
       case 'sonde':
         await _sonde(a['libusb'] as String?, c);
+      case 'original':
+        await _original(a['libusb'] as String?, c);
       case 'analyze':
         final img = _readArg(c);
         final r = findBase(img);
@@ -187,6 +192,36 @@ Future<void> _beobachten(int sekunden) async {
 }
 
 String _hex(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+
+Future<void> _original(String? lib, ArgResults c) async {
+  final what = c.rest.isEmpty ? 'info' : c.rest[0];
+  if (what != 'info' && c.rest.length != 2) throw const FormatException('original info | lesen <datei> | schreiben <datei>');
+  final link = UsbStockCpLink.find(libusbPath: lib);
+  if (link == null) {
+    throw const FormatException('Kein GD-73 (1206:0227) gefunden. Gerät normal einschalten (Originalfirmware v1.06) und anstecken.');
+  }
+  final s = StockCpSession(link);
+  void bar(double f) => stdout.write('\r${(f * 100).toStringAsFixed(0).padLeft(3)} %');
+  try {
+    switch (what) {
+      case 'info':
+        stdout.writeln(await s.info());
+      case 'lesen':
+        stdout.writeln(await s.info());
+        final img = await s.read(progress: bar);
+        File(c.rest[1]).writeAsBytesSync(img);
+        stdout.writeln('\nCodeplug ${img.length} Byte → ${c.rest[1]}');
+      case 'schreiben':
+        final img = File(c.rest[1]).readAsBytesSync();
+        await s.write(img, progress: bar);
+        stdout.writeln('\nCodeplug geschrieben, das Gerät startet neu.');
+      default:
+        throw FormatException('original: unbekannt „$what“');
+    }
+  } finally {
+    await link.close();
+  }
+}
 
 Future<void> _sonde(String? lib, ArgResults c) async {
   final args = c.rest;

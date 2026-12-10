@@ -49,6 +49,17 @@ Eigene Firmware im N8-Design für das **Radioddity GD-73** (GD-73A, 70 cm) und d
 **Zurück zur Originalfirmware:** genauso in den Update-Modus, dann in der App *Originalfirmware v1.06* laden und
 schreiben (oder `n8gd73 fetch` und `n8gd73 write GD-73_v1.06.bin`). Der Bootloader des Geräts wird nie verändert.
 
+**Originalfirmware mit N8-Optik (ab 2.0.0):** In *Firmware › Flashen* den Knopf **Original v1.06 + N8-Optik**
+wählen (Schalter *N8-Optik einbauen* an). Die App setzt den Patch beim Schreiben in deine v1.06-Datei ein: N8-Startlogo,
+N8-Schrift, flackerfreies Display; Funk und Menüs bleiben die der Originalfirmware ([optik.md](../optik.md)).
+Kommandozeile: `n8gd73 write GD-73_v1.06.bin --optik n8-gd73-optik.n8p`. Zurück zur reinen v1.06: Schalter aus und
+neu schreiben.
+
+**Codeplug der Originalfirmware (ab 2.0.0):** Gerät mit Originalfirmware normal einschalten (ohne PTT), USB stecken,
+in der App *Grundeinstellungen › Codeplug der Originalfirmware v1.06 › Vom Gerät lesen*. Die App sichert jeden
+gelesenen Stand als Datei; *Zum Gerät schreiben* liest vorher den alten Stand und sichert ihn ebenfalls.
+Kommandozeile: `n8gd73 original lesen codeplug.bin` bzw. `n8gd73 original schreiben codeplug.bin`.
+
 ## 3. Tasten
 
 | Taste | Hauptanzeige | Menü |

@@ -290,6 +290,7 @@ class _GrundeinstellungenPageState extends State<GrundeinstellungenPage> {
     String sek(int v) => v == 0 ? 'aus' : '$v s';
     return N8Page(title: 'Grundeinstellungen', children: [
       GeraetBlock(s: s),
+      OriginalCodeplugBlock(s: s),
       N8Block(
         title: 'Sichern, laden, voreinstellen',
         icon: Icons.save_outlined,
@@ -452,6 +453,81 @@ class GeraetBlock extends StatelessWidget {
                     'Ohne Kanäle im CPS nimmt das Gerät seine eingebaute Kanalliste.',
             style: const TextStyle(color: n8Dim)),
         if (fehler.isNotEmpty) Text('Erst die Grundeinstellungen korrigieren: ${fehler.first}', style: const TextStyle(color: n8Warn)),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────────── Codeplug der Originalfirmware ─────────────────────────────
+
+/// Codeplug der Originalfirmware v1.06 (auch mit N8-Optik): lesen, als Datei sichern, zurückschreiben.
+class OriginalCodeplugBlock extends StatelessWidget {
+  final AppState s;
+  const OriginalCodeplugBlock({super.key, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    final cp = s.originalCp;
+    return N8Block(
+      title: 'Codeplug der Originalfirmware v1.06',
+      icon: Icons.sd_storage,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 12, runSpacing: 8, children: [
+          FilledButton.icon(
+            icon: const Icon(Icons.download),
+            label: const Text('Vom Gerät lesen'),
+            onPressed: s.busy ? null : s.originalVomGeraet,
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.folder_open),
+            label: const Text('Datei laden …'),
+            onPressed: s.busy
+                ? null
+                : () async {
+                    final f = await _open('Codeplug der Originalfirmware laden', ['bin']);
+                    if (f != null && context.mounted) _try(context, s, () => s.originalAusDatei(f));
+                  },
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.save),
+            label: const Text('Als Datei speichern …'),
+            onPressed: cp == null
+                ? null
+                : () async {
+                    final f = await _save('Codeplug der Originalfirmware speichern', 'gd73-original.bin', ['bin']);
+                    if (f != null && context.mounted) _try(context, s, () => s.originalInDatei(f));
+                  },
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.upload),
+            label: const Text('Zum Gerät schreiben'),
+            onPressed: s.busy || cp == null
+                ? null
+                : () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Original-Codeplug schreiben?'),
+                        content: const Text('Der ganze Codeplug (Kanäle, Zonen, Kontakte, Einstellungen) wird ersetzt. '
+                            'Vorher liest die App den Stand im Gerät und sichert ihn als Datei. Danach startet das '
+                            'Gerät neu.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Schreiben')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) await s.originalZumGeraet();
+                  },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+            cp == null
+                ? 'Funkgerät mit Originalfirmware (auch mit N8-Optik) normal einschalten und per USB anschließen. '
+                    'Jeder Lesevorgang wird automatisch gesichert: ${s.originalSicherungen}'
+                : 'Geladen: ${s.originalCpInfo ?? '?'} · ${cp.length} Byte',
+            style: const TextStyle(color: n8Dim)),
       ]),
     );
   }

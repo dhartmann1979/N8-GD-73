@@ -27,6 +27,7 @@ cat <<TXT
 | Windows (64 Bit) | [N8-GD-73-windows-x64.zip]($DL/N8-GD-73-windows-x64.zip) |
 | Linux (x64) | [N8-GD-73-linux-x64.tar.gz]($DL/N8-GD-73-linux-x64.tar.gz) |
 $MAC| N8-Firmware fürs GD-73 | [n8-gd73.bin]($DL/n8-gd73.bin) |
+| N8-Optik-Patch für deine v1.06 (App wendet ihn beim Flashen an) | [n8-gd73-optik.n8p]($DL/n8-gd73-optik.n8p) |
 | Sonde (Messwerkzeug fürs GD-73) | [n8-gd73-sonde.bin]($DL/n8-gd73-sonde.bin) |
 | Prüfsummen | [SHA256SUMS]($DL/SHA256SUMS) |
 
@@ -48,6 +49,8 @@ echo "## Screenshots"
 echo
 shot() { printf '<img src="%s/%s.png" width="420" alt="%s"> ' "$RAW" "$1" "$2"; }
 echo '<p align="center">'
+OP="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/optik"
+for f in 01-startlogo 03-menue 04-untermenue vergleich-original-n8; do printf '<img src="%s/%s.png" width="276" alt="N8-Optik %s"> ' "$OP" "$f" "$f"; done; echo
 FW="https://raw.githubusercontent.com/$REPO/$TAG/docs/screenshots/firmware"
 for f in 02-afu 02b-empfang 28-akku-laedt 09b-display-licht 27-menue-mikrofon 27b-menue-leistung 10-info 15-dmr-ruf 26-dmr-direkt 07-senden 25-hinweis 24-led-test 21-frei-dmr-pmr1 22-frei-dmr-ruf 23-menue-betrieb 20-codec-test 19-dmr-test 16-dmr-alias 17-dmr-position 18-dmr-zuletzt 12-kontakte 13-sprechgruppen ; do printf '<img src="%s/%s.png" width="276" alt="%s"> ' "$FW" "$f" "$f"; done; echo
 shot update "Aktualisierung"; shot tasten "Tasten-Assistent"; shot sonde "Sonde: am Gerät messen"; echo

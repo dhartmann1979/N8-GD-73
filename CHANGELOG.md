@@ -2,6 +2,34 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 2.0.0 – 10.12.2026 – N8-Optik für die Originalfirmware, Original-Codeplug im CPS, Simulator
+
+**Daniel (10.12.):** „… die CPS Software fertigstellen und den Patch flashbar machen, so dass die komplette Optik
+übernommen wird.“
+
+- **N8-Optik für die Originalfirmware v1.06 (Stufe 1, neu):** Beim Flashen der Originalfirmware wendet die App
+  einen kleinen Patch auf **deine eigene** v1.06-Datei an (Schalter *N8-Optik einbauen*, Knopf *Original v1.06 +
+  N8-Optik*). Im Repository und im Release steht nur unser Code und eine Liste von Adressen, kein Byte der
+  Herstellerfirmware. Enthalten: eigene Display-Schicht als Task (alles, was v1.06 zeichnet, landet erst in einem
+  Schattenbild und geht flackerfrei ans Display), N8-Schrift statt der Herstellerschrift, N8-Startlogo statt des
+  Startbilds. Funk, Menüs und Bedienung bleiben die der Originalfirmware. Aufbau und Einsprungstellen:
+  `docs/optik.md`.
+- **Codeplug der Originalfirmware lesen, sichern, schreiben (neu):** App › Grundeinstellungen › *Codeplug der
+  Originalfirmware v1.06*, CLI `n8gd73 original info|lesen <datei>|schreiben <datei>`. Das USB-Protokoll der v1.06
+  ist erschlossen und beschrieben (`docs/spec/original-codeplug.md`: Rahmen 0x68 … 0x10, 2628 Blöcke zu 53 Byte ab
+  Datenflash 0x52C). Jeder Lesevorgang und der Stand vor jedem Schreiben werden automatisch als Datei gesichert.
+  Kanäle, Zonen und Kontakte darin bearbeiten folgt.
+- **Simulator für die Originalfirmware (neu, `tools/emu`):** v1.06 läuft mit oder ohne Patch auf dem PC – Start,
+  Hauptanzeige, Menüs per Tastenskript, Bilder als PNG. Er fand vor dem ersten Gerätetest einen Fehler in der
+  Display-Schicht (Bild blieb nach dem ersten Aufbau leer), der in diesem Release behoben ist.
+- N8-Firmware unverändert gegenüber 1.9.0 (nur Versionsnummer).
+
+**Bitte testen:** (1) v1.06 + N8-Optik flashen: Startlogo, Schrift, läuft alles wie gewohnt? Rückweg: ohne
+Schalter *N8-Optik* flashen. (2) Mit v1.06 (mit oder ohne Optik) *Vom Gerät lesen* und die gesicherte Datei
+schicken – damit werden Kanäle/Zonen/Kontakte im CPS bearbeitbar und der Simulator zeigt eine echte Hauptanzeige.
+
+<img src="docs/screenshots/optik/vergleich-original-n8.png" width="520" alt="Original v1.06 und mit N8-Optik im Simulator">
+
 ## 1.9.0 – 09.12.2026 – DMR-Senden (im Menü gesperrt, ungetestet)
 
 **Daniel (09.12., Entscheidungskarte):** DMR-Senden einbauen, im Menü gesperrt.
