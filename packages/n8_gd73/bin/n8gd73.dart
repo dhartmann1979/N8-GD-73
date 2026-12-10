@@ -13,7 +13,7 @@
 //   n8gd73 analyze <datei> [--dm32re dir] [-o karte.json]
 //   n8gd73 sonde info|lesen <adr> [n]|bytes <adr> [n]|schreiben <adr> <wert> [--maske m]|gpio
 //                                           mit der N8-GD-73-Sonde Register lesen und schreiben (firmware/sonde)
-//   n8gd73 original info|lesen <datei>|schreiben <datei>
+//   n8gd73 original info|lesen <datei>|schreiben <datei>|inhalt <datei>
 //                                           Codeplug der Originalfirmware v1.06 lesen/schreiben (Gerät normal an)
 
 import 'dart:async';
@@ -62,7 +62,7 @@ Future<void> main(List<String> argv) async {
   final c = a.command;
   if (a['help'] == true || c == null) {
     stdout.writeln('N8-GD-73 $n8Gd73Version – Flasher und Werkzeuge für das Radioddity GD-73\n');
-    stdout.writeln('Befehle: id, write <datei>, optik <v1.06> <patch>, start, packets <datei>, fetch, analyze <datei>, sonde …, original info|lesen|schreiben\n${p.usage}\n$updateHint');
+    stdout.writeln('Befehle: id, write <datei>, optik <v1.06> <patch>, start, packets <datei>, fetch, analyze <datei>, sonde …, original info|lesen|schreiben|inhalt\n${p.usage}\n$updateHint');
     return;
   }
   try {
@@ -195,7 +195,14 @@ String _hex(int v) => '0x${v.toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
 Future<void> _original(String? lib, ArgResults c) async {
   final what = c.rest.isEmpty ? 'info' : c.rest[0];
-  if (what != 'info' && c.rest.length != 2) throw const FormatException('original info | lesen <datei> | schreiben <datei>');
+  if (what != 'info' && c.rest.length != 2) {
+    throw const FormatException('original info | lesen <datei> | schreiben <datei> | inhalt <datei>');
+  }
+  if (what == 'inhalt') {
+    // ohne Gerät: Zonen und Kanäle einer Codeplug-Datei als JSON
+    stdout.writeln(StockCodeplug.parse(File(c.rest[1]).readAsBytesSync()).toJsonString());
+    return;
+  }
   final link = UsbStockCpLink.find(libusbPath: lib);
   if (link == null) {
     throw const FormatException('Kein GD-73 (1206:0227) gefunden. Gerät normal einschalten (Originalfirmware v1.06) und anstecken.');

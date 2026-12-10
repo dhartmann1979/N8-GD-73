@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Codeplug der Originalfirmware v1.06
 
-Stand 2.0.0 (10.12.2026). Erschlossen aus der Originalfirmware v1.06 (nur nachgesehen, in eigenen Worten
+Stand 2.1.0 (10.12.2026). Erschlossen aus der Originalfirmware v1.06 (nur nachgesehen, in eigenen Worten
 beschrieben; kein Code und keine Bytes übernommen). Umsetzung: `packages/n8_gd73/lib/src/stock_codeplug.dart`,
 CLI `n8gd73 original …`, App › Grundeinstellungen › *Codeplug der Originalfirmware v1.06*.
 
@@ -85,5 +85,36 @@ Bekannte Abschnitte (Adresse im Datenflash; im Abbild minus 0x52C):
 Außerhalb des Codeplugs: Datenflash 0x12C (17 Byte, zuletzt gewählte Zone/Kanal u. a.), 0x13739E Startbild,
 0x1377DC Gerätedaten, Schriften für Chinesisch.
 
-Die Feldbelegung innerhalb der Datensätze folgt, sobald ein echter Codeplug zum Vergleichen da ist (CLI:
+## Zonen und Kanäle (ab 2.1.0)
+
+Erschlossen im Simulator (`tools/emu`): Testdaten in den Datenflash geschrieben und nachgesehen, welche Bytes die
+Originalfirmware liest und was sie anzeigt. Umsetzung: `packages/n8_gd73/lib/src/stock_codeplug_model.dart`, App ›
+Grundeinstellungen (nach dem Lesen), CLI `n8gd73 original inhalt <datei>` (JSON).
+
+**Namen** sind 16 Byte **UTF-16** (niedriges Byte zuerst), also höchstens 8 Zeichen, Rest 0.
+
+**Zone** (49 Byte, Anzahl in Byte 0x637):
+
+| Byte | Inhalt |
+|---|---|
+| 0–15 | Name |
+| 16 | Anzahl Kanäle (bis 16) |
+| 17–48 | 16 Kanalnummern zu je 2 Byte (niedriges Byte zuerst, ab 1; frei = 0xFFFF) |
+
+**Kanal** (70 Byte, Anzahl als 2 Byte bei 0x1278):
+
+| Byte | Inhalt |
+|---|---|
+| 0–15 | Name |
+| 0x22 | Art; größer als 1 = Kanal leer (die Firmware löscht ihn dann in der Anzeige) |
+| 0x27–0x2A | Empfangsfrequenz in Hz (4 Byte, niedriges Byte zuerst) |
+| 0x2B–0x2E | Sendefrequenz in Hz |
+| 0x40 | vermutlich Kontaktnummer (die Firmware liest danach einen 37-Byte-Kontakt) |
+| übrige | noch nicht zugeordnet (Leistung, Töne, Zeitschlitz, Farbcode …; Reihenfolge laut Hersteller-Vorlage oben) |
+
+Die Hauptanzeige zeigt den **Zonennamen** und die **Empfangsfrequenz** des Kanals (`%f` von Hz / 10⁶). Der gewählte
+Kanal liegt zur Laufzeit unverändert als 70-Byte-Datensatz im RAM (0x32570).
+
+Beim Bearbeiten ändert das CPS nur die bestätigten Felder; alle anderen Bytes bleiben wie gelesen, neue Kanäle
+übernehmen sie vom letzten Kanal. Die übrigen Felder folgen, sobald ein echter Codeplug zum Vergleichen da ist (CLI:
 `n8gd73 original lesen codeplug.bin`).

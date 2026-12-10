@@ -227,6 +227,34 @@ class AppState extends ChangeNotifier {
   Uint8List? originalCp;
   String? originalCpInfo;
 
+  /// Zonen und Kanäle aus [originalCp] zum Bearbeiten (null, wenn kein Codeplug geladen ist)
+  StockCodeplug? originalInhalt;
+
+  void _originalSetzen(Uint8List img, String info) {
+    originalCp = img;
+    originalCpInfo = info;
+    try {
+      originalInhalt = StockCodeplug.parse(img);
+    } on FormatException {
+      originalInhalt = null;
+    }
+  }
+
+  /// Zonen/Kanäle ändern; das Abbild wird erst beim Speichern oder Schreiben daraus erzeugt.
+  void originalAendern(void Function(StockCodeplug cp) f) {
+    final cp = originalInhalt;
+    if (cp == null) return;
+    try {
+      f(cp);
+    } on FormatException catch (e) {
+      say(e.message, error: true);
+    }
+    notifyListeners();
+  }
+
+  /// Abbild mit allen Änderungen; wirft bei Fehlern in Zonen/Kanälen.
+  Uint8List? get _originalAbbild => originalInhalt?.toBytes() ?? originalCp;
+
   /// Ordner für automatische Sicherungen: vor jedem Schreiben und nach jedem Lesen eine Datei mit Zeitstempel.
   String get originalSicherungen => p.join(dataDir, 'original-codeplug');
 
@@ -261,8 +289,7 @@ class AppState extends ChangeNotifier {
         final i = await s.info();
         return (info: i.text, img: await s.read());
       });
-      originalCp = r.img;
-      originalCpInfo = r.info;
+      _originalSetzen(r.img, r.info);
       final f = _sichern(r.img, 'gelesen');
       say('Original-Codeplug gelesen (${r.img.length} Byte, Gerät „${r.info}“), gesichert: $f');
     } catch (e) {
@@ -275,8 +302,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> originalZumGeraet() async {
-    final img = originalCp;
-    if (busy || img == null) return;
+    if (busy || originalCp == null) return;
+    final Uint8List img;
+    try {
+      img = _originalAbbild!;
+    } on FormatException catch (e) {
+      say('Original-Codeplug nicht geschrieben: ${e.message}', error: true);
+      return;
+    }
     _vorUsb();
     busy = true;
     notifyListeners();
@@ -299,15 +332,14 @@ class AppState extends ChangeNotifier {
     if (b.length != stockCpSize) {
       throw StockCpException('Keine Codeplug-Datei der Originalfirmware: ${b.length} Byte statt $stockCpSize');
     }
-    originalCp = b;
-    originalCpInfo = p.basename(path);
+    _originalSetzen(b, p.basename(path));
     say('Original-Codeplug aus Datei geladen: ${p.basename(path)}');
     notifyListeners();
   }
 
   void originalInDatei(String path) {
     if (originalCp == null) return;
-    File(path).writeAsBytesSync(originalCp!);
+    File(path).writeAsBytesSync(_originalAbbild!);
     say('Original-Codeplug gespeichert: $path');
   }
 

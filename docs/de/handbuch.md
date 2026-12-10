@@ -51,7 +51,10 @@ schreiben (oder `n8gd73 fetch` und `n8gd73 write GD-73_v1.06.bin`). Der Bootload
 
 **Originalfirmware mit N8-Optik (ab 2.0.0):** In *Firmware › Flashen* den Knopf **Original v1.06 + N8-Optik**
 wählen (Schalter *N8-Optik einbauen* an). Die App setzt den Patch beim Schreiben in deine v1.06-Datei ein: N8-Startlogo,
-N8-Schrift, flackerfreies Display; Funk und Menüs bleiben die der Originalfirmware ([optik.md](../optik.md)).
+N8-Schrift, flackerfreies Display, ab 2.1.0 Menülisten im N8-Stil (Kopfleiste mit Position, runde Auswahlbalken,
+schmale Bildlaufleiste) und eine Hauptanzeige mit großem Zonennamen und großer Frequenz. Funk, Menüaufbau und
+Bedienung bleiben die der Originalfirmware ([optik.md](../optik.md)). Bei Menüsprache Chinesisch bleiben Menüs im
+Original.
 Kommandozeile: `n8gd73 write GD-73_v1.06.bin --optik n8-gd73-optik.n8p`. Zurück zur reinen v1.06: Schalter aus und
 neu schreiben.
 
@@ -59,6 +62,12 @@ neu schreiben.
 in der App *Grundeinstellungen › Codeplug der Originalfirmware v1.06 › Vom Gerät lesen*. Die App sichert jeden
 gelesenen Stand als Datei; *Zum Gerät schreiben* liest vorher den alten Stand und sichert ihn ebenfalls.
 Kommandozeile: `n8gd73 original lesen codeplug.bin` bzw. `n8gd73 original schreiben codeplug.bin`.
+
+Ab 2.1.0 erscheinen nach dem Lesen (oder *Datei laden*) darunter **Zonen** und **Kanäle**: Zeile antippen zum
+Bearbeiten von Name (höchstens 8 Zeichen), Empfangs- und Sendefrequenz bzw. der Kanalnummern einer Zone (bis 16);
+*+ Kanal* hängt eine Kopie des letzten Kanals an, *+ Zone* eine leere Zone. Alle übrigen Kanaleinstellungen bleiben
+wie gelesen. Danach *Zum Gerät schreiben* oder *Als Datei speichern*. Zonen und Kanäle einer Datei als JSON:
+`n8gd73 original inhalt codeplug.bin`.
 
 ## 3. Tasten
 

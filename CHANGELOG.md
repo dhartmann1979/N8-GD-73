@@ -2,6 +2,35 @@
 <!-- Copyright (c) 2026 Die N8schicht -->
 # Änderungen
 
+## 2.1.0 – 10.12.2026 – N8-Optik: Menüs und Hauptanzeige, Zonen und Kanäle im CPS
+
+**Daniel (10.12.):** „… die CPS Software fertigstellen und den Patch flashbar machen, so dass die komplette Optik
+übernommen wird.“
+
+- **Menüs im N8-Stil (Optik Stufe 2):** Der Patch merkt sich beim Zeichnen Titel, Menüzeilen und Bildlaufleiste der
+  Originalfirmware und setzt daraus eine N8-Liste zusammen: invertierte Kopfleiste mit Titel und Position (z. B.
+  „3/8“), zwei Zeilen in der N8-Schrift mit dem Symbol der Originalfirmware, gewählte Zeile invertiert mit runden
+  Ecken, schmale gepunktete Bildlaufleiste, überall 1 Punkt Luft. Zeichnet die Originalfirmware danach noch etwas
+  (Meldungen), bleibt das Originalbild stehen; ebenso bei chinesischer Menüsprache.
+- **Hauptanzeige (Optik Stufe 3):** Zonenname und Frequenz groß und geglättet in der N8-Schrift, darunter keine
+  gestrichelte, sondern eine durchgehende Linie; die Symbolzeile der Originalfirmware bleibt. Jede neu gezeichnete
+  Zeile wird über eine Prüfsumme abgesichert: Steht dort etwas anderes, zeigt der Patch das Original. Die
+  Zonenauswahl erscheint als N8-Liste.
+- **Zonen und Kanäle des Original-Codeplugs bearbeiten (CPS, neu):** Nach *Vom Gerät lesen* oder *Datei laden*
+  zeigt die App die Zonen (Name, Kanäle) und Kanäle (Name, RX/TX). Bearbeitbar: Namen (8 Zeichen, UTF-16),
+  Frequenzen, Kanalbelegung der Zonen; neue Kanäle und Zonen anhängen. Alle übrigen Bytes eines Kanals bleiben wie
+  gelesen. Vor dem Schreiben prüft die App die Angaben. CLI: `n8gd73 original inhalt <datei>` (JSON). Aufbau in
+  `docs/spec/original-codeplug.md` (im Simulator erschlossen).
+- **Simulator:** Testcodeplug mit Zone und Kanal, damit die Hauptanzeige echte Werte zeigt; Vergleichsbilder
+  Original/N8 in `docs/screenshots/optik/`.
+- N8-Firmware unverändert gegenüber 2.0.0 (nur Versionsnummer).
+
+**Bitte testen:** v1.06 + N8-Optik flashen und durch Hauptanzeige, Menü, Einstellungen und Zonenauswahl blättern.
+Wo etwas falsch aussieht: Foto schicken. Und den eigenen Codeplug mit *Vom Gerät lesen* sichern und die Datei
+schicken, dann folgen die übrigen Kanalfelder und Kontakte.
+
+<img src="docs/screenshots/optik/vergleich-original-n8.png" width="520" alt="Original v1.06 und mit N8-Optik im Simulator">
+
 ## 2.0.0 – 10.12.2026 – N8-Optik für die Originalfirmware, Original-Codeplug im CPS, Simulator
 
 **Daniel (10.12.):** „… die CPS Software fertigstellen und den Patch flashbar machen, so dass die komplette Optik

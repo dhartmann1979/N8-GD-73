@@ -291,6 +291,7 @@ class _GrundeinstellungenPageState extends State<GrundeinstellungenPage> {
     return N8Page(title: 'Grundeinstellungen', children: [
       GeraetBlock(s: s),
       OriginalCodeplugBlock(s: s),
+      if (s.originalInhalt != null) OriginalInhaltBlock(s: s),
       N8Block(
         title: 'Sichern, laden, voreinstellen',
         icon: Icons.save_outlined,
@@ -530,6 +531,157 @@ class OriginalCodeplugBlock extends StatelessWidget {
             style: const TextStyle(color: n8Dim)),
       ]),
     );
+  }
+}
+
+/// Zonen und Kanäle des Original-Codeplugs bearbeiten (Name, Frequenzen, Zonenbelegung; übrige Felder bleiben).
+class OriginalInhaltBlock extends StatelessWidget {
+  final AppState s;
+  const OriginalInhaltBlock({super.key, required this.s});
+
+  static String mhz(int hz) => (hz / 1e6).toStringAsFixed(5);
+
+  @override
+  Widget build(BuildContext context) {
+    final cp = s.originalInhalt!;
+    final fehler = cp.pruefen();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (fehler.isNotEmpty) N8Note(fehler.join('\n'), color: n8Bad, icon: Icons.error_outline),
+      N8Block(
+        title: 'Original: ${cp.zonen.length} Zonen',
+        icon: Icons.folder_outlined,
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Zone'),
+            onPressed: () => s.originalAendern((cp) => cp.zoneNeu('ZONE${cp.zonen.length + 1}')),
+          ),
+        ],
+        child: cp.zonen.isEmpty
+            ? const Text('Keine Zonen. Ohne Zone zeigt die Originalfirmware keinen Kanal an.', style: TextStyle(color: n8Dim))
+            : Column(children: [
+                for (final z in cp.zonen)
+                  ListTile(
+                    dense: true,
+                    leading: CircleAvatar(radius: 14, child: Text('${z.nr}')),
+                    title: Text(z.name),
+                    subtitle: Text(z.kanaele.isEmpty
+                        ? 'keine Kanäle'
+                        : z.kanaele.map((k) => k >= 1 && k <= cp.kanaele.length ? cp.kanaele[k - 1].name : '#$k').join(' · ')),
+                    trailing: const Icon(Icons.edit, size: 18),
+                    onTap: () => _zoneBearbeiten(context, z),
+                  ),
+              ]),
+      ),
+      N8Block(
+        title: 'Original: ${cp.kanaele.length} Kanäle',
+        icon: Icons.radio,
+        actions: [
+          TextButton.icon(icon: const Icon(Icons.add), label: const Text('Kanal'), onPressed: () => s.originalAendern((cp) => cp.kanalNeu())),
+        ],
+        child: cp.kanaele.isEmpty
+            ? const Text('Keine Kanäle.', style: TextStyle(color: n8Dim))
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  headingRowHeight: 32,
+                  dataRowMinHeight: 28,
+                  dataRowMaxHeight: 32,
+                  showCheckboxColumn: false,
+                  columns: const [
+                    DataColumn(label: Text('Nr'), numeric: true),
+                    DataColumn(label: Text('Name')),
+                    DataColumn(label: Text('RX MHz'), numeric: true),
+                    DataColumn(label: Text('TX MHz'), numeric: true),
+                    DataColumn(label: Text('Art')),
+                  ],
+                  rows: [
+                    for (final c in cp.kanaele)
+                      DataRow(
+                        onSelectChanged: (_) => _kanalBearbeiten(context, c),
+                        cells: [
+                          DataCell(Text('${c.nr}')),
+                          DataCell(Text(c.name)),
+                          DataCell(Text(c.leer ? '–' : mhz(c.rxHz))),
+                          DataCell(Text(c.leer ? '–' : mhz(c.txHz))),
+                          DataCell(Text(c.leer ? 'leer' : '${c.art}')),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+      ),
+      const N8Note('Bearbeitbar sind Namen (höchstens 8 Zeichen), Frequenzen und die Kanäle der Zonen. Alle übrigen '
+          'Einstellungen eines Kanals (Leistung, Töne, DMR …) bleiben wie gelesen; neue Kanäle übernehmen sie vom letzten '
+          'Kanal. Übertragen mit „Zum Gerät schreiben“ oben.'),
+    ]);
+  }
+
+  Future<void> _kanalBearbeiten(BuildContext context, StockChannel c) async {
+    final name = TextEditingController(text: c.name);
+    final rx = TextEditingController(text: mhz(c.rxHz));
+    final tx = TextEditingController(text: mhz(c.txHz));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Kanal ${c.nr}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: stockNameChars, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(controller: rx, decoration: const InputDecoration(labelText: 'Empfang MHz')),
+          TextField(controller: tx, decoration: const InputDecoration(labelText: 'Senden MHz')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Übernehmen')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    s.originalAendern((cp) {
+      int hz(TextEditingController t) {
+        final v = double.tryParse(t.text.trim().replaceAll(',', '.'));
+        if (v == null) throw FormatException('„${t.text}“ ist keine Frequenz');
+        return (v * 1e6).round();
+      }
+
+      final r = hz(rx), t = hz(tx);
+      c.name = name.text;
+      c.rxHz = r;
+      c.txHz = t;
+      if (c.leer) c.art = 0;
+    });
+  }
+
+  Future<void> _zoneBearbeiten(BuildContext context, StockZone z) async {
+    final name = TextEditingController(text: z.name);
+    final liste = TextEditingController(text: z.kanaele.join(', '));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Zone ${z.nr}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: stockNameChars, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(
+            controller: liste,
+            decoration: const InputDecoration(labelText: 'Kanalnummern', helperText: 'durch Komma getrennt, höchstens 16'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Übernehmen')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    s.originalAendern((cp) {
+      final k = [
+        for (final t in liste.text.split(RegExp(r'[,; ]+')).where((t) => t.isNotEmpty))
+          int.tryParse(t) ?? (throw FormatException('„$t“ ist keine Kanalnummer'))
+      ];
+      if (name.text.length > stockNameChars) throw FormatException('Name „${name.text}“ ist zu lang');
+      z.name = name.text;
+      z.kanaele = k;
+    });
   }
 }
 

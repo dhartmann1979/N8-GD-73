@@ -12,14 +12,15 @@
 </p>
 
 > [!WARNING]
-> **Neu in 2.0.0: [N8-Optik für die Originalfirmware](docs/optik.md).** Die App baut beim Flashen einen kleinen
-> Patch in deine eigene v1.06 ein (N8-Startlogo, N8-Schrift, flackerfreie Display-Schicht; Menüs und Hauptanzeige im
-> N8-Stil folgen). Dazu liest und schreibt das CPS den [Codeplug der Originalfirmware](docs/spec/original-codeplug.md),
-> und ein [Simulator](tools/emu/gd73emu.py) zeigt die Firmware vorher auf dem PC.
+> **Neu in 2.1.0: [N8-Optik für die Originalfirmware](docs/optik.md) mit Menüs und Hauptanzeige im N8-Stil.** Die
+> App baut beim Flashen einen kleinen Patch in deine eigene v1.06 ein (N8-Startlogo, N8-Schrift, flackerfreie
+> Display-Schicht, N8-Menülisten, Zonenname und Frequenz groß). Das CPS liest und schreibt den
+> [Codeplug der Originalfirmware](docs/spec/original-codeplug.md) und bearbeitet darin Zonen und Kanäle; ein
+> [Simulator](tools/emu/gd73emu.py) zeigt die Firmware vorher auf dem PC.
 >
 > **Phase 2: eigene Firmware im Aufbau.** Der Flasher ist am GD-73 getestet: Die Originalfirmware v1.06 und v1.05
 > lassen sich laden und schreiben, auch als Downgrade. Die erste eigene Firmware ist die [Sonde](docs/sonde.md), ein
-> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) (Stand 2.0.0, Hauptanzeige im Aufbau des N8-GD-88, DMR-Anzeige, DMR-Empfangstest, DMR-Codec beim Flashen aus der Spenderfirmware v1.06) startet am Gerät, zeigt
+> Messwerkzeug für die Pinbelegung. Die eigene [N8-Firmware](docs/firmware.md) (Stand 2.1.0, Hauptanzeige im Aufbau des N8-GD-88, DMR-Anzeige, DMR-Empfangstest, DMR-Codec beim Flashen aus der Spenderfirmware v1.06) startet am Gerät, zeigt
 > Display und Menü und empfängt FM mit Live-S-Meter. Neu in 0.6 (am Gerät noch ungetestet): Squelch, Lautstärke,
 > NF-Weg wie das Original und Senden zum Testen: nur wenn im Menü
 > eingeschaltet, nur PMR446 bzw. 70-cm-Simplex, kleinste Leistung aus dem Geräteabgleich, höchstens 180 s. Das CPS
@@ -103,16 +104,16 @@ Fertige Pakete für Windows, Linux und macOS liegen unter [Releases](https://git
 
 **Handbuch:** [docs/de/handbuch.md](docs/de/handbuch.md) – Bedienung, Display-Erklärung, Flashen und Rückweg.
 
-Direkt zur aktuellen Version **2.0.0**:
+Direkt zur aktuellen Version **2.1.0**:
 
 | System | Download |
 |---|---|
-| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.0.0/N8-GD-73-windows-x64.zip) |
-| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.0.0/N8-GD-73-linux-x64.tar.gz) |
-| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.0.0/N8-GD-73-macos.zip) |
-| N8-Firmware fürs GD-73 (FM, Senden im Menü, DMR auch auf PMR446, LED, Akku, Mikrofon, Leistung, DMR-Sprache mit dem Codec aus deiner v1.06, den die App beim Flashen mitschreibt) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.0.0/n8-gd73.bin) |
-| N8-Optik-Patch für deine Originalfirmware v1.06 (die App wendet ihn beim Flashen an) | [n8-gd73-optik.n8p](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.0.0/n8-gd73-optik.n8p) |
-| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.0.0/n8-gd73-sonde.bin) |
+| Windows (64 Bit) | [N8-GD-73-windows-x64.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.1.0/N8-GD-73-windows-x64.zip) |
+| Linux (x64) | [N8-GD-73-linux-x64.tar.gz](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.1.0/N8-GD-73-linux-x64.tar.gz) |
+| macOS | [N8-GD-73-macos.zip](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.1.0/N8-GD-73-macos.zip) |
+| N8-Firmware fürs GD-73 (FM, Senden im Menü, DMR auch auf PMR446, LED, Akku, Mikrofon, Leistung, DMR-Sprache mit dem Codec aus deiner v1.06, den die App beim Flashen mitschreibt) | [n8-gd73.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.1.0/n8-gd73.bin) |
+| N8-Optik-Patch für deine Originalfirmware v1.06 (die App wendet ihn beim Flashen an) | [n8-gd73-optik.n8p](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.1.0/n8-gd73-optik.n8p) |
+| Sonde (Messwerkzeug) | [n8-gd73-sonde.bin](https://github.com/dhartmann1979/N8-GD-73/releases/download/v2.1.0/n8-gd73-sonde.bin) |
 
 | System | Was zusätzlich nötig ist |
 |---|---|

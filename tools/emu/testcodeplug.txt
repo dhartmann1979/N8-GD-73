@@ -1,0 +1,18 @@
+# Testcodeplug für den Simulator (eigene Testdaten, docs/spec/original-codeplug.md):
+# Kennung, Menüsprache Englisch, Startbild an, eine Zone „PMR446“ mit Kanal 1 „PMR1“ auf 446,00625 MHz.
+datenflash 0x522 59 5A AA FE 54
+datenflash 0x5B1 01
+datenflash 0x5D0 02
+datenflash 0x637 01
+datenflash 0x638 50 00 4d 00 52 00 34 00 34 00 36 00 00 00 00 00 01 01 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff
+datenflash 0x1278 01 00
+datenflash 0x127A 50 00 4d 00 52 00 31 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ea 83 95 1a ea 83 95 1a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+taste EIN 2050
+warte 5500
+bild hauptanzeige
+taste MENU 150
+warte 600
+bild menue
+taste MENU 150
+warte 600
+bild einstellungen
