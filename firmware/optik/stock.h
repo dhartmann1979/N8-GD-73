@@ -31,6 +31,20 @@
  */
 #define V106_LCD_INIT   0x0301DFECu /* Display-Reset und Einschaltfolge (Befehle über 0x0301DFCC) */
 
+/* ── Menüs (Stufe 2) ──
+ * 0x0301E584  ganzes Bild löschen (Sperre, 8 Seiten mit Nullen)                     → n8_clear (ersetzt)
+ * 0x0301F548  Titelzeile (seite, text, invers): Text mittig in Zeile 0-15           → n8_title (ersetzt)
+ * 0x0301F588  Menüzeile (seite, x, text, invers)                                     → n8_item (ersetzt)
+ * 0x0301FAB8  Bildlaufleiste rechts (anzahl, position)                               → n8_scroll (an 6 Aufrufstellen)
+ * 0x0301F308  Name (UTF-16) zeichnen                                                 → n8_label (an 24 Aufrufstellen)
+ * 0x0301F5E6, 0x0301F644  in den printf-artigen Textroutinen: fertigen Text zeichnen → n8_ptext
+ * Text ist UTF-8 (Chinesisch 3 Byte, 2 Zellen breit); Seitenangaben als Befehlsbyte 0xB0 + Seite. */
+#define V106_TEXT       0x0301F4ACu /* (seite, x, text, invers): Text in 8×16-Zellen ab x+2 */
+#define V106_TEXT_CELLS 0x0301F088u /* (text): Breite in 8-Punkt-Zellen */
+#define V106_SCROLL     0x0301FAB8u
+#define V106_LABEL      0x0301F308u /* (seite, x, mittig, text UTF-16, invers): Name in 8×16/16×16-Zellen */
+#define V106_FONT16     0x03060784u /* Tabelle der 8×16-Zeichen (im Patch ersetzt durch font16.bin) */
+
 /* Display: SPI-Controller Nr. 2, Befehl/Daten-Leitung A0 = GPIO C6 */
 #define LCD_SPI_NR 2
 #define LCD_PIN_A0 70

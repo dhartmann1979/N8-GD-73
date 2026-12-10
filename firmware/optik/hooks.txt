@@ -18,3 +18,40 @@ call 0x0301E5DA n8_lcd_power_on
 func 0x0301E064 0x1D0 n8_boot_logo
 # 8×16-Zeichentabelle (ASCII 32-126) -> N8-Schrift
 data 0x03060784 build/font16.bin
+# Stufe 2: Menüs (stock.h)
+func 0x0301E584 0x60 n8_clear
+func 0x0301F548 0x40 n8_title
+func 0x0301F588 0x0E n8_item
+call 0x0302968E n8_scroll
+call 0x0302A456 n8_scroll
+call 0x0302A620 n8_scroll
+call 0x0302A75A n8_scroll
+call 0x0302D47A n8_scroll
+call 0x0302EE82 n8_scroll
+# Stufe 3: Hauptanzeige (stock.h)
+call 0x0301B63E n8_label
+call 0x0301BD5C n8_label
+call 0x0301BDCC n8_label
+call 0x0301F3CA n8_label
+call 0x0301F3DA n8_label
+call 0x030296FC n8_label
+call 0x0302970C n8_label
+call 0x0302971C n8_label
+call 0x0302986E n8_label
+call 0x03029884 n8_label
+call 0x0302989A n8_label
+call 0x03029DF4 n8_label
+call 0x03029E16 n8_label
+call 0x03029E84 n8_label
+call 0x0302A5E6 n8_label
+call 0x0302A662 n8_label
+call 0x0302A6E2 n8_label
+call 0x0302A786 n8_label
+call 0x0302D584 n8_label
+call 0x0302D594 n8_label
+call 0x0302D660 n8_label
+call 0x0302D672 n8_label
+call 0x0302EDF4 n8_label
+call 0x0302EE5E n8_label
+call 0x0301F5E6 n8_ptext
+call 0x0301F644 n8_ptext

@@ -18,7 +18,8 @@ CFLAGS := -mcpu=ck803s -mlittle-endian -mno-high-registers -msoft-float -Os -std
 	-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -fno-common
 LDFLAGS := -nostdlib -nostartfiles -T optik.ld -Wl,--gc-sections -Wl,-Map=$(B)/optik.map -Wl,--no-warn-rwx-segments \
 	-Wl,--undefined=n8_start -Wl,--undefined=n8_lcd_cmd -Wl,--undefined=n8_lcd_data -Wl,--undefined=n8_lcd_power_on \
-	-Wl,--undefined=n8_boot_logo -Wl,-e,n8_start
+	-Wl,--undefined=n8_boot_logo -Wl,--undefined=n8_clear \
+	-Wl,--undefined=n8_title -Wl,--undefined=n8_item -Wl,--undefined=n8_scroll -Wl,--undefined=n8_label -Wl,--undefined=n8_ptext -Wl,-e,n8_start
 
 SRC := start.c optik.c compose.c ../n8/gfx.c
 HDR := $(wildcard *.h) ../n8/gfx.h ../n8/font.h

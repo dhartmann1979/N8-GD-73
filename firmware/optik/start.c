@@ -16,3 +16,17 @@ void n8_start(void) {
 	for (;;) {
 	}
 }
+
+// Der Compiler setzt Strukturkopien in Aufrufe dieser beiden um.
+#include <stddef.h>
+void *memcpy(void *d, const void *s, size_t n) {
+	uint8_t *a = d;
+	const uint8_t *b = s;
+	while (n--) *a++ = *b++;
+	return d;
+}
+void *memset(void *d, int v, size_t n) {
+	uint8_t *a = d;
+	while (n--) *a++ = (uint8_t)v;
+	return d;
+}
