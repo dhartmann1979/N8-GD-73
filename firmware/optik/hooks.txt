@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Die N8schicht
+#
+# Einsprungstellen des N8-Optik-Patches in der Originalfirmware v1.06 (docs/optik.md). Gelesen von mkpatch.py.
+#   func ADRESSE PLATZ SYMBOL  Routine am Anfang durch einen Sprung auf SYMBOL ersetzen (lrw r12 / jmp r12 / Adresse,
+#                              höchstens 12 Byte). PLATZ = Länge der ersetzten Routine in Byte (Prüfung).
+#   call ADRESSE SYMBOL        an ADRESSE steht ein 32-Bit-Unterprogrammaufruf (bsr); Ziel wird SYMBOL
+#   data ADRESSE DATEI         DATEI an ADRESSE schreiben (Länge = Dateigröße)
+#
+# Start: Aufruf der Hauptfunktion am Ende des Startcodes -> erst unseren RAM-Bereich löschen
+call 0x0301A074 n8_start
+# Display: Befehlsbyte und Datenbyte
+func 0x0301DFCC 0x20 n8_lcd_cmd
+func 0x0301E044 0x20 n8_lcd_data
+# Einschaltablauf des Displays: Aufruf der Einschaltfolge -> danach N8-Task starten
+call 0x0301E5DA n8_lcd_power_on
+# Startbild aus dem Datenflash -> N8-Startlogo
+func 0x0301E064 0x1D0 n8_boot_logo
+# 8×16-Zeichentabelle (ASCII 32-126) -> N8-Schrift
+data 0x03060784 build/font16.bin

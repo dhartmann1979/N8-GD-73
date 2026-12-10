@@ -67,6 +67,7 @@ jobs:
           export PATH=/opt/csky-elf/bin:$PATH
           make -C firmware/sonde
           make -C firmware/n8
+          make -C firmware/optik
           if command -v cc >/dev/null; then make -C firmware/n8 test; else echo "::warning::kein Host-Compiler im Image, DMR-Tests übersprungen"; fi
       - name: Abbild in der App aktuell?
         run: |
@@ -78,12 +79,18 @@ jobs:
             echo "::error::app/assets/firmware/n8-gd73.bin ist nicht das gebaute Abbild: make -C firmware/n8 und kopieren"
             exit 1
           fi
-          mkdir -p dist && cp firmware/sonde/build/n8-gd73-sonde.bin firmware/n8/build/n8-gd73.bin dist/
-          sha256sum dist/*.bin >> "$GITHUB_STEP_SUMMARY"
+          if ! cmp firmware/optik/build/n8-gd73-optik.n8p app/assets/firmware/n8-gd73-optik.n8p; then
+            echo "::error::app/assets/firmware/n8-gd73-optik.n8p ist nicht der gebaute Patch: make -C firmware/optik und kopieren"
+            exit 1
+          fi
+          mkdir -p dist && cp firmware/sonde/build/n8-gd73-sonde.bin firmware/n8/build/n8-gd73.bin firmware/optik/build/n8-gd73-optik.n8p dist/
+          sha256sum dist/*.bin dist/*.n8p >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: N8-GD-73-Sonde
-          path: dist/*.bin
+          path: |
+            dist/*.bin
+            dist/*.n8p
 
   app:
     needs: core

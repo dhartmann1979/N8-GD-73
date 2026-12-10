@@ -251,7 +251,7 @@ class FlashPage extends StatelessWidget {
   String? _label(FirmwareFile? f) => f == null
       ? null
       : f.isStock
-          ? 'Original ${f.stockRelease!.label}'
+          ? 'Original ${f.stockRelease!.label}${f.stockRelease == stock106 && s.optik ? ' + N8-Optik' : ''}'
           : f.isN8
               ? 'N8 ${s.firmware == s.ghFirmware ? s.ghFirmwareVersion : n8Gd73Version}'
               : f.isSonde
@@ -283,12 +283,14 @@ class FlashPage extends StatelessWidget {
       fileLabel: f?.name,
       state: st,
       progress: s.flashPhase == FlashPhase.writing ? s.progress : null,
-      codec: f == null || !f.isN8
+      codec: f != null && f.stockRelease == stock106
+          ? (s.optik ? 'N8-Optik ${s.optikPatch?.version ?? ''} · wird eingebaut' : 'Originaloptik')
+          : f == null || !f.isN8
           ? null
           : v106
               ? 'aus v1.06 · wird mitgeschrieben'
               : 'Spender v1.06 fehlt · nur FM',
-      codecOk: v106,
+      codecOk: f != null && f.stockRelease == stock106 ? true : v106,
       message: _next(f),
       note: s.status,
       error: s.flashPhase == FlashPhase.error,
@@ -327,6 +329,11 @@ class FlashPage extends StatelessWidget {
                 label: Text('N8-Firmware ${s.n8FirmwareVersion}${s.ghFirmware != null && s.n8FirmwareVersion == s.ghFirmwareVersion ? ' (GitHub)' : ''}'),
                 onPressed: s.busy ? null : s.useN8,
               ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Original v1.06 + N8-Optik'),
+                onPressed: s.busy ? null : s.useOptik,
+              ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.folder_open),
                 label: const Text('Datei wählen …'),
@@ -347,6 +354,14 @@ class FlashPage extends StatelessWidget {
             const SizedBox(height: 14),
             const Text('3. Schreiben', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
+            if (f?.stockRelease == stock106)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: s.optik,
+                onChanged: s.busy ? null : s.setOptik,
+                title: const Text('N8-Optik einbauen'),
+                subtitle: const Text('N8-Schrift, N8-Startlogo, flackerfreies Bild. Aus: v1.06 unverändert (Rückweg).'),
+              ),
             Wrap(spacing: 12, runSpacing: 8, children: [
               FilledButton.icon(
                 icon: const Icon(Icons.flash_on),
@@ -388,6 +403,15 @@ class FlashPage extends StatelessWidget {
                     'Per USB meldet sie sich wie die Sonde, die App kann also weiter Register und Pins lesen. '
                     'Zurück zur Originalfirmware: PTT halten, einschalten, v1.06 schreiben.',
                     icon: Icons.nightlight_round),
+              ),
+            if (f != null && f.stockRelease == stock106 && s.optik)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: N8Note('Originalfirmware v1.06 mit N8-Optik: Funk, Menüs und Codeplug bleiben die des Herstellers, '
+                    'nur das Display bekommt das N8-Aussehen. Die App baut den Patch beim Schreiben ein; die veränderte '
+                    'Datei wird nirgends gespeichert. Zurück zur Originaloptik: Schalter „N8-Optik einbauen“ aus und '
+                    'v1.06 noch einmal schreiben.',
+                    icon: Icons.auto_awesome),
               ),
             if (f != null && f.isSonde)
               const Padding(

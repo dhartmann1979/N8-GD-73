@@ -9,6 +9,7 @@ export 'src/codeplug.dart';
 export 'src/flasher.dart';
 export 'src/freifunk.dart';
 export 'src/kontakte.dart';
+export 'src/optik.dart';
 export 'src/libusb.dart' show LibUsb, UsbDevice, UsbException;
 export 'src/plans.dart';
 export 'src/protocol.dart';

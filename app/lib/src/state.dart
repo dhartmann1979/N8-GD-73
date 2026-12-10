@@ -403,6 +403,43 @@ class AppState extends ChangeNotifier {
   FirmwareFile? firmware;
   /// Geladene und geprüfte Originalfirmwares, nach Version.
   final Map<String, FirmwareFile> stocks = {};
+
+  /// N8-Optik: Beim Schreiben der Originalfirmware v1.06 den Patch aus der App anwenden (docs/optik.md).
+  bool optik = true;
+  OptikPatch? optikPatch;
+
+  /// Wird die gewählte Datei mit N8-Optik geschrieben?
+  bool get withOptik => optik && firmware?.stockRelease == stock106 && optikPatch != null;
+
+  Future<OptikPatch?> loadOptik() async {
+    if (optikPatch != null) return optikPatch;
+    try {
+      final d = await rootBundle.load('assets/firmware/n8-gd73-optik.n8p');
+      optikPatch = OptikPatch.parse(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
+    } catch (e) {
+      say('N8-Optik nicht in der App enthalten: $e', error: true);
+    }
+    notifyListeners();
+    return optikPatch;
+  }
+
+  void setOptik(bool on) {
+    optik = on;
+    say(on ? 'N8-Optik wird beim Schreiben der v1.06 eingebaut.' : 'v1.06 wird unverändert geschrieben (Originaloptik).');
+    notifyListeners();
+  }
+
+  /// Originalfirmware v1.06 mit N8-Optik wählen (lädt v1.06 bei Bedarf von Radioddity).
+  Future<void> useOptik() async {
+    await loadOptik();
+    if (stocks[stock106.version] == null) await fetchStock(stock106);
+    if (stocks[stock106.version] == null) return;
+    optik = true;
+    firmware = stocks[stock106.version];
+    flashPhase = FlashPhase.idle;
+    say('Originalfirmware v1.06 mit N8-Optik ${optikPatch?.version ?? ''} gewählt.');
+    notifyListeners();
+  }
   bool busy = false;
   double? progress;
   String status = '';
@@ -480,6 +517,20 @@ class AppState extends ChangeNotifier {
       }
     } else if (f.isN8) {
       say('Ohne Spender v1.06: Firmware wird ohne DMR-Codec geschrieben (FM geht).');
+    }
+    if (f.stockRelease == stock106 && optik) {
+      final patch = await loadOptik();
+      if (patch != null) {
+        try {
+          image = patch.apply(f.bytes);
+          say('N8-Optik ${patch.version} eingebaut (${patch.entries.length} Stellen, ${patch.code.length} Byte eigener Code).');
+        } catch (e) {
+          say('N8-Optik nicht eingebaut: $e', error: true);
+          flashPhase = FlashPhase.error;
+          notifyListeners();
+          return false;
+        }
+      }
     }
     say('Starte Update mit ${f.name} (${image.length} Byte).');
     final ok = await _job(image: image, start: start);

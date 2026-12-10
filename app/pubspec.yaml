@@ -32,6 +32,7 @@ flutter:
     - assets/app_icon.png
     - assets/firmware/n8-gd73-sonde.bin
     - assets/firmware/n8-gd73.bin
+    - assets/firmware/n8-gd73-optik.n8p
 
 hooks:
   user_defines:

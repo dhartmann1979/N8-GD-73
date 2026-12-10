@@ -4,6 +4,9 @@
 // N8-GD-73 auf der Kommandozeile.
 //   n8gd73 id                               Chip-ID lesen (schreibt nichts)
 //   n8gd73 write <datei> [--start]          Firmware schreiben (--resend-ms, --gap-ms zum Feinabstimmen)
+//   n8gd73 write GD-73_v1.06.bin --optik n8-gd73-optik.n8p
+//                                           Originalfirmware mit N8-Optik schreiben (Patch wird nur angewendet)
+//   n8gd73 optik <v1.06> <patch> [-o abbild.bin]  Patch prüfen und anwenden, ohne Gerät
 //   n8gd73 start [--sekunden 15]            Bootloader: Anwendung starten (0x33) und zusehen, was am USB passiert
 //   n8gd73 packets <datei> [-o pakete.bin]  Pakete ohne Gerät bauen
 //   n8gd73 fetch [-o stock/] [--version v]  Originalfirmware von Radioddity laden (Standard: neueste)
@@ -30,9 +33,11 @@ Future<void> main(List<String> argv) async {
   p.addCommand('write', ArgParser()..addFlag('start', help: 'danach starten (0x33) und den USB beobachten', negatable: false)
     ..addFlag('force', help: 'auch ohne Startsignatur 2C 11 01 C0 schreiben', negatable: false)
     ..addOption('codec', help: 'DMR-Codec aus dieser Originalfirmware v1.06 anhängen (GD-73_v1.06.bin)')
+    ..addOption('optik', help: 'N8-Optik-Patch (*.n8p) auf die Originalfirmware v1.06 anwenden')
     ..addOption('resend-ms', help: 'Paket ohne Bestätigung nach so vielen ms erneut senden', defaultsTo: '10')
     ..addOption('gap-ms', help: 'Pause nach jeder Bestätigung in ms', defaultsTo: '3'));
   p.addCommand('packets', ArgParser()..addOption('out', abbr: 'o'));
+  p.addCommand('optik', ArgParser()..addOption('out', abbr: 'o', help: 'gepatchtes Abbild speichern (nur für dich, nie weitergeben)'));
   p.addCommand('fetch', ArgParser()
     ..addOption('out', abbr: 'o', defaultsTo: 'stock')
     ..addOption('version', allowed: [for (final r in stockReleases) r.version], defaultsTo: stockLatest.version));
@@ -54,7 +59,7 @@ Future<void> main(List<String> argv) async {
   final c = a.command;
   if (a['help'] == true || c == null) {
     stdout.writeln('N8-GD-73 $n8Gd73Version – Flasher und Werkzeuge für das Radioddity GD-73\n');
-    stdout.writeln('Befehle: id, write <datei>, start, packets <datei>, fetch, analyze <datei>, sonde …\n${p.usage}\n$updateHint');
+    stdout.writeln('Befehle: id, write <datei>, optik <v1.06> <patch>, start, packets <datei>, fetch, analyze <datei>, sonde …\n${p.usage}\n$updateHint');
     return;
   }
   try {
@@ -69,6 +74,11 @@ Future<void> main(List<String> argv) async {
         await _beobachten(int.parse(c['sekunden'] as String));
       case 'write':
         var img = _readArg(c);
+        if (c['optik'] != null) {
+          final patch = OptikPatch.parse(File(c['optik'] as String).readAsBytesSync());
+          img = patch.apply(img);
+          stdout.writeln('N8-Optik ${patch.version} angewendet: ${patch.entries.length} Stellen, ${img.length} Byte.');
+        }
         if (c['codec'] != null) {
           img = withCodecSlot(img, File(c['codec'] as String).readAsBytesSync());
           stdout.writeln('Codec aus ${c['codec']} angehängt: ${img.length} Byte.');
@@ -93,6 +103,16 @@ Future<void> main(List<String> argv) async {
         final pk = buildAllPackets(img);
         stdout.writeln('${img.length} Byte → ${pk.length ~/ packetSize} Pakete');
         if (c['out'] != null) File(c['out'] as String).writeAsBytesSync(pk);
+      case 'optik':
+        if (c.rest.length != 2) throw const FormatException('optik <GD-73_v1.06.bin> <n8-gd73-optik.n8p>');
+        final patch = OptikPatch.parse(File(c.rest[1]).readAsBytesSync());
+        final img = patch.apply(File(c.rest[0]).readAsBytesSync());
+        stdout.writeln('N8-Optik ${patch.version}: ${patch.entries.length} Stellen, Code ${patch.code.length} Byte '
+            'ab 0x${patch.codeAddress.toRadixString(16).toUpperCase()}, Abbild ${img.length} Byte.');
+        for (final e in patch.entries) {
+          stdout.writeln('  0x${e.address.toRadixString(16).toUpperCase()}  ${e.bytes.length} Byte');
+        }
+        if (c['out'] != null) File(c['out'] as String).writeAsBytesSync(img);
       case 'fetch':
         final rel = stockReleases.firstWhere((r) => r.version == c['version']);
         final fw = await downloadStock(release: rel, progress: (g, t) => stdout.write('\r${g ~/ 1024} KB${t != null ? ' / ${t ~/ 1024} KB' : ''}'));
